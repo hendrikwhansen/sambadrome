@@ -29,7 +29,7 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 - **s6 service for `smbd`** with a minimal, static `smb.conf` (the `[global]` section from VISION.md and no shares), so the container starts and `smbd` runs.
 - **`.dockerignore`**, **`compose.example.yaml`** and **`.env.example`**, matching "Deployment" in VISION.md.
 - **CI** (`.github/workflows/ci.yml`):
-  - **On pull requests and pushes:** lint, typecheck and unit tests, then a build for `linux/amd64` and `linux/arm64` with Buildx and QEMU.
+  - **On pull requests and pushes:** lint, typecheck and unit tests, then a build for `linux/amd64` and `linux/arm64` with Buildx and QEMU, and a smoke test of each architecture with `test/smoke-test.sh`.
   - **On pushes to `main` only:** the image is pushed to `ghcr.io/hendrikwhansen/posh-samba` with the tags `edge` and `sha-<commit>`, using `GITHUB_TOKEN`.
 - **A short `README.md`** that says the project is work in progress, links to VISION.md and the license, and shows how to run the tests.
 
