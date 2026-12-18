@@ -16,7 +16,7 @@ Open items for the owner:
 
 - **No git remote.** Nothing was pushed. Add the GitHub remote and push `main`.
 - **Not verified until CI runs on GitHub:** the workflow run, GHCR login and push, the `gha` build cache, the metadata-action tags and labels, and that `ghcr.io/hendrikwhansen/posh-samba:edge` can be pulled with `docker compose up -d` as the README describes.
-- **[open low] 01.3 F1:** the CI concurrency setting can cancel a pending run on `main`, so not every push gets a `sha-` tag (`edge` is unaffected). See `.github/workflows/ci.yml`.
+- **01.3 F1 (fixed after the run):** the CI concurrency setting could cancel a pending run on `main`. Each push to `main` now has its own concurrency group, and `edge` is only moved when the commit is still the tip of `main`. Verified with actionlint only; not yet run on GitHub.
 - No assumptions, disagreements or rulings were recorded.
 
 ## Progress
@@ -47,7 +47,7 @@ Open items for the owner:
 [note] Verified locally: actionlint 1.7.12 reports no problems; npm ci, lint, typecheck and tests pass (8/8); both amd64 and arm64 builds and smoke tests pass.
 [note] Not verifiable without a GitHub remote: the workflow run itself, the GHCR login and push, the `gha` build cache, and the metadata-action output (tags and labels).
 [review] Review 1: build, tests, actionlint and both smoke tests pass; all acceptance criteria met. One low finding (F1: concurrency can cancel a pending run on main, so not every push gets a sha- tag; edge unaffected).
-[open low] F1: concurrency can cancel a pending run on main, so not every push gets a sha- tag (.github/workflows/ci.yml)
+[note] F1 fixed after the run: per-SHA concurrency group on main, and the edge tag is only enabled when the commit is still the tip of main (.github/workflows/ci.yml). actionlint passes; not run on GitHub yet.
 [note] Recorded, awaiting commit.
 - [note] Push failed: no git remote configured. Commit fbc9090 is local only (the task owner amended its first commit f1c940d to include this note).
 
