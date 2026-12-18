@@ -4,6 +4,12 @@ posh-samba is an open source (MIT) Docker image that runs Samba with a Node.js w
 
 Status: only the vision document exists so far. There is no code yet.
 
+## Planning
+
+- The work is split into epics in `docs/epics/NN-<name>.md`, listed in `docs/epics/README.md`.
+- Tasks are planned from an epic into `tasks/`, numbered after the epic (`02.1-<name>.md`, `02.2-…`), with `/plan-tasks` and run with `/implement-tasks`.
+- When a task changes a decision in VISION.md or an epic, update the document in the same change.
+
 ## Language
 
 Everything in the repository is written in English: documentation, code, identifiers, comments, commit messages, log messages and UI text.

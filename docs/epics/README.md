@@ -1,0 +1,39 @@
+# Epics
+
+The epics break [VISION.md](../../VISION.md) into milestones. Each epic is a coherent feature that can be planned as tasks of one commit each.
+
+| Epic | Title | Milestone | Depends on |
+|---|---|---|---|
+| [01](01-foundation.md) | Foundation | v0.1 | – |
+| [02](02-samba-engine-and-cli.md) | Samba engine and CLI | v0.1 | 01 |
+| [03](03-web-ui-and-authentication.md) | Web UI and authentication | v0.2 | 02 |
+| [04](04-user-and-share-management.md) | User and share management | v0.2 | 02, 03 |
+| [05](05-status-and-audit-log.md) | Status and audit log | v0.3 | 04 |
+| [06](06-network-discovery.md) | Network discovery | v0.4 | 02 |
+| [07](07-hardening.md) | Hardening | v1.0 | 04, 05, 06 |
+| [08](08-v1-release.md) | v1.0 release | v1.0 | 07 |
+
+Epic 06 only depends on 02, so it can be done in parallel with 03–05.
+
+## Breaking an epic into tasks
+
+Tasks are written to `tasks/` and numbered after the epic, for example `tasks/02.1-config-schema.md`. With the `mine-skills` plugin:
+
+```
+/plan-tasks docs/epics/02-samba-engine-and-cli.md, in support of VISION.md, tasks in tasks/
+```
+
+Each epic has a section "Questions to settle when planning". Settle those first.
+
+## Later (not yet epics)
+
+From "Roadmap" in VISION.md. These become epics when they are planned:
+
+- Recycle bin (`vfs_recycle`)
+- Time Machine share (`vfs_fruit` and the Avahi `adisk` service)
+- Config export and import
+- OIDC login, for example Authelia behind a reverse proxy
+- Separate UIDs per user
+- SFTP and WebDAV
+- TLS in the image
+- A mirror on Docker Hub

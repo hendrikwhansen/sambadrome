@@ -1,0 +1,70 @@
+---
+id: "03"
+title: Web UI and authentication
+milestone: v0.2
+depends_on: ["02"]
+status: planned
+---
+
+# 03 Web UI and authentication
+
+## Goal
+
+Give posh-samba a web UI that only the administrator can use. After this epic, a new installation starts in setup mode, the administrator sets the password in the first-run wizard with the setup token from the log, and every page requires login. The UI only has a dashboard so far. Epic 04 adds users and shares.
+
+## Scope
+
+- **Web server:**
+  - Fastify as the s6 service `webui`, running as the user `webui`.
+  - Listen address and port are set by environment variables (default `0.0.0.0:8080` inside the container).
+  - Structured logs to stdout, without secrets.
+- **Layout:**
+  - Eta templates for the page layout, navigation and form fields with error messages.
+  - Pico CSS and htmx are vendored into `public/` and served by the web server.
+  - No inline scripts, so a strict Content Security Policy can be used.
+- **Security headers:** CSP, `X-Content-Type-Options`, `Referrer-Policy` and `frame-ancestors 'none'`.
+- **Setup mode and the first-run wizard**, as in "First-run wizard" in VISION.md:
+  - If `admin.json` does not exist, every page redirects to `/setup`.
+  - A random setup token is written to the log together with the setup URL. A new token is generated on each restart until setup is completed.
+  - The wizard asks for the token and the password twice (at least 12 characters).
+  - The password is saved as a scrypt hash in `admin.json`, the token stops working and the administrator is logged in.
+- **Login and sessions:**
+  - Login with the fixed username `admin`.
+  - Sessions in signed, encrypted cookies (`@fastify/secure-session`). The key is generated on first start and stored in `/data/config`.
+  - Sessions expire after 1 hour of inactivity and after 12 hours in total. Both can be set with environment variables.
+  - Logout.
+  - A session generation counter in `admin.json` is included in the cookie. Changing the password or resetting the admin increases it, which logs out all sessions.
+- **Protection:** a CSRF token on every POST (`@fastify/csrf-protection`), and rate limiting on login and on the wizard (`@fastify/rate-limit`).
+- **Change admin password**, which logs out all other sessions.
+- **`posh-samba reset-admin`** in the CLI from epic 02 (also run as `docker exec posh-samba reset-admin`): deletes `admin.json`, logs out all sessions and returns to setup mode.
+- **Dashboard** with links to the coming pages for users and shares.
+- **Tests:**
+  - Route tests with Fastify's `inject`: setup flow, wrong token, login, wrong password, rate limiting, CSRF, session expiry and redirects when logged out.
+  - An integration test of the wizard against the container.
+
+## Out of scope
+
+- Pages for users, shares and access (epic 04).
+- Status and audit log (epic 05).
+- TLS in the image (open question in VISION.md, not part of v1 unless decided).
+- Several administrators and OIDC (later).
+
+## Done when
+
+- [ ] A fresh container is in setup mode, and the setup token appears in `docker logs`.
+- [ ] Without the correct token, the admin password cannot be set.
+- [ ] After the wizard, every page except `/login` requires login, and `/setup` is no longer reachable.
+- [ ] Login, logout, session expiry and change password work as described in VISION.md.
+- [ ] `reset-admin` returns to setup mode with a new token without touching shares, users or SMB passwords.
+- [ ] Every POST without a valid CSRF token is rejected, and repeated failed logins are rate limited.
+- [ ] Route tests and integration tests pass in CI.
+
+## Questions to settle when planning
+
+- UI language: English only, or English with translations? (Open question in VISION.md. Recommendation: English only in v1, with all texts in one place.)
+- Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port? (Open question in VISION.md. Affects the defaults in `compose.example.yaml`.)
+- Should the rate limit lock out per IP address, globally, or both?
+
+## References
+
+- VISION.md: "Authentication", "Security", "Tech stack".

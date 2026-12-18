@@ -284,6 +284,8 @@ flowchart LR
 │   ├── unit/
 │   └── integration/
 ├── docs/
+│   └── epics/                   # one file per epic
+├── tasks/                       # task files planned from the epics
 ├── LICENSE
 ├── THIRD_PARTY_NOTICES.md
 └── VISION.md
@@ -376,14 +378,16 @@ services:
 
 ## Roadmap
 
-| Version | Contents |
-|---|---|
-| v0.1 | Image with Samba, s6-overlay and Node. `config.json` is turned into `smb.conf`. `smbctl` without a web UI. CI builds the image and pushes `edge` to GHCR. |
-| v0.2 | Web UI: first-run wizard, login, users, shares and access. |
-| v0.3 | Status (`smbstatus`), audit log and better error messages. |
-| v0.4 | Opt-in network discovery (WS-Discovery and mDNS) with host networking and interface binding in `smb.conf`. |
-| v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. |
-| Later | Recycle bin (`vfs_recycle`), Time Machine share (`vfs_fruit`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. |
+Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
+
+| Version | Contents | Epics |
+|---|---|---|
+| v0.1 | Image with Samba, s6-overlay and Node. `config.json` is turned into `smb.conf`. Shares and users are managed with a CLI (`docker exec`) on top of `smbctl`, without a web UI. CI builds the image and pushes `edge` to GHCR. | 01, 02 |
+| v0.2 | Web UI: first-run wizard, login, users, shares and access. | 03, 04 |
+| v0.3 | Status (`smbstatus`), audit log and better error messages. | 05 |
+| v0.4 | Opt-in network discovery (WS-Discovery and mDNS) with host networking and interface binding in `smb.conf`. | 06 |
+| v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. | 07, 08 |
+| Later | Recycle bin (`vfs_recycle`), Time Machine share (`vfs_fruit`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. | – |
 
 ## Success criteria
 
