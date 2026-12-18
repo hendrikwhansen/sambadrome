@@ -1,0 +1,39 @@
+# CLAUDE.md
+
+posh-samba is an open source (MIT) Docker image that runs Samba with a Node.js web UI for managing SMB shares and users. Goals, architecture, data model, tech stack and distribution are described in [VISION.md](VISION.md). Read it before larger changes, and keep it up to date when a decision changes.
+
+Status: only the vision document exists so far. There is no code yet.
+
+## Language
+
+Everything in the repository is written in English: documentation, code, identifiers, comments, commit messages, log messages and UI text.
+
+## Open source
+
+- This is a public repository. Never commit secrets, passwords, private IP addresses, hostnames or other details about anyone's own servers. Put personal setup in `CLAUDE.local.md`, which is git-ignored.
+- The project's own code is MIT licensed (see `LICENSE`). Only add dependencies with licenses compatible with MIT. Third-party software shipped in the image must be listed in `THIRD_PARTY_NOTICES.md`.
+- Examples in docs use generic values (users like `alice`, `${LAN_IP}`, `192.168.1.10` only as an example address).
+
+## Tech stack (short)
+
+- Alpine Linux, Samba from Alpine's packages, s6-overlay for process supervision.
+- Node.js LTS with TypeScript via Node's built-in type stripping, no build step. Erasable syntax only: no `enum`, no `namespace`, no parameter properties.
+- Fastify, Eta templates, htmx and Pico CSS. No SPA and no frontend build.
+- zod for validation. Storage in JSON files with atomic writes, no database.
+- `node:test` for tests, Biome for lint and formatting.
+
+Do not add new dependencies without a good reason. Ask first.
+
+## Image and registry
+
+- The image is published publicly as `ghcr.io/hendrikwhansen/posh-samba` for `linux/amd64` and `linux/arm64`.
+- Everything in the image must build for both architectures. Do not add steps that only work on one.
+- Tags: semver (`1.2.3`, `1.2`, `1`) and `latest` from git tags `vX.Y.Z`, `edge` from `main`. See "Open source and distribution" in VISION.md.
+
+## Rules that must not be broken
+
+- **No shell with user input.** Always run commands with `execFile`/`spawn` and an argument list, never `exec` or `shell: true`. Passwords are passed via stdin, never as an argument.
+- **The web process runs without root.** Anything that needs root goes through `rootfs/usr/local/bin/smbctl` via `sudo`. Do not extend `smbctl` or the sudoers rule without calling it out clearly.
+- **Validate twice.** User and share names are validated in Node with zod and again in `smbctl`. Names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`, and reserved names are rejected.
+- **`config.json` is the source of truth.** `smb.conf` is always generated from it and never edited by hand. Every new `smb.conf` must pass `testparm -s` before it is used.
+- **Passwords are never stored** in `config.json`, logs, the audit log or git.

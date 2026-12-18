@@ -1,0 +1,405 @@
+# posh-samba – vision
+
+> A Docker image that runs Samba together with a small web UI for creating and managing SMB shares and users in the browser.
+
+## Purpose
+
+Make it easy to run an SMB file server on a home server. Shares and users are created, changed and removed in a web UI instead of by editing `smb.conf`, running `smbpasswd` in a terminal, or editing `compose.yaml` and restarting the container.
+
+The project does not implement SMB. It **configures Samba** as packaged by the Linux distribution, and ships it all as one image.
+
+posh-samba is open source under the MIT license, and the image is published to a public container registry so anyone can use it.
+
+## Background
+
+Existing Samba images such as `dockurr/samba` handle one share and one user, set through environment variables. Every change means editing `compose.yaml` or `.env` and restarting the container, which disconnects clients. That is fine for a single share, but does not scale to several shares and users with different permissions.
+
+## Goals
+
+- Create, change and delete **shares** in a web UI.
+- Create **users**, change their password, disable them and delete them.
+- Control **access per share**: which users can read, and which can read and write.
+- Changes take effect **without restarting** the container and without disconnecting clients.
+- The container can be **deleted and recreated** without losing shares, users or passwords.
+- Files on the host are owned by **one known user** (UID/GID), whichever SMB user writes them.
+- A small, readable codebase with no build step.
+- A **public, multi-architecture image** that anyone can pull and run.
+
+## Non-goals (v1)
+
+- Active Directory, domain controller, LDAP or Kerberos.
+- A file browser, upload or download in the web UI.
+- Quotas, snapshots and backup of data.
+- Managing more than one server.
+- Separate host UIDs per SMB user.
+- Access from the internet. Both SMB and the web UI are for the LAN only.
+- File protocols other than SMB. See [Protocols and network discovery](#protocols-and-network-discovery) for which may come later and which are out of scope.
+
+## Users
+
+- **Administrator:** one person, the owner of the server. Uses the web UI.
+- **SMB users:** family members and devices (Windows, Mac and Linux machines, scanners, media players). They only see shares, never the web UI.
+
+## Principles
+
+1. **Samba does the work.** We generate configuration and call Samba's own tools (`smbpasswd`, `pdbedit`, `smbcontrol`, `testparm`, `smbstatus`).
+2. **One source of truth.** `config.json` describes the desired state. `smb.conf` is always generated from it and never edited by hand.
+3. **Least privilege.** The web process runs without root. Changes that need root go through one small helper script with a narrow interface.
+4. **Validate everything twice.** Input is validated in the web layer and again in the helper script, and `testparm` must accept every new `smb.conf` before it is used.
+5. **Few dependencies, no build step.** No frontend build, no database and no bundler.
+6. **Recreatable.** All state lives on volumes. Everything else is rebuilt when the container starts.
+
+## Features in v1
+
+| Area | Feature |
+|---|---|
+| Shares | Create, edit (comment, visible/hidden, read-only), delete. Deleting removes only the definition, never data. |
+| Access | Per share: a list of users with `read` or `read/write`. |
+| Users | Create, change password, disable/enable, delete. |
+| Status | Is `smbd` running? Active connections and open files (via `smbstatus --json`). |
+| Administration | First-run wizard for the admin password, login and logout, change admin password, audit log of changes. |
+
+## Protocols and network discovery
+
+posh-samba is an SMB server first. Other protocols are only added when they serve the same users and shares without making the image complex or privileged.
+
+| Protocol | Status | Reason |
+|---|---|---|
+| SMB 2/3 | v1 | The core of the project. Works natively on Windows, macOS and Linux. |
+| WS-Discovery (`wsdd2`) | Planned, opt-in | NetBIOS is disabled, so Windows does not show the server under "Network" without it. |
+| mDNS/Bonjour (Avahi) | Planned, opt-in | Lets macOS and Linux find the server. Also needed for Time Machine. |
+| SFTP | Maybe later | Secure and handy for Linux, macOS and scripts. Needs an extra port and its own password store, because Samba and SSH cannot share passwords. |
+| WebDAV | Maybe later | Works over HTTP and suits phones and apps without SMB. Most useful together with remote access, which is a non-goal in v1. |
+| NFS | Not planned | Needs the kernel NFS server and a privileged container, or the less common NFS-Ganesha. Breaks the least-privilege principle. |
+| AFP | Not planned | Deprecated by Apple. Macs, including Time Machine, use SMB with `vfs_fruit`. |
+| FTP | Not planned | Insecure and outdated. |
+| S3, DLNA/UPnP | Not planned | Different kinds of products (object storage, media streaming). |
+
+### Network discovery and Docker networking
+
+Discovery uses multicast, which does not pass through Docker's default bridge network. It therefore needs `network_mode: host` (or macvlan), and is off by default.
+
+| Mode | Discovery | How ports are kept on the LAN |
+|---|---|---|
+| Bridge (default) | Off | Docker publishes the ports on the LAN address only (`${LAN_IP}:445:445`). |
+| Host network (opt-in) | On | Docker cannot restrict host-network ports, so posh-samba does it itself: `smbd` gets `interfaces = <LAN interface>` and `bind interfaces only = yes`, and the web UI listens only on the LAN address. |
+
+Enabling discovery is a deliberate choice that the documentation explains, including what it means for which interfaces the services listen on.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser -->|HTTPS via reverse proxy| Web
+
+    subgraph Container
+        S6[s6-overlay] --> Web
+        S6 --> SMBD[smbd]
+        Web["webui (Node.js, unprivileged)"] -->|read/write| CFG[(config.json)]
+        Web -->|sudo, fixed arguments| CTL["smbctl (shell, root)"]
+        CTL -->|useradd, smbpasswd, testparm,<br/>smbcontrol reload-config| SMBD
+        CTL --> CONF[/etc/samba/smb.conf/]
+        SMBD --> CONF
+        SMBD --> PDB[(passdb.tdb)]
+    end
+
+    Client[Windows/Mac/Linux] -->|SMB 445| SMBD
+    SMBD --> SHARES[(/shares)]
+```
+
+### Components
+
+- **s6-overlay** starts and supervises `smbd` and `webui`, and runs an init step before the two services start.
+- **webui** (Node.js) handles HTTP, login, validation and templates. It writes `config.json`, generates a candidate `smb.conf` and calls `smbctl`. It runs as the user `webui`.
+- **smbctl** is a small shell script with a few subcommands. It is the only thing `webui` may run with `sudo`:
+  - `user-add <name>` – creates a Linux user without login and a Samba user. The password is read from stdin.
+  - `user-passwd <name>` – password from stdin.
+  - `user-enable|user-disable|user-del <name>`
+  - `apply` – validates the candidate `smb.conf` with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If validation fails, the old file stays in place.
+  - `sync-users` – at startup: recreates Linux users for every user in `config.json`.
+  - `status` – returns `smbstatus --json`.
+- **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
+
+### Example: creating a share
+
+1. The administrator fills in the form. `webui` validates it with zod.
+2. `webui` writes the new `config.json` atomically (temporary file, then `rename`).
+3. `webui` generates `smb.conf.new` from `config.json`.
+4. `webui` runs `sudo smbctl apply`. The script runs `testparm`, installs the file and reloads the configuration.
+5. If step 4 fails, `config.json` is rolled back and the error is shown in the UI.
+6. The action is written to the audit log.
+
+### At startup
+
+1. `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
+2. `smb.conf` is generated from `config.json`.
+3. `smbd` and `webui` start.
+
+## Data model
+
+`/data/config/config.json`:
+
+```json
+{
+  "version": 1,
+  "shares": [
+    {
+      "name": "Data",
+      "path": "data",
+      "comment": "Shared files",
+      "browseable": true,
+      "readOnly": false,
+      "access": [
+        { "user": "alice", "level": "rw" },
+        { "user": "tv", "level": "r" }
+      ]
+    }
+  ],
+  "users": [
+    { "name": "alice", "enabled": true, "createdAt": "2026-12-18T10:00:00Z" },
+    { "name": "tv", "enabled": true, "createdAt": "2026-12-18T10:05:00Z" }
+  ]
+}
+```
+
+- `path` is relative to `/shares`. Absolute paths and `..` are rejected.
+- **Passwords are never stored in `config.json`.** They exist only as hashes in Samba's `passdb.tdb`.
+- The admin login is stored separately in `/data/config/admin.json` as a scrypt hash.
+
+### From data model to smb.conf
+
+```ini
+[global]
+   server role = standalone server
+   server min protocol = SMB2_10
+   smb ports = 445
+   disable netbios = yes
+   map to guest = never
+   load printers = no
+   force user = shareowner
+   force group = shareowner
+   create mask = 0664
+   directory mask = 0775
+
+[Data]
+   path = /shares/data
+   comment = Shared files
+   browseable = yes
+   read only = yes
+   valid users = alice tv
+   write list = alice
+```
+
+- `force user`/`force group` point to an internal user `shareowner` with `PUID`/`PGID` from the environment. That is why all files on the host are owned by the same user.
+- Access is controlled with `valid users` (everyone with access) and `write list` (those with `rw`). If a share is `readOnly`, `write list` is empty.
+
+## Tech stack
+
+| Layer | Choice | Reason |
+|---|---|---|
+| Base image | Alpine Linux (current stable release) | Small image, and Samba and Node.js are available as packages for all target architectures. |
+| SMB server | Samba from Alpine's packages | Maintained by the distribution, so we do not build Samba ourselves. |
+| Network discovery (opt-in) | `wsdd2` for Windows, Avahi for macOS/Linux | Small, established daemons. Started by s6-overlay only when discovery is enabled. Package availability in Alpine for both architectures must be confirmed. |
+| Process supervision | s6-overlay | Supervises several processes, gives ordered init steps and handles signals correctly. |
+| Runtime | Node.js, current LTS (Alpine package `nodejs`) | Well-known platform with built-in `node:crypto` and `node:test`. |
+| Language | TypeScript via Node's built-in type stripping | Types without a build step. Only erasable syntax: no `enum` and no `namespace`. |
+| HTTP | Fastify | Fast and well documented, with official plugins for sessions, CSRF and rate limiting. |
+| HTML | Server-rendered with Eta templates and htmx for small dynamic parts | No SPA and no frontend build. |
+| CSS | Pico CSS (vendored into the repo) | A clean starting point without custom classes or a build. |
+| Validation | zod | One schema is used for both forms and `config.json`. |
+| Login | scrypt from `node:crypto`, `@fastify/secure-session`, `@fastify/csrf-protection`, `@fastify/rate-limit` | No native dependencies. Protects against CSRF and brute force. |
+| Storage | JSON files with atomic writes | One administrator and few objects, so a database is unnecessary. |
+| Root operations | `sudo` with a sudoers rule that only allows `/usr/local/bin/smbctl` | The web process runs without root. The interface is small and easy to review. |
+| Running commands | `execFile` with argument lists, passwords via stdin | No shell, so no injection. Passwords never appear in the process list. |
+| Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient` | Tests the real Samba, not a mock. |
+| Lint/format | Biome | One tool for both, fast and without plugins. |
+| CI/CD | GitHub Actions: lint, test, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. Releases are built from git tags. |
+| Dependencies | Renovate or Dependabot | Keeps Node packages, GitHub Actions and the base image up to date. |
+
+## Open source and distribution
+
+### License
+
+- The project's own code and documentation are licensed under the **MIT license** (see [LICENSE](LICENSE)).
+- The image also contains third-party software under its own licenses, most notably Samba (GPL-3.0), Alpine Linux packages, Node.js and s6-overlay. A `THIRD_PARTY_NOTICES.md` lists them. The source code for the Alpine packages is available from Alpine's own repositories.
+
+### Container registry
+
+- The image is published to the **GitHub Container Registry** as a **public** package:
+
+  ```
+  ghcr.io/hendrikwhansen/posh-samba
+  ```
+
+- Anyone can pull it without logging in.
+- New GHCR packages start out private, so the package must be made public once in its settings on GitHub after the first push.
+- The image is labelled with `org.opencontainers.image.source` pointing to the GitHub repo, so the package is linked to the repository and shows its README and license.
+
+### Architectures
+
+- `linux/amd64` and `linux/arm64`, so the image runs on ordinary PCs and servers as well as on a Raspberry Pi 4/5 and similar machines.
+
+### Tags and releases
+
+| Tag | Meaning |
+|---|---|
+| `1.2.3`, `1.2`, `1` | Semantic versions, built from git tags `v1.2.3`. |
+| `latest` | The newest release. |
+| `edge` | The newest commit on `main`. Not for production use. |
+| `sha-<commit>` | A specific commit, for debugging. |
+
+- Releases are created from a git tag `vX.Y.Z`. GitHub Actions builds the image, pushes it with the tags above, and creates a GitHub Release with release notes.
+- Images get build provenance and an SBOM as attestations, so users can verify where an image comes from.
+- The base image and Samba are rebuilt regularly (for example weekly) so security fixes from Alpine reach users without a new release of our own code.
+
+### Community
+
+- Before v1.0 the repo gets a `README.md` with a quick start, a `CONTRIBUTING.md`, a `SECURITY.md` explaining how to report vulnerabilities privately, and issue templates.
+- `CHANGELOG.md` follows the "Keep a Changelog" format.
+
+## Repository layout
+
+```
+.
+├── Dockerfile
+├── compose.example.yaml
+├── .env.example
+├── .github/workflows/           # ci.yml, release.yml
+├── rootfs/                      # copied into the image
+│   ├── etc/s6-overlay/s6-rc.d/
+│   │   ├── init-samba/          # startup: sync-users + generate smb.conf
+│   │   ├── smbd/
+│   │   └── webui/
+│   ├── etc/sudoers.d/webui
+│   └── usr/local/bin/smbctl
+├── src/
+│   ├── server.ts
+│   ├── config/                  # zod schemas, read/write config.json
+│   ├── samba/                   # generate smb.conf, call smbctl
+│   ├── auth/
+│   ├── routes/
+│   └── views/                   # Eta templates
+├── public/                      # pico.css, htmx.min.js
+├── test/
+│   ├── unit/
+│   └── integration/
+├── docs/
+├── LICENSE
+├── THIRD_PARTY_NOTICES.md
+└── VISION.md
+```
+
+## Authentication
+
+Every page and action in the web UI requires login, except the login page itself and the first-run wizard. SMB users cannot log in to the web UI. There is one administrator in v1, with the fixed username `admin`.
+
+### First-run wizard
+
+There is no default password and no admin password in environment variables or Docker secrets. The admin password is set in a wizard the first time the web UI is opened:
+
+1. When the container starts and `admin.json` does not exist, posh-samba is in **setup mode**. Every page redirects to `/setup`.
+2. The container generates a random **setup token** and writes it to its log together with the setup URL. The administrator reads it with `docker logs posh-samba`.
+3. The wizard asks for the setup token and the new admin password (twice, at least 12 characters).
+4. When the wizard completes, the password is saved as a scrypt hash in `admin.json`, the token stops working and the administrator is logged in.
+
+The setup token makes sure that only someone with access to the server's Docker log can claim a new installation. Without it, anyone on the network who opened the URL first could set the admin password. A new token is generated on each restart until setup is completed, and attempts are rate limited like the login.
+
+### Sessions
+
+- Login creates a session cookie (`HttpOnly`, `SameSite=Strict`, `Secure` behind TLS).
+- A session expires after 1 hour of inactivity and after at most 12 hours in total. Both limits can be changed with environment variables.
+- The UI has a "Log out" button. Changing the admin password logs out all other sessions.
+- Every POST requires a CSRF token, and login attempts are rate limited.
+
+### Forgotten admin password
+
+The password can only be reset by someone with access to the server:
+
+```
+docker exec posh-samba reset-admin
+```
+
+The command deletes `admin.json`, logs out all sessions and puts posh-samba back into setup mode with a new setup token in the log. Shares, users and SMB passwords are not touched.
+
+### TLS
+
+posh-samba serves plain HTTP. Passwords are then sent unencrypted on the LAN, so it is recommended to put the web UI behind a reverse proxy with TLS. Whether the image should be able to serve TLS itself is an open question.
+
+## Security
+
+- **Network:** Bind port 445 and the web UI to the host's LAN address only. Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
+- **Web UI access:** login, the first-run wizard with a setup token, sessions and password reset are described under [Authentication](#authentication).
+- **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks. This makes it impossible to inject lines into `smb.conf`.
+- **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
+- **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers.
+- **Host networking:** when discovery is enabled, Docker no longer limits which interfaces the ports are on. posh-samba then binds `smbd` and the web UI to the LAN interface itself (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
+- **Audit log:** who did what and when, but never passwords.
+- **Vulnerability reports:** handled privately via GitHub's security advisories, as described in `SECURITY.md`.
+
+## Deployment
+
+`compose.example.yaml`:
+
+```yaml
+services:
+  posh-samba:
+    image: ghcr.io/hendrikwhansen/posh-samba:1
+    container_name: posh-samba
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "Europe/Copenhagen"
+    ports:
+      - "${LAN_IP}:445:445"
+      - "${LAN_IP}:8445:8080"   # or leave out and reach it through a reverse proxy on a Docker network
+    volumes:
+      - ./config:/data/config
+      - ./samba-state:/var/lib/samba
+      - ./shares:/shares
+    restart: unless-stopped
+```
+
+`LAN_IP` is set in `.env` to the host's LAN address, for example `192.168.1.10`. After the first `docker compose up -d`, open the web UI and complete the wizard with the setup token from `docker logs posh-samba`.
+
+| Volume | Contents | Back up? |
+|---|---|---|
+| `./config` | `config.json`, `admin.json`, audit log | Yes |
+| `./samba-state` | Samba's `passdb.tdb` and related files | Yes |
+| `./shares` | The data itself, one subfolder per share | Yes |
+
+## Migrating from dockurr/samba
+
+1. Stop the existing Samba container.
+2. Move its data folder (the one mounted at `/shared` or `/storage`) to `shares/<name>` in the new stack.
+3. Start posh-samba, create the same user with the same password, and create a share with the same name and `path: <name>`.
+4. Clients connect to `\\<server>\<share>` as before. Neither path nor login changes.
+
+## Roadmap
+
+| Version | Contents |
+|---|---|
+| v0.1 | Image with Samba, s6-overlay and Node. `config.json` is turned into `smb.conf`. `smbctl` without a web UI. CI builds the image and pushes `edge` to GHCR. |
+| v0.2 | Web UI: first-run wizard, login, users, shares and access. |
+| v0.3 | Status (`smbstatus`), audit log and better error messages. |
+| v0.4 | Opt-in network discovery (WS-Discovery and mDNS) with host networking and interface binding in `smb.conf`. |
+| v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. |
+| Later | Recycle bin (`vfs_recycle`), Time Machine share (`vfs_fruit`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. |
+
+## Success criteria
+
+- A new share and a new user can be created and used from Windows in under a minute, without touching a terminal.
+- `docker compose down && docker compose up -d` keeps all shares, users and passwords.
+- An invalid configuration never reaches `smbd`: `testparm` stops it, and the old configuration keeps running.
+- No code path sends user input through a shell.
+- Someone who has never seen the project can get it running from the README with `docker compose up -d` and the published image.
+
+## Open questions
+
+- s6-overlay, or a simpler setup where Node starts and supervises `smbd` itself?
+- Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port?
+- Should the image be able to serve TLS itself (for example with a self-signed certificate), or always rely on a reverse proxy?
+- UI language: English only, or English with translations?
+- Should deleting a share be able to delete its data, or should that always be done by hand?
+- Should the image also be mirrored to Docker Hub from v1.0, or only later?
+- For discovery: host networking or macvlan as the documented setup? Macvlan gives the container its own LAN address, but the host itself cannot reach it without extra setup.
+- If SFTP is added: how should SSH passwords be stored alongside Samba's, and should users get SSH keys instead?

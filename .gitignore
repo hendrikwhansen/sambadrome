@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Personal Claude Code instructions (local server details)
+CLAUDE.local.md
+
+# Secrets
+.env
+*.env
+!.env.example
+
+# Runtime data from compose (see VISION.md, "Drift")
+/config/
+/samba-state/
+/shares/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
