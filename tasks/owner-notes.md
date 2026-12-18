@@ -9,8 +9,8 @@ Branch: main
 |---|---|---|---|
 | 01.1 | done | 0dcc81d | 1 |
 | 01.2 | done | 39543f2 | 1 |
-| 01.3 | in progress | | |
-| 01.4 | pending | | |
+| 01.3 | done | fbc9090 | 1 |
+| 01.4 | in progress | | |
 
 ## Orchestration
 
@@ -33,4 +33,11 @@ Branch: main
 [review] Review 1: build, tests, actionlint and both smoke tests pass; all acceptance criteria met. One low finding (F1: concurrency can cancel a pending run on main, so not every push gets a sha- tag; edge unaffected).
 [open low] F1: concurrency can cancel a pending run on main, so not every push gets a sha- tag (.github/workflows/ci.yml)
 [note] Recorded, awaiting commit.
-- [note] Push failed: no git remote configured. Commit f1c940d is local only.
+- [note] Push failed: no git remote configured. Commit fbc9090 is local only (the task owner amended its first commit f1c940d to include this note).
+
+## Task 01.4
+
+[note] Verified locally: `docker compose config --quiet` exits 0 with LAN_IP=192.168.1.10; lint, typecheck and unit tests pass (8/8). The compose stack was not started.
+[note] Not verifiable: that `ghcr.io/hendrikwhansen/posh-samba:edge` exists or can be pulled (no remote, no published image, CI has not run), so `docker compose up -d` from the README is untested.
+[review] Review 1: lint, typecheck, unit tests (8/8) and compose config pass; all acceptance criteria met. No findings.
+[note] Recorded, awaiting commit.

@@ -23,6 +23,7 @@ Make posh-samba ready for other people to use and contribute to, and publish v1.
 - **Renovate or Dependabot** for npm packages, GitHub Actions and the base image.
 - **Documentation for users:**
   - `README.md` with what posh-samba is, screenshots, a quick start, environment variables and volumes.
+  - Switch `compose.example.yaml` and the README from `:edge` to `:1`, and remove the note about `edge` under "Deployment" in VISION.md.
   - `docs/` with installation, reverse proxy examples (Caddy and Traefik), network discovery, backup and restore, migrating from `dockurr/samba`, and upgrading.
 - **Project files:**
   - `CONTRIBUTING.md` with how to set up, test and submit changes.
@@ -43,6 +44,7 @@ Make posh-samba ready for other people to use and contribute to, and publish v1.
 - [ ] `gh attestation verify` succeeds for the published image.
 - [ ] The scheduled rebuild has run at least once and published a new digest.
 - [ ] Following only the README, a clean machine runs posh-samba with the published image, completes the wizard and uses a share. This is checked by hand.
+- [ ] `compose.example.yaml` and the README use `ghcr.io/hendrikwhansen/posh-samba:1`.
 - [ ] `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` and `THIRD_PARTY_NOTICES.md` exist.
 - [ ] `ghcr.io/hendrikwhansen/posh-samba:1.0.0` and `:latest` can be pulled without logging in.
 

@@ -2,7 +2,7 @@
 
 posh-samba is an open source (MIT) Docker image that runs Samba with a Node.js web UI for managing SMB shares and users. Goals, architecture, data model, tech stack and distribution are described in [VISION.md](VISION.md). Read it before larger changes, and keep it up to date when a decision changes.
 
-Status: only the vision document exists so far. There is no code yet.
+Status: epic 01 (foundation) is implemented: Node tooling, an image where s6-overlay runs `smbd` with a static `smb.conf`, and a CI workflow that publishes `edge` to GHCR from `main`. There is no application code yet.
 
 ## Planning
 
@@ -29,6 +29,17 @@ Everything in the repository is written in English: documentation, code, identif
 - `node:test` for tests, Biome for lint and formatting.
 
 Do not add new dependencies without a good reason. Ask first.
+
+## Commands
+
+- `npm ci`: install dependencies.
+- `npm run lint`: Biome lint and format check.
+- `npm run format`: fix formatting.
+- `npm run typecheck`: TypeScript type check.
+- `npm test`: unit tests.
+- `npm run test:integration`: integration tests (none yet).
+- `docker build -t posh-samba:dev .`: build the image.
+- `sh test/smoke-test.sh posh-samba:dev`: smoke-test the built image.
 
 ## Image and registry
 

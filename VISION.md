@@ -265,6 +265,7 @@ flowchart LR
 ├── .dockerignore                # allowlist for the build context
 ├── compose.example.yaml
 ├── .env.example
+├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
 ├── .github/workflows/           # ci.yml, release.yml
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # static in epic 01, generated from epic 02
@@ -291,6 +292,7 @@ flowchart LR
 │   └── epics/                   # one file per epic
 ├── tasks/                       # task files planned from the epics
 ├── LICENSE
+├── README.md
 ├── THIRD_PARTY_NOTICES.md
 └── VISION.md
 ```
@@ -364,6 +366,8 @@ services:
       - ./shares:/shares
     restart: unless-stopped
 ```
+
+Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge` tag, which follows `main`. It switches to `:1` with the v1.0 release (epic 08).
 
 `LAN_IP` is set in `.env` to the host's LAN address, for example `192.168.1.10`. After the first `docker compose up -d`, open the web UI and complete the wizard with the setup token from `docker logs posh-samba`.
 
