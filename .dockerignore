@@ -1,0 +1,4 @@
+# Allowlist: only what the image needs is sent to the build context.
+*
+!Dockerfile
+!rootfs

@@ -1,0 +1,13 @@
+# Third-party notices
+
+The project's own code is MIT licensed (see `LICENSE`). The Docker image also contains third-party software under its own licenses. Source code for the Alpine packages is available from Alpine's aports repository, https://gitlab.alpinelinux.org/alpine/aports.
+
+| Software | License | Source |
+|---|---|---|
+| Alpine Linux base system | Various, mainly GPL-2.0-only and MIT (for example BusyBox GPL-2.0-only, musl MIT, apk-tools GPL-2.0-only) | Alpine packages |
+| Samba (`samba-server`, `samba-common-tools`) | GPL-3.0-or-later | Alpine package |
+| Node.js (`nodejs`) | MIT, with bundled third-party components under their own licenses (see the LICENSE file shipped with Node.js) | Alpine package |
+| s6-overlay and the skarnet suite it uses (skalibs, execline, s6, s6-rc, s6-linux-init) | ISC | Alpine packages |
+| tzdata | Public domain | Alpine package |
+
+The complete list of installed packages and their licenses can be printed with `docker run --rm --entrypoint apk ghcr.io/hendrikwhansen/posh-samba:edge list --installed`. This file is completed before v1.0 (epic 08).

@@ -22,8 +22,8 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 - **TypeScript settings** in `tsconfig.json` that only allow erasable syntax (`erasableSyntaxOnly`, `verbatimModuleSyntax`, no emit).
 - **Biome** configuration (`biome.json`).
 - **Dockerfile:**
-  - Alpine base image.
-  - Samba, Node.js (runtime only) and s6-overlay installed. s6-overlay is downloaded for the right architecture and checked against its published checksum.
+  - Alpine base image, pinned to the minor tag (currently `alpine:3.25`).
+  - Samba, Node.js (runtime only) and s6-overlay installed from Alpine's packages (`samba-server`, `samba-common-tools`, `nodejs`, `s6-overlay`). s6 service scripts use `#!/bin/sh`, because Alpine's `s6-overlay` package has no `/command/execlineb`.
   - `rootfs/` copied in.
   - OCI labels, including `org.opencontainers.image.source` pointing to the GitHub repo and `org.opencontainers.image.licenses=MIT`.
 - **s6 service for `smbd`** with a minimal, static `smb.conf` (the `[global]` section from VISION.md and no shares), so the container starts and `smbd` runs.
@@ -55,8 +55,8 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 
 ## Questions to settle when planning
 
-- s6-overlay, or a simpler setup where Node starts and supervises `smbd`? (Open question in VISION.md. Recommendation: s6-overlay, as the rest of the plan assumes it.)
-- Which Alpine release to pin, and how to keep the local Node.js version in line with it (for example `.nvmrc`).
+- s6-overlay or Node supervising `smbd`: settled, s6-overlay from Alpine's `s6-overlay` package.
+- Alpine release and local Node: settled, `alpine:3.25`. `.nvmrc` holds Alpine's Node major (26), `engines` in `package.json` matches it, CI reads `.nvmrc`, and the smoke test fails if the image's Node major differs.
 
 ## References
 

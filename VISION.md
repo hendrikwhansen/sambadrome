@@ -197,11 +197,11 @@ flowchart LR
 
 | Layer | Choice | Reason |
 |---|---|---|
-| Base image | Alpine Linux (current stable release) | Small image, and Samba and Node.js are available as packages for all target architectures. |
+| Base image | Alpine Linux, current stable release pinned by minor tag (now `alpine:3.25`) | Small image, and Samba and Node.js are available as packages for all target architectures. |
 | SMB server | Samba from Alpine's packages | Maintained by the distribution, so we do not build Samba ourselves. |
 | Network discovery (opt-in) | `wsdd2` for Windows, Avahi for macOS/Linux | Small, established daemons. Started by s6-overlay only when discovery is enabled. Package availability in Alpine for both architectures must be confirmed. |
-| Process supervision | s6-overlay | Supervises several processes, gives ordered init steps and handles signals correctly. |
-| Runtime | Node.js, current LTS (Alpine package `nodejs`) | Well-known platform with built-in `node:crypto` and `node:test`. |
+| Process supervision | s6-overlay (Alpine package `s6-overlay`) | Supervises several processes, gives ordered init steps and handles signals correctly. Service scripts use `#!/bin/sh`, because Alpine's package has no `/command/execlineb`. |
+| Runtime | Node.js, current LTS (Alpine package `nodejs`) | Well-known platform with built-in `node:crypto` and `node:test`. The local Node major is kept in line with the image through `.nvmrc` and `engines` in `package.json`. |
 | Language | TypeScript via Node's built-in type stripping | Types without a build step. Only erasable syntax: no `enum` and no `namespace`. |
 | HTTP | Fastify | Fast and well documented, with official plugins for sessions, CSRF and rate limiting. |
 | HTML | Server-rendered with Eta templates and htmx for small dynamic parts | No SPA and no frontend build. |
@@ -262,14 +262,17 @@ flowchart LR
 ```
 .
 ├── Dockerfile
+├── .dockerignore                # allowlist for the build context
 ├── compose.example.yaml
 ├── .env.example
 ├── .github/workflows/           # ci.yml, release.yml
 ├── rootfs/                      # copied into the image
+│   ├── etc/samba/smb.conf       # static in epic 01, generated from epic 02
 │   ├── etc/s6-overlay/s6-rc.d/
 │   │   ├── init-samba/          # startup: sync-users + generate smb.conf
 │   │   ├── smbd/
 │   │   └── webui/
+│   ├── etc/s6-overlay/user-bundles.d/user/contents.d/   # services started at boot
 │   ├── etc/sudoers.d/webui
 │   └── usr/local/bin/smbctl
 ├── src/
@@ -282,7 +285,8 @@ flowchart LR
 ├── public/                      # pico.css, htmx.min.js
 ├── test/
 │   ├── unit/
-│   └── integration/
+│   ├── integration/
+│   └── smoke-test.sh            # checks a built image
 ├── docs/
 │   └── epics/                   # one file per epic
 ├── tasks/                       # task files planned from the epics
@@ -399,7 +403,6 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 
 ## Open questions
 
-- s6-overlay, or a simpler setup where Node starts and supervises `smbd` itself?
 - Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port?
 - Should the image be able to serve TLS itself (for example with a self-signed certificate), or always rely on a reverse proxy?
 - UI language: English only, or English with translations?

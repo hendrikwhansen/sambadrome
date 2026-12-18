@@ -22,7 +22,7 @@ Everything in the repository is written in English: documentation, code, identif
 
 ## Tech stack (short)
 
-- Alpine Linux, Samba from Alpine's packages, s6-overlay for process supervision.
+- Alpine Linux (`alpine:3.25`), Samba from Alpine's packages, s6-overlay from Alpine's package for process supervision. s6 scripts use `#!/bin/sh`.
 - Node.js LTS with TypeScript via Node's built-in type stripping, no build step. Erasable syntax only: no `enum`, no `namespace`, no parameter properties.
 - Fastify, Eta templates, htmx and Pico CSS. No SPA and no frontend build.
 - zod for validation. Storage in JSON files with atomic writes, no database.

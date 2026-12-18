@@ -1,0 +1,80 @@
+#!/bin/sh
+# Checks a built image: sh test/smoke-test.sh <image> [<platform>]
+set -eu
+export MSYS_NO_PATHCONV=1
+
+if [ $# -lt 1 ]; then
+  echo "Usage: sh test/smoke-test.sh <image> [<platform>]" >&2
+  exit 2
+fi
+
+image="$1"
+platform="${2:-}"
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+node_major="$(tr -d '[:space:]' < "$repo_root/.nvmrc")"
+
+container=""
+cleanup() {
+  if [ -n "$container" ]; then
+    docker rm -f "$container" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAIL: $1" >&2
+  if [ -n "$container" ]; then
+    echo "--- last 50 lines of container log ---" >&2
+    docker logs --tail 50 "$container" >&2 2>&1 || true
+  fi
+  exit 1
+}
+
+if [ -n "$platform" ]; then
+  container="$(docker run -d --platform "$platform" "$image")" || fail "could not start $image"
+else
+  container="$(docker run -d "$image")" || fail "could not start $image"
+fi
+
+# 1. smbd is running (long timeout for arm64 under QEMU)
+i=0
+until docker exec "$container" pgrep -x smbd >/dev/null 2>&1; do
+  i=$((i + 1))
+  [ "$i" -ge 60 ] && fail "smbd did not start within 60 seconds"
+  sleep 1
+done
+echo "ok: smbd is running"
+
+# 2. s6-overlay is PID 1
+pid1="$(docker exec "$container" cat /proc/1/comm 2>&1)" || fail "could not read /proc/1/comm"
+[ "$pid1" = "s6-svscan" ] || fail "PID 1 is '$pid1', expected s6-svscan"
+echo "ok: s6-overlay is PID 1"
+
+# 3. testparm accepts the configuration
+if ! testparm_out="$(docker exec "$container" testparm -s 2>&1)"; then
+  fail "testparm -s failed: $testparm_out"
+fi
+echo "ok: testparm -s accepts smb.conf"
+
+# 4. OCI labels
+source_label="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$image")"
+[ "$source_label" = "https://github.com/hendrikwhansen/posh-samba" ] || fail "image label org.opencontainers.image.source is '$source_label'"
+license_label="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.licenses" }}' "$image")"
+[ "$license_label" = "MIT" ] || fail "image label org.opencontainers.image.licenses is '$license_label'"
+echo "ok: OCI labels for source and license"
+
+# 5. Node major matches .nvmrc
+node_version="$(docker exec "$container" node --version 2>&1)" || fail "could not run node: $node_version"
+case "$node_version" in
+  v"$node_major".*) ;;
+  *) fail "image has Node $node_version, but .nvmrc wants major $node_major. Update .nvmrc and engines in package.json together with the base image." ;;
+esac
+echo "ok: Node $node_version matches .nvmrc ($node_major)"
+
+# 6. no deprecation warnings from s6-overlay
+if docker logs "$container" 2>&1 | grep -i deprecated >/dev/null; then
+  fail "container log contains a deprecation warning"
+fi
+echo "ok: no deprecation warnings in the log"
+
+echo "Smoke test passed: $image"

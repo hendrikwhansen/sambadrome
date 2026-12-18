@@ -7,8 +7,8 @@ Branch: main
 
 | Task | Status | Commit | Review rounds |
 |---|---|---|---|
-| 01.1 | in progress | | |
-| 01.2 | pending | | |
+| 01.1 | done | 0dcc81d | 1 |
+| 01.2 | in progress | | |
 | 01.3 | pending | | |
 | 01.4 | pending | | |
 
@@ -17,5 +17,11 @@ Branch: main
 - [note] The repository has no git remote configured at the start of the run, so `git push` is expected to fail. Commits are made locally; pushing is left to the owner.
 
 ## Task 01.1
+
+[note] Recorded, awaiting commit.
+
+[note] Push failed (no remote configured); commit 0dcc81d is local.
+
+## Task 01.2
 
 [note] Recorded, awaiting commit.
