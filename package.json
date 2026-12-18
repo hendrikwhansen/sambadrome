@@ -1,0 +1,23 @@
+{
+  "name": "posh-samba",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Samba with a small web UI for managing SMB shares and users, shipped as one Docker image.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/unit/**/*.test.ts\"",
+    "test:integration": "node --test \"test/integration/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

@@ -3,6 +3,8 @@ node_modules/
 
 # Personal Claude Code instructions (local server details)
 CLAUDE.local.md
+.claude/settings.local.json
+.claude/launch.json
 
 # Secrets
 .env
