@@ -41,12 +41,12 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 
 ## Done when
 
-- [ ] `npm run lint`, `npm run typecheck` and `npm test` pass locally and in CI.
-- [ ] CI builds the image for both `linux/amd64` and `linux/arm64` on every pull request.
+- [ ] `npm run lint`, `npm run typecheck` and `npm test` pass locally and in CI. (Local part verified; CI not yet run.)
+- [ ] CI builds the image for both `linux/amd64` and `linux/arm64` on every pull request. (Both builds and smoke tests verified locally; CI not yet run.)
 - [ ] After a push to `main`, `ghcr.io/hendrikwhansen/posh-samba:edge` exists for both architectures.
-- [ ] `docker run` of the image starts s6-overlay, and `smbd` is running inside the container.
-- [ ] `testparm -s` inside the container accepts the static `smb.conf`.
-- [ ] The image has the OCI labels for source and license.
+- [x] `docker run` of the image starts s6-overlay, and `smbd` is running inside the container.
+- [x] `testparm -s` inside the container accepts the static `smb.conf`.
+- [x] The image has the OCI labels for source and license.
 
 ## Manual steps for the owner
 
