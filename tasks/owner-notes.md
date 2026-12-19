@@ -4,6 +4,36 @@ Scope (current run): 02.* in tasks/, in support of the epic docs/epics/02-samba-
 Earlier run: 01.* in tasks/, in support of docs/epics/01-foundation.md (done).
 Branch: main
 
+## Summary (epic 02)
+
+All ten tasks of epic 02 are done. Commits are local only.
+
+- 02.1 Config model and store: done, d755128
+- 02.2 smb.conf renderer: done, 825bdf3
+- 02.3 Startup from config: done, f3bf971
+- 02.4 Integration test harness: done, 9a75f8c
+- 02.5 smbctl users: done, 53b3d77
+- 02.6 smbctl shares and status: done, a6931e0
+- 02.7 Service layer, users: done, 92ee5e8
+- 02.8 Service layer, shares: done, c4eae55
+- 02.9 CLI: done, ffd808a
+- 02.10 End-to-end tests and docs: done, fa344ac
+
+Open items for the owner:
+
+- **No git remote.** Nothing was pushed, and CI has not run.
+- **Not verified:** connecting from a real Windows or macOS client (only `smbclient` on Linux was used).
+- **`smbctl` and sudoers were extended**, as planned: a sudoers rule lets the web user run `smbctl` as root, and `smbctl` gained commands for config, users, shares and status (tasks 02.3, 02.5 and 02.6).
+- **Low findings in behaviour:**
+  - 02.3 F2: changing only the case of a user name in `config.json` by hand stops the next restart with a misleading error.
+  - 02.4 note: `inside_shares` in `smbctl` loops forever if `/shares` does not exist (a normally started container creates it).
+  - 02.6 F3: folder names over 255 bytes give exit code 1 instead of 2 and leave new parent folders behind.
+  - 02.7 F3: if `user-del` and its undo both fail, the error gives advice that does not work.
+- **Low findings in tests:** 02.1 F1, 02.5 F1 and F2, 02.6 F2, 02.8 F1, 02.10 F1, F2 and F3.
+- **Low findings in docs:** 02.5 F3, 02.6 F4, 02.10 F4 (README: `chown -R` lacks `sudo`, restart after a manual edit not mentioned) and F5.
+- **Assumptions:** 02.8 (a failing `share-mkdir` gives the raw `SmbctlError`), 02.9 (a folder named `-rf` must be given as `--path=-rf`), 02.10 (test setup, and which "Done when" items are ticked).
+- No disagreements or rulings.
+
 ## Summary (epic 01)
 
 All four tasks of epic 01 are done, each after one review round. Commits are local only.
@@ -37,13 +67,17 @@ Open items for the owner:
 | 02.7 | done | 92ee5e8 | 2 |
 | 02.8 | done | c4eae55 | 1 |
 | 02.9 | done | ffd808a | 2 |
-| 02.10 | in progress | | |
+| 02.10 | done | fa344ac | 1 |
 
 ## Orchestration
 
 - [note] The repository has no git remote configured at the start of the run, so `git push` is expected to fail. Commits are made locally; pushing is left to the owner.
 
 - [note] Epic 02 run: there is still no git remote, so commits stay local and pushing is left to the owner.
+
+- [note] ShellCheck was not run in task 02.6 (the volume mount failed on Windows). The orchestrator ran it on `smbctl` from a6931e0 through stdin: no findings.
+- [note] After the fixes in 02.7 the orchestrator rebuilt the image from 92ee5e8 and reran the integration tests: 107 passed.
+- [note] The empty folder `rootfs/usr/local/bin/smbctl;S`, created during task 02.6, was removed after the run.
 
 ## Task 01.1
 
@@ -112,7 +146,7 @@ Open items for the owner:
 
 ## Task 02.6
 
-[open low] F1: empty untracked folder `smbctl;S` ends up in locally built images; delete it and rebuild (rootfs/usr/local/bin/smbctl;S)
+[closed, folder removed after the run] F1: empty untracked folder `smbctl;S` ends up in locally built images; delete it and rebuild (rootfs/usr/local/bin/smbctl;S)
 [open low] F2: the test for "nothing created" looks at four fixed paths only (test/integration/smbctl-shares.test.ts)
 [open low] F3: `check_folder` does not refuse folder names over 255 bytes; exit code 1 instead of 2, and new parent folders are left behind (rootfs/usr/local/bin/smbctl)
 [open low] F4: the epic says share-mkdir and share-disconnect are "new compared with VISION.md", but VISION.md now has them (docs/epics/02-samba-engine-and-cli.md)
