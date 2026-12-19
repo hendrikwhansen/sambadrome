@@ -19,7 +19,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 - Create, change and delete **shares** in a web UI.
 - Create **users**, change their password, disable them and delete them.
 - Control **access per share**: which users can read, and which can read and write.
-- Changes take effect **without restarting** the container and without disconnecting clients.
+- Changes take effect **without restarting** the container, and only those whose access is reduced are disconnected.
 - The container can be **deleted and recreated** without losing shares, users or passwords.
 - Files on the host are owned by **one known user** (UID/GID), whichever SMB user writes them.
 - A small, readable codebase with no build step.
@@ -125,6 +125,17 @@ flowchart LR
 
   `smbctl` only touches Linux accounts in the group `smbusers`, which it has created itself.
 - **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
+
+### What a change means for connected clients
+
+| Change | Connected clients |
+|---|---|
+| New share or user, first access to a share, comment, visibility | Nobody is disconnected, and the change applies at once. |
+| Access removed or reduced to read, user disabled or deleted, new password | That user's connections are closed at once. |
+| Share deleted or made read-only | All connections to that share are closed at once. |
+| Access raised to read/write, or a share no longer read-only | Nobody is disconnected. Connected clients get the new access when they reconnect. |
+
+Samba keeps the old access on an open connection, so posh-samba closes it. Clients normally reconnect by themselves.
 
 ### Example: creating a share
 
@@ -401,15 +412,17 @@ Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge`
 
 | Volume | Contents | Back up? |
 |---|---|---|
-| `./config` | `config.json`, `admin.json`, audit log | Yes |
+| `./config` | `config.json`, `admin.json`, audit log. Owned by user ID 64000 (`webui`) and group `PGID`, with no access for others. | Yes |
 | `./samba-state` | Samba's `passdb.tdb` and related files | Yes |
 | `./shares` | The data itself, one subfolder per share | Yes |
+
+When a share is created for a folder that already exists, posh-samba leaves the folder as it is and warns if `PUID`/`PGID` cannot use it.
 
 ## Migrating from dockurr/samba
 
 1. Stop the existing Samba container.
-2. Move its data folder (the one mounted at `/shared` or `/storage`) to `shares/<name>` in the new stack.
-3. Start posh-samba, create the same user with the same password, and create a share with the same name and `path: <name>`.
+2. Move its data folder (the one mounted at `/shared` or `/storage`) to `shares/<name>` in the new stack. Change the owner to `PUID`/`PGID` with `chown -R` if it is another one.
+3. Start posh-samba, create the same user with the same password, and create a share with the same name and `path: <name>`, with the CLI or the web UI.
 4. Clients connect to `\\<server>\<share>` as before. Neither path nor login changes.
 
 ## Roadmap

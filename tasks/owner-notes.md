@@ -36,8 +36,8 @@ Open items for the owner:
 | 02.6 | done | a6931e0 | 1 |
 | 02.7 | done | 92ee5e8 | 2 |
 | 02.8 | done | c4eae55 | 1 |
-| 02.9 | in progress | | |
-| 02.10 | pending | | |
+| 02.9 | done | ffd808a | 2 |
+| 02.10 | in progress | | |
 
 ## Orchestration
 
@@ -141,4 +141,19 @@ Open items for the owner:
 [review] Review 1: build, lint, typecheck, unit tests (164 passed, 1 skipped on Windows), smoke test and 113 integration tests pass; the code is identical to blocks A-E and also works by hand in a container. F1 (medium): the CLI unit tests do not notice a wrong `user enable` or a `note` printed as a `warning`.
 [review] Review 2: F1 is fixed; the five faults tried against the CLI unit tests are now all noticed. Build, lint, typecheck, unit tests (165 passed, 1 skipped on Windows), smoke test and 113 integration tests pass. No open findings.
 [note] An empty, untracked folder `rootfs/usr/local/bin/smbctl;S` from before this task is copied into locally built images. Git ignores it, so it is not committed; delete it by hand.
+[note] Recorded, awaiting commit.
+
+- [note] Task 02.9: push failed (no git remote); commit stays local.
+
+## Task 02.10
+
+[note] Added test/integration/end-to-end.test.ts and recreate.test.ts, and updated README.md, VISION.md, the epics 02 and 04 and CLAUDE.md. Lint, typecheck, unit tests (165 passed), image build, smoke test, compose config check and 134 integration tests pass.
+[assumption] The tests use the harness's `connect` for open connections and reset the shared state (users, passwords, Data access) before each scenario, so each test can run on its own.
+[assumption] In epic 02 "Done when", the items about the CLI, shell/passwords and VISION.md are ticked; the client and CI items stay unticked with the notes the task gave.
+[review] Review 1: all requirements and acceptance criteria met. Lint, typecheck, unit tests (165 passed, 1 skipped on Windows), image build, smoke test and 134 integration tests pass. Faults put into copies of the image made the matching new tests fail. Five low findings, no high or medium.
+[open low] F1: The test for a user without access repeats part of the next test, because nobody has access to `Other` (test/integration/end-to-end.test.ts)
+[open low] F2: The parameter `cutOff` of `reduce` is always "tv" (test/integration/end-to-end.test.ts)
+[open low] F3: No test with a connected client for a share that is no longer read-only, or a changed comment or visibility (VISION.md)
+[open low] F4: The `chown -R` command lacks `sudo`, and the restart after a manual edit of config.json is not mentioned (README.md)
+[open low] F5: "Example: creating a share" leaves out the step `smbctl share-mkdir` (VISION.md)
 [note] Recorded, awaiting commit.

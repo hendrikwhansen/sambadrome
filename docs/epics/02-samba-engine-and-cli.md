@@ -55,16 +55,16 @@ Build the core that the web UI will later sit on: the configuration model, the g
 
 ## Done when
 
-- [ ] Shares, users and access can be managed completely with the `posh-samba` CLI.
-- [ ] A Windows, macOS or Linux client can connect to a share created with the CLI.
-- [ ] All integration tests above pass in CI.
-- [ ] No code path runs a shell with user input, and passwords never appear as command arguments or in logs.
-- [ ] VISION.md describes the CLI and `share-mkdir`.
+- [x] Shares, users and access can be managed completely with the `posh-samba` CLI.
+- [ ] A Windows, macOS or Linux client can connect to a share created with the CLI. (Checked with `smbclient` on Linux. Windows and macOS are checked by hand.)
+- [ ] All integration tests above pass in CI. (Passes locally. CI has not run yet.)
+- [x] No code path runs a shell with user input, and passwords never appear as command arguments or in logs.
+- [x] VISION.md describes the CLI and `share-mkdir`.
 
 ## Questions to settle when planning
 
-- What should happen when a share is created for a folder that already exists with other owners or permissions? Leave it as it is, or `chown` it? (Recommendation: leave it as it is and show a warning.)
-- Should `user-del` also delete the user's password from `passdb.tdb` right away, or only disable it? (Recommendation: delete.)
+- A folder that already exists: settled, it is left as it is, with a warning.
+- `user-del`: settled, the password is deleted right away.
 
 ## References
 

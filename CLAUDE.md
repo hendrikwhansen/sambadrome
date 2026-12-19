@@ -2,7 +2,7 @@
 
 posh-samba is an open source (MIT) Docker image that runs Samba with a Node.js web UI for managing SMB shares and users. Goals, architecture, data model, tech stack and distribution are described in [VISION.md](VISION.md). Read it before larger changes, and keep it up to date when a decision changes.
 
-Status: epic 01 (foundation) is implemented. Epic 02 (Samba engine and CLI) is in progress, see `tasks/02-overview.md`. There is no web UI yet.
+Status: epics 01 (foundation) and 02 (Samba engine and CLI) are implemented: Samba runs from `config.json`, and shares and users are managed with `docker exec posh-samba posh-samba <command>`. There is no web UI yet.
 
 ## Planning
 

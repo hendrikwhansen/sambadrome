@@ -50,8 +50,7 @@ Let the administrator manage everything in the browser: users, shares and who ha
 ## Questions to settle when planning
 
 - Should deleting a share be able to delete its data, or should that always be done by hand? (Open question in VISION.md. Recommendation: always by hand in v1.)
-- Can a share's folder be changed after creation, and what happens to the existing data if so? (Recommendation: the folder cannot be changed. Delete and create the share again.)
-- Should share names be changeable? Renaming changes the path clients use. (Recommendation: not in v1.)
+- Changing a share's name or folder after creation: settled in epic 02, neither can be changed.
 
 ## References
 
