@@ -1,0 +1,4 @@
+/* What Pico CSS has no class for. */
+.narrow {
+  max-width: 32rem;
+}

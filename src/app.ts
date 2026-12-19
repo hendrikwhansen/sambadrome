@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, LogController } from "fastify";
+import { staticRoutes } from "./routes/static.ts";
+import { addViews } from "./views.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -55,6 +57,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
   // Only these fields, so that form contents, cookies and query strings never reach the log.
   app.addHook("onResponse", async (request, reply) => {
+    if (request.url.startsWith("/public/") && reply.statusCode < 400) return;
     request.log.info(
       {
         method: request.method,
@@ -75,19 +78,16 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     (_request, body, done) => done(null, Object.fromEntries(new URLSearchParams(body as string))),
   );
 
-  app.setNotFoundHandler((_request, reply) =>
-    reply.code(404).type(PLAIN_TEXT).send("This page does not exist.\n"),
-  );
+  addViews(app);
+  app.setNotFoundHandler((_request, reply) => reply.code(404).page("not-found"));
   app.setErrorHandler<Error & { statusCode?: number }>((error, request, reply) => {
     const status = error.statusCode ?? 500;
-    const own = status < 400 || status >= 500;
-    if (own) request.log.error({ err: error }, "the request failed");
-    return reply
-      .code(own ? 500 : status)
-      .type(PLAIN_TEXT)
-      .send(own ? "Something went wrong. See the container's log.\n" : "Bad request.\n");
+    if (status >= 400 && status < 500) return reply.code(status).page("refused", { status });
+    request.log.error({ err: error }, "the request failed");
+    return reply.code(500).page("failed");
   });
 
-  app.get("/", (_request, reply) => reply.type(PLAIN_TEXT).send("posh-samba\n"));
+  staticRoutes(app);
+  app.get("/", (_request, reply) => reply.page("home"));
   return app;
 }

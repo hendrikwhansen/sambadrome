@@ -21,6 +21,7 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "eta": "^4.6.1",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"
   }

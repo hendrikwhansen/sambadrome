@@ -237,7 +237,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | Runtime | Node.js, current LTS (Alpine package `nodejs`) | Well-known platform with built-in `node:crypto` and `node:test`. The local Node major is kept in line with the image through `.nvmrc` and `engines` in `package.json`. |
 | Language | TypeScript via Node's built-in type stripping | Types without a build step. Only erasable syntax: no `enum` and no `namespace`. |
 | HTTP | Fastify | Fast and well documented, with official plugins for sessions, CSRF and rate limiting. |
-| HTML | Server-rendered with Eta templates and htmx for small dynamic parts | No SPA and no frontend build. |
+| HTML | Server-rendered with Eta templates and htmx for small dynamic parts | No SPA and no frontend build. The UI is in English only, with the texts written in the templates. Only short messages about a form that was just sent, and the error messages that the command line shows too, come from the code. |
 | CSS | Pico CSS (vendored into the repo) | A clean starting point without custom classes or a build. |
 | Validation | zod | One schema is used for both forms and `config.json`. |
 | Login | scrypt from `node:crypto`, `@fastify/secure-session`, `@fastify/csrf-protection`, `@fastify/rate-limit` | No native dependencies. Protects against CSRF and brute force. |
@@ -325,7 +325,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── auth/
 │   ├── routes/
 │   └── views/                   # Eta templates
-├── public/                      # pico.css, htmx.min.js
+├── public/                      # pico-<version>.min.css, htmx-<version>.min.js and app.css
 ├── test/
 │   ├── unit/
 │   ├── integration/
@@ -453,7 +453,6 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 
 - Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port?
 - Should the image be able to serve TLS itself (for example with a self-signed certificate), or always rely on a reverse proxy?
-- UI language: English only, or English with translations?
 - Should deleting a share be able to delete its data, or should that always be done by hand?
 - Should the image also be mirrored to Docker Hub from v1.0, or only later?
 - For discovery: host networking or macvlan as the documented setup? Macvlan gives the container its own LAN address, but the host itself cannot reach it without extra setup.

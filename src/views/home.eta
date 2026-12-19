@@ -1,0 +1,2 @@
+<% layout("./layout", { title: "Home" }) %>
+<p>The web UI is running.</p>

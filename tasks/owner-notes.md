@@ -68,8 +68,8 @@ Open items for the owner:
 | 02.8 | done | c4eae55 | 1 |
 | 02.9 | done | ffd808a | 2 |
 | 02.10 | done | fa344ac | 1 |
-| 03.1 | in progress | | |
-| 03.2 | pending | | |
+| 03.1 | done | 623a52e | 1 |
+| 03.2 | in progress | | |
 | 03.3 | pending | | |
 | 03.4 | pending | | |
 | 03.5 | pending | | |
@@ -210,3 +210,10 @@ Open items for the owner:
 [open low] F2: the log test sends no cookie, so it does not show that cookies stay out of the log (test/unit/app.test.ts)
 [note] Recorded, awaiting commit.
 - [note] 03.1: git push failed, no remote configured; commit 623a52e is local.
+
+## Task 03.2
+
+[note] Implemented as planned; vendored files match the given SHA-256 checksums. Lint, typecheck, unit tests (206 passed, 1 skipped on Windows), image build and smoke test pass.
+[assumption] Python edits briefly wrote CRLF into a few text files; converted back to LF.
+[review] Review 1: lint, typecheck, unit tests (206 passed, 1 skipped on Windows), image build and smoke test pass; all acceptance criteria met. The page also loads in a real browser without Content Security Policy errors. No findings.
+[note] Recorded, awaiting commit.

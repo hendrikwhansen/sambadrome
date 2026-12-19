@@ -33,6 +33,7 @@ describe("the web server", () => {
     const { app } = await start();
     const response = await app.inject({ url: "/nothing" });
     assert.equal(response.statusCode, 404);
+    assert.match(String(response.headers["content-type"]), /^text\/html/);
     assertHeaders(response.headers);
   });
 
@@ -40,6 +41,7 @@ describe("the web server", () => {
     const { app } = await start();
     const response = await app.inject({ url: "/%ff" });
     assert.equal(response.statusCode, 400);
+    assert.match(String(response.headers["content-type"]), /^text\/plain/);
     assertHeaders(response.headers);
   });
 

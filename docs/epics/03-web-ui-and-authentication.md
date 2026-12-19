@@ -61,7 +61,7 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
 
 ## Questions to settle when planning
 
-- UI language: English only, or English with translations? (Open question in VISION.md. Recommendation: English only in v1, with all texts in one place.)
+- UI language: settled, English only. The texts are written directly in the page templates in `src/views/`. Only short messages about a form that was just sent, and the error messages that the command line shows too, come from the code.
 - Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port? (Open question in VISION.md. Affects the defaults in `compose.example.yaml`.)
 - Should the rate limit lock out per IP address, globally, or both?
 
