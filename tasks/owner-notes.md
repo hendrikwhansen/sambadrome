@@ -209,3 +209,4 @@ Open items for the owner:
 [open low] F1: requests rejected before routing (malformed request line, too large headers, missing Host) are answered without the security headers (src/app.ts)
 [open low] F2: the log test sends no cookie, so it does not show that cookies stay out of the log (test/unit/app.test.ts)
 [note] Recorded, awaiting commit.
+- [note] 03.1: git push failed, no remote configured; commit 623a52e is local.
