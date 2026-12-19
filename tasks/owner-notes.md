@@ -132,3 +132,4 @@ Open items for the owner:
 [review] Review 1: build, lint, typecheck, unit tests (118 passed, 1 skipped on Windows) and 107 integration tests pass; all acceptance criteria met. No high or medium findings.
 [open low] F1: a first access with `rw` is not tested, only with `r` (test/unit/samba/shares.test.ts)
 [note] Recorded, awaiting commit.
+- [note] Push failed for 02.8 (no git remote); commit stays local.
