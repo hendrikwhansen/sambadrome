@@ -1,0 +1,69 @@
+import { isDeepStrictEqual } from "node:util";
+import type { FileLock } from "../config/lock.ts";
+import { type Config, sameName, type User } from "../config/schema.ts";
+import type { ConfigStore } from "../config/store.ts";
+import { messageOf, ServiceError } from "../errors.ts";
+import type { Notice } from "./notices.ts";
+import { renderSmbConf } from "./smb-conf.ts";
+import type { Smbctl } from "./smbctl.ts";
+
+/** What the service functions need. The CLI and the web UI build one each. */
+export interface ServiceContext {
+  store: ConfigStore;
+  smbctl: Smbctl;
+  lock: FileLock;
+  /** PUID and PGID, which own the files in the shares. */
+  owner: { uid: number; gid: number };
+}
+
+/**
+ * Saves and applies a new configuration. If that fails, the previous one stays in force.
+ * An unchanged one is also applied, so that running an interrupted command again repairs it.
+ */
+export async function saveAndApply(
+  ctx: ServiceContext,
+  previous: Config,
+  next: Config,
+): Promise<void> {
+  const apply = () => ctx.smbctl.apply(renderSmbConf(next));
+  if (isDeepStrictEqual(previous, next)) return apply();
+  await ctx.store.save(next);
+  await undoOnError(apply, () => ctx.store.save(previous));
+}
+
+/** Runs a step and, if it fails, undoes the steps before it and passes the error on. */
+export async function undoOnError<T>(
+  step: () => Promise<T>,
+  undo: () => Promise<unknown>,
+): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    try {
+      await undo();
+    } catch (undoError) {
+      throw new ServiceError(
+        "failed",
+        `${messageOf(error)}. The change could not be undone either: ${messageOf(undoError)}. Restart the container to apply config.json again`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+export function getUser(config: Config, name: string): User {
+  const user = config.users.find((candidate) => sameName(candidate.name, name));
+  if (user === undefined) throw new ServiceError("not-found", `the user '${name}' does not exist`);
+  return user;
+}
+
+/** Runs a disconnect after a change. A failure is only reported: the change itself is in force. */
+export async function disconnect(
+  target: "user" | "share",
+  name: string,
+  action: () => Promise<boolean>,
+): Promise<Notice[]> {
+  const done = await action().catch(() => false);
+  return done ? [] : [{ level: "warning", code: "disconnect-failed", target, name }];
+}

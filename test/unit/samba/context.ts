@@ -1,0 +1,60 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { FileLock } from "../../../src/config/lock.ts";
+import { type Config, emptyConfig } from "../../../src/config/schema.ts";
+import { ConfigStore } from "../../../src/config/store.ts";
+import { type RunCommand, Smbctl, SmbctlError } from "../../../src/samba/smbctl.ts";
+import type { ServiceContext } from "../../../src/samba/transaction.ts";
+
+export interface Call {
+  /** The smbctl command, such as "user-add". */
+  command: string;
+  args: readonly string[];
+  stdin: string;
+}
+
+export interface TestContext extends ServiceContext {
+  calls: Call[];
+  dir: string;
+  /** The commands in the order they were called. */
+  commands(): string[];
+  /** Makes the next calls of a command fail with this exit code. */
+  fail(command: string, exitCode: number, message?: string): void;
+  /** Sets what a command writes to stdout. */
+  output(command: string, stdout: string): void;
+  cleanup(): Promise<void>;
+}
+
+/** A ServiceContext with a real store and lock in a temporary folder, and a fake smbctl. */
+export async function context(initial: Config = emptyConfig()): Promise<TestContext> {
+  const dir = await mkdtemp(join(tmpdir(), "posh-samba-svc-"));
+  const store = new ConfigStore(dir);
+  await store.save(initial);
+  const calls: Call[] = [];
+  const failures = new Map<string, { exitCode: number; message: string }>();
+  const outputs = new Map<string, string>();
+  const run: RunCommand = async (_file, args, stdin) => {
+    const command = args[2] ?? "";
+    calls.push({ command, args: args.slice(2), stdin });
+    const failure = failures.get(command);
+    if (failure !== undefined) throw new SmbctlError(failure.message, failure.exitCode);
+    return { stdout: outputs.get(command) ?? "", stderr: "" };
+  };
+  return {
+    store,
+    smbctl: new Smbctl(run),
+    lock: new FileLock(dir),
+    owner: { uid: 1000, gid: 1000 },
+    calls,
+    dir,
+    commands: () => calls.map((call) => call.command),
+    fail: (command, exitCode, message = `${command} failed`) => {
+      failures.set(command, { exitCode, message });
+    },
+    output: (command, stdout) => {
+      outputs.set(command, stdout);
+    },
+    cleanup: () => rm(dir, { recursive: true, force: true }),
+  };
+}

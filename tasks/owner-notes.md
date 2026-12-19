@@ -33,8 +33,8 @@ Open items for the owner:
 | 02.3 | done | f3bf971 | 2 |
 | 02.4 | done | 9a75f8c | 2 |
 | 02.5 | done | 53b3d77 | 1 |
-| 02.6 | in progress | | |
-| 02.7 | pending | | |
+| 02.6 | done | a6931e0 | 1 |
+| 02.7 | in progress | | |
 | 02.8 | pending | | |
 | 02.9 | pending | | |
 | 02.10 | pending | | |
@@ -116,4 +116,11 @@ Open items for the owner:
 [open low] F2: the test for "nothing created" looks at four fixed paths only (test/integration/smbctl-shares.test.ts)
 [open low] F3: `check_folder` does not refuse folder names over 255 bytes; exit code 1 instead of 2, and new parent folders are left behind (rootfs/usr/local/bin/smbctl)
 [open low] F4: the epic says share-mkdir and share-disconnect are "new compared with VISION.md", but VISION.md now has them (docs/epics/02-samba-engine-and-cli.md)
+[note] Recorded, awaiting commit.
+
+## Task 02.7
+
+[review] Review 1: build, lint, typecheck, unit tests (82 passed, 1 skipped on Windows), smoke test and 107 integration tests pass; the user functions also work against the real smbctl in a container. F1 (medium): no test notices when the second staleness check in the lock is removed. F2 and F3 (low) are open.
+[review] Review 2: build, lint, typecheck, unit tests (83 passed, 1 skipped on Windows), smoke test and 107 integration tests pass; all acceptance criteria met. F1 and F2 are fixed (verified by putting each fault back in a copy). F3 (low) is still open.
+[open low] F3: when `user-del` fails and the undo fails too, the error says "Delete the user again", but that gives `not-found` (src/samba/users.ts)
 [note] Recorded, awaiting commit.

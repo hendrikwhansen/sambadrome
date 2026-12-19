@@ -43,4 +43,8 @@ fi
 s6-setuidgid webui test -w /data/config ||
   fail "the user webui (UID 64000) cannot write to /data/config. Check the owner and permissions of the folder on the host"
 
+# The lock that keeps two changes from overlapping. Emptied here, in case the container was killed.
+rm -rf /run/posh-samba
+install -d -o webui -g webui -m 0750 /run/posh-samba
+
 exec s6-setuidgid webui node /app/src/startup.ts

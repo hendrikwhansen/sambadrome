@@ -1,6 +1,9 @@
 import { execFile } from "node:child_process";
 import type { User } from "../config/schema.ts";
 
+/** The exit code of smbctl when all is done, except that a client could not be disconnected. */
+const NOT_DISCONNECTED = 3;
+
 export interface CommandResult {
   stdout: string;
   stderr: string;
@@ -62,6 +65,42 @@ export class Smbctl {
     const lines = users.map((user) => `${user.name} ${user.enabled ? "enabled" : "disabled"}\n`);
     const { stderr } = await this.#smbctl(["sync-users"], lines.join(""));
     return stderr.split("\n").filter((line) => line !== "");
+  }
+
+  async userAdd(name: string, password: string): Promise<void> {
+    await this.#smbctl(["user-add", name], `${password}\n`);
+  }
+
+  async userPasswd(name: string, password: string): Promise<void> {
+    await this.#smbctl(["user-passwd", name], `${password}\n`);
+  }
+
+  async userEnable(name: string): Promise<void> {
+    await this.#smbctl(["user-enable", name]);
+  }
+
+  async userDisable(name: string): Promise<void> {
+    await this.#smbctl(["user-disable", name]);
+  }
+
+  /** Closes the user's connections. False when a client could not be disconnected. */
+  userDisconnect(name: string): Promise<boolean> {
+    return this.#disconnect(["user-disconnect", name]);
+  }
+
+  /** Deletes the password and the account. False when a client could not be disconnected. */
+  userDel(name: string): Promise<boolean> {
+    return this.#disconnect(["user-del", name]);
+  }
+
+  async #disconnect(args: readonly string[]): Promise<boolean> {
+    try {
+      await this.#smbctl(args);
+      return true;
+    } catch (error) {
+      if (error instanceof SmbctlError && error.exitCode === NOT_DISCONNECTED) return false;
+      throw error;
+    }
   }
 
   #smbctl(args: readonly string[], stdin = ""): Promise<CommandResult> {

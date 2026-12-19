@@ -48,3 +48,64 @@ test("an error from the runner is passed on", async () => {
     return true;
   });
 });
+
+const PREFIX = ["-n", "/usr/local/bin/smbctl"];
+
+test("the user commands call smbctl with the right arguments", async () => {
+  const { run, calls } = fake();
+  const smbctl = new Smbctl(run);
+  await smbctl.userAdd("alice", "secret-pw");
+  await smbctl.userPasswd("alice", "other-pw");
+  await smbctl.userEnable("alice");
+  await smbctl.userDisable("alice");
+  assert.equal(await smbctl.userDisconnect("alice"), true);
+  assert.equal(await smbctl.userDel("alice"), true);
+  assert.deepEqual(
+    calls.map((call) => [call.args, call.stdin]),
+    [
+      [[...PREFIX, "user-add", "alice"], "secret-pw\n"],
+      [[...PREFIX, "user-passwd", "alice"], "other-pw\n"],
+      [[...PREFIX, "user-enable", "alice"], ""],
+      [[...PREFIX, "user-disable", "alice"], ""],
+      [[...PREFIX, "user-disconnect", "alice"], ""],
+      [[...PREFIX, "user-del", "alice"], ""],
+    ],
+  );
+});
+
+test("a password is on stdin and in no argument", async () => {
+  const { run, calls } = fake();
+  const smbctl = new Smbctl(run);
+  await smbctl.userAdd("alice", "secret-pw");
+  await smbctl.userPasswd("alice", "secret-pw");
+  for (const call of calls) {
+    assert.ok(!call.args.some((arg) => arg.includes("secret-pw")));
+    assert.equal(call.stdin, "secret-pw\n");
+  }
+});
+
+test("userDisconnect and userDel return false for exit code 3 and reject for 1", async () => {
+  for (const [method, name] of [
+    ["userDisconnect", "alice"],
+    ["userDel", "alice"],
+  ] as const) {
+    for (const [code, expected] of [
+      [3, false],
+      [1, "reject"],
+    ] as const) {
+      const run: RunCommand = async () => {
+        throw new SmbctlError("nope", code);
+      };
+      const smbctl = new Smbctl(run);
+      if (expected === "reject") {
+        await assert.rejects(smbctl[method](name), (error: unknown) => {
+          assert.ok(error instanceof SmbctlError);
+          assert.equal(error.exitCode, 1);
+          return true;
+        });
+      } else {
+        assert.equal(await smbctl[method](name), false);
+      }
+    }
+  }
+});

@@ -30,6 +30,7 @@ describe("startup with empty volumes", () => {
     assert.equal(await stat("/data/config/config.json"), "64000:100 640");
     assert.equal(await stat("/var/lib/samba"), "0:0 755");
     assert.equal(await stat("/var/lib/samba/private"), "0:0 700");
+    assert.equal(await stat("/run/posh-samba"), "64000:64000 750");
   });
 
   it("gives shareowner the configured IDs", async () => {

@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Config } from "../../../src/config/schema.ts";
+import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
+import { saveAndApply } from "../../../src/samba/transaction.ts";
+import { context } from "./context.ts";
+
+const base: Config = {
+  version: 1,
+  shares: [],
+  users: [{ name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" }],
+};
+
+function changed(): Config {
+  return {
+    ...base,
+    users: [...base.users, { name: "bob", enabled: true, createdAt: "2026-12-19T10:00:00Z" }],
+  };
+}
+
+test("a changed configuration is saved before apply is called", async () => {
+  const ctx = await context(base);
+  try {
+    const next = changed();
+    const order: string[] = [];
+    const save = ctx.store.save.bind(ctx.store);
+    ctx.store.save = async (config) => {
+      order.push("save");
+      await save(config);
+    };
+    const run = ctx.smbctl.apply.bind(ctx.smbctl);
+    ctx.smbctl.apply = async (text) => {
+      order.push("apply");
+      assert.deepEqual(await ctx.store.load(), next);
+      await run(text);
+    };
+    await saveAndApply(ctx, base, next);
+    assert.deepEqual(order, ["save", "apply"]);
+    assert.equal(ctx.calls[0]?.stdin, renderSmbConf(next));
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("an unchanged configuration is applied and never saved", async () => {
+  const ctx = await context(base);
+  try {
+    ctx.store.save = async () => {
+      throw new Error("must not save");
+    };
+    await saveAndApply(ctx, base, structuredClone(base));
+    assert.deepEqual(ctx.commands(), ["apply"]);
+    assert.equal(ctx.calls[0]?.stdin, renderSmbConf(base));
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("if apply fails the error is passed on and config.json is as before", async () => {
+  for (const next of [changed(), structuredClone(base)]) {
+    const ctx = await context(base);
+    try {
+      ctx.fail("apply", 1, "apply refused");
+      await assert.rejects(saveAndApply(ctx, base, next), /apply refused/);
+      assert.deepEqual(await ctx.store.load(), base);
+    } finally {
+      await ctx.cleanup();
+    }
+  }
+});

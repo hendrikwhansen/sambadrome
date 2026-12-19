@@ -291,8 +291,9 @@ If `config.json` cannot be used, or a step fails, the container stops with an er
 ├── src/
 │   ├── server.ts
 │   ├── startup.ts               # run by init-samba
-│   ├── config/                  # zod schemas, read/write config.json
-│   ├── samba/                   # generate smb.conf, call smbctl
+│   ├── errors.ts                # errors shown to the administrator
+│   ├── config/                  # zod schemas, read/write and lock config.json
+│   ├── samba/                   # service layer: users and shares, smb.conf, calls to smbctl
 │   ├── auth/
 │   ├── routes/
 │   └── views/                   # Eta templates

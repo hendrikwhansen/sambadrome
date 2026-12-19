@@ -5,7 +5,7 @@ export const CONFIG_VERSION = 1;
 
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 // Also the characters that musl counts as control characters, so that smbctl and Node agree.
-const CONTROL_CHARACTERS = /[\p{Cc}\p{Zl}\p{Zp}\uFFF9-\uFFFB]/u;
+export const CONTROL_CHARACTERS = /[\p{Cc}\p{Zl}\p{Zp}\uFFF9-\uFFFB]/u;
 
 export const RESERVED_SHARE_NAMES: readonly string[] = [
   "global",
