@@ -1,0 +1,1 @@
+webui ALL=(root) NOPASSWD: /usr/local/bin/smbctl

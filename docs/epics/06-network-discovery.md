@@ -21,6 +21,7 @@ Let clients find the server on the network without typing its address. Windows s
 - **Binding to the LAN in host networking:**
   - The interface or address is set with an environment variable.
   - The `smb.conf` renderer adds `interfaces = <LAN interface>` and `bind interfaces only = yes`.
+  - `smbctl apply` only accepts the `[global]` lines it knows, so its check must be extended with `interfaces` and `bind interfaces only`, with validation of the value.
   - The web UI listens only on the LAN address.
   - `wsdd2` and Avahi only use the LAN interface.
 - **Startup check:** with discovery enabled and no LAN interface set, the container stops with a clear error, so it never listens on every interface by mistake.

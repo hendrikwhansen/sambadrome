@@ -2,3 +2,6 @@
 *
 !Dockerfile
 !rootfs
+!src
+!package.json
+!package-lock.json

@@ -1,3 +1,10 @@
+# Production dependencies. They are plain JavaScript, so they are the same for every architecture.
+FROM --platform=$BUILDPLATFORM alpine:3.25 AS deps
+RUN apk add --no-cache nodejs npm
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
+
 FROM alpine:3.25
 
 LABEL org.opencontainers.image.title="posh-samba" \
@@ -6,13 +13,27 @@ LABEL org.opencontainers.image.title="posh-samba" \
       org.opencontainers.image.licenses="MIT"
 
 # s6-overlay comes from Alpine's package. It has no /command/execlineb, so s6 scripts use #!/bin/sh.
-RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay tzdata
+RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay sudo tzdata
 
+# webui runs the Node.js code. smbusers holds the Linux accounts that smbctl creates for SMB users.
+RUN addgroup -g 64000 webui \
+ && adduser -D -H -h /nonexistent -s /sbin/nologin -g "posh-samba" -u 64000 -G webui webui \
+ && addgroup -g 64001 smbusers
+
+COPY --from=deps /app/node_modules /app/node_modules
+COPY package.json /app/
+COPY src/ /app/src/
 COPY rootfs/ /
-RUN chmod 0644 /etc/samba/smb.conf \
-      /etc/s6-overlay/s6-rc.d/smbd/type \
+RUN chmod -R a=rX,u+w /app \
+ && chmod 0644 /etc/samba/smb.conf \
+      /etc/s6-overlay/s6-rc.d/*/type \
+      /etc/s6-overlay/s6-rc.d/init-samba/up \
+      /etc/s6-overlay/s6-rc.d/smbd/dependencies.d/init-samba \
       /etc/s6-overlay/user-bundles.d/user/contents.d/smbd \
- && chmod 0755 /etc/s6-overlay/s6-rc.d/smbd/run
+ && chmod 0755 /etc/s6-overlay/s6-rc.d/smbd/run \
+      /etc/s6-overlay/scripts/init-samba \
+      /usr/local/bin/smbctl \
+ && chmod 0440 /etc/sudoers.d/webui
 
 # Stop the container if a service or init step fails to start.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2

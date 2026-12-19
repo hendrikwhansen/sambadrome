@@ -115,8 +115,8 @@ flowchart LR
   - `user-add <name>` – creates a Linux user without login and a Samba user. The password is read from stdin.
   - `user-passwd <name>` – password from stdin.
   - `user-enable|user-disable|user-del <name>`
-  - `apply` – validates the candidate `smb.conf` with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If validation fails, the old file stays in place.
-  - `sync-users` – at startup: recreates Linux users for every user in `config.json`.
+  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
+  - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, recreates the Linux users, removes those that are no longer in `config.json`, and enables or disables the Samba accounts.
   - `status` – returns `smbstatus --json`.
 - **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
 
@@ -124,16 +124,19 @@ flowchart LR
 
 1. The administrator fills in the form. `webui` validates it with zod.
 2. `webui` writes the new `config.json` atomically (temporary file, then `rename`).
-3. `webui` generates `smb.conf.new` from `config.json`.
-4. `webui` runs `sudo smbctl apply`. The script runs `testparm`, installs the file and reloads the configuration.
+3. `webui` generates the candidate `smb.conf` from `config.json`.
+4. `webui` sends it to `sudo smbctl apply` on stdin. The script checks it, runs `testparm`, installs the file and reloads the configuration.
 5. If step 4 fails, `config.json` is rolled back and the error is shown in the UI.
 6. The action is written to the audit log.
 
 ### At startup
 
-1. `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
-2. `smb.conf` is generated from `config.json`.
-3. `smbd` and `webui` start.
+1. `init-samba` creates `shareowner` with `PUID`/`PGID` (default 1000) and the folders Samba needs, and sets the owner of `/data/config`.
+2. As `webui`, `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
+3. As `webui`, `smb.conf` is generated from `config.json` and installed with `smbctl apply`.
+4. `smbd` and `webui` start.
+
+If `config.json` cannot be used, or a step fails, the container stops with an error in its log.
 
 ## Data model
 
@@ -270,16 +273,18 @@ flowchart LR
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
 ├── .github/workflows/           # ci.yml, release.yml
 ├── rootfs/                      # copied into the image
-│   ├── etc/samba/smb.conf       # static in epic 01, generated from epic 02
+│   ├── etc/samba/smb.conf       # no shares; replaced at startup
 │   ├── etc/s6-overlay/s6-rc.d/
 │   │   ├── init-samba/          # startup: sync-users + generate smb.conf
 │   │   ├── smbd/
 │   │   └── webui/
 │   ├── etc/s6-overlay/user-bundles.d/user/contents.d/   # services started at boot
+│   ├── etc/s6-overlay/scripts/  # the init-samba script
 │   ├── etc/sudoers.d/webui
 │   └── usr/local/bin/smbctl
 ├── src/
 │   ├── server.ts
+│   ├── startup.ts               # run by init-samba
 │   ├── config/                  # zod schemas, read/write config.json
 │   ├── samba/                   # generate smb.conf, call smbctl
 │   ├── auth/

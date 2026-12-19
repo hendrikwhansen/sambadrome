@@ -22,14 +22,14 @@ Build the core that the web UI will later sit on: the configuration model, the g
 - **`smbctl`** (`rootfs/usr/local/bin/smbctl`), with these subcommands. Each validates its arguments again:
   - `user-add`, `user-passwd` (password from stdin), `user-enable`, `user-disable`, `user-del`.
   - `share-mkdir <path>` – creates the folder under `/shares` owned by `shareowner`. This subcommand is new compared with VISION.md, because the unprivileged web process cannot create folders owned by `PUID`.
-  - `apply` – runs `testparm -s` on the candidate `smb.conf`, installs it and reloads `smbd`. If validation fails, the old file stays in place.
-  - `sync-users` – creates the Linux users from `config.json`.
+  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
+  - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, recreates the Linux users, removes those that are no longer in `config.json`, and enables or disables the Samba accounts.
   - `status` – returns `smbstatus --json`.
 - **Users and permissions in the image:**
   - The user `webui`, which runs Node.
   - The user and group `shareowner`, created at startup with `PUID`/`PGID`.
   - The sudoers rule `/etc/sudoers.d/webui`, which allows `webui` to run only `smbctl`.
-- **s6 init step `init-samba`:** `sync-users`, then generate and apply `smb.conf`, then `smbd` starts.
+- **s6 init step `init-samba`:** it runs `src/startup.ts` as `webui`: `sync-users`, then generate and apply `smb.conf`, then `smbd` starts.
 - **Service layer** (`src/samba/`, `src/config/`): functions to add, change and remove users, shares and access. Each one validates, writes `config.json`, generates `smb.conf`, calls `smbctl` (with `execFile`, passwords via stdin) and rolls `config.json` back if a step fails. Deleting a user also removes it from every share's access list. Deleting a share never deletes data.
 - **CLI `posh-samba`** inside the image, used as `docker exec -it posh-samba posh-samba <command>`:
   - `user list|add|passwd|enable|disable|del`. Passwords are read from a prompt or from stdin, never from arguments.

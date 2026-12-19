@@ -29,8 +29,8 @@ Open items for the owner:
 | 01.3 | done | fbc9090 | 1 |
 | 01.4 | done | 906bfe2 | 1 |
 | 02.1 | done | d755128 | 1 |
-| 02.2 | in progress | | |
-| 02.3 | pending | | |
+| 02.2 | done | 825bdf3 | 1 |
+| 02.3 | in progress | | |
 | 02.4 | pending | | |
 | 02.5 | pending | | |
 | 02.6 | pending | | |
@@ -81,4 +81,14 @@ Open items for the owner:
 ## Task 02.2
 
 [review] Review 1: lint, typecheck, unit tests (33 passed, 1 skipped on Windows), image build and smoke test pass; testparm accepts rendered example output; all acceptance criteria met. No findings.
+[note] Recorded, awaiting commit.
+
+## Task 02.3
+
+[note] Implemented as planned, code blocks A-E used unchanged. Names `smbctl apply`, `smbctl sync-users` and the sudoers rule `/etc/sudoers.d/webui` must be called out in the commit message.
+[note] Verified: lint, typecheck, unit tests pass; amd64 and arm64 builds and smoke tests pass; /data/config is 64000:1000 2750 and config.json 64000:1000 640; `sudo -n smbctl sync-users` exits 0 and `sudo -n id` fails; image has no npm and only zod in node_modules; a broken config.json exits with code 1 and is unchanged.
+[note] The scripts were staged with `git add` and marked executable (`git update-index --chmod=+x`), as the plan says.
+[review] Review 1: lint, typecheck, unit tests (41 passed, 1 skipped on Windows), amd64 and arm64 builds and smoke tests pass. F1 (medium): the unit test does not notice a line added at the end of the `[global]` section in `smbctl`. F2 (low): a user name changed only in case in `config.json` stops a plain restart.
+[review] Review 2: lint, typecheck, unit tests (41 passed, 1 skipped on Windows), amd64 and arm64 builds and smoke tests pass; all acceptance criteria met. F1 is fixed (verified by changing each copy of the `[global]` section). F2 (low) is still open.
+[open low] F2: a user name changed only in case in `config.json` stops a plain restart with a misleading error, because `sync_users` creates accounts before removing old ones (rootfs/usr/local/bin/smbctl)
 [note] Recorded, awaiting commit.

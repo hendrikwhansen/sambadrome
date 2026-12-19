@@ -16,7 +16,7 @@ node_major="$(tr -d '[:space:]' < "$repo_root/.nvmrc")"
 container=""
 cleanup() {
   if [ -n "$container" ]; then
-    docker rm -f "$container" >/dev/null 2>&1 || true
+    docker rm -f -v "$container" >/dev/null 2>&1 || true
   fi
 }
 trap cleanup EXIT
@@ -30,11 +30,11 @@ fail() {
   exit 1
 }
 
-if [ -n "$platform" ]; then
-  container="$(docker run -d --platform "$platform" "$image")" || fail "could not start $image"
-else
-  container="$(docker run -d "$image")" || fail "could not start $image"
-fi
+# Empty folders for the state and the configuration, as with bind mounts on a new host.
+set -- --mount type=volume,dst=/var/lib/samba,volume-nocopy \
+  --mount type=volume,dst=/data/config,volume-nocopy "$image"
+[ -z "$platform" ] || set -- --platform "$platform" "$@"
+container="$(docker run -d "$@")" || fail "could not start $image"
 
 # 1. smbd is running (long timeout for arm64 under QEMU)
 i=0
@@ -76,5 +76,12 @@ if docker logs "$container" 2>&1 | grep -i deprecated >/dev/null; then
   fail "container log contains a deprecation warning"
 fi
 echo "ok: no deprecation warnings in the log"
+
+# 7. init-samba created config.json and generated smb.conf from it
+docker exec "$container" grep -q '"version": 1' /data/config/config.json 2>/dev/null ||
+  fail "/data/config/config.json was not created"
+docker logs "$container" 2>&1 | grep 'posh-samba: configuration loaded' >/dev/null ||
+  fail "the log does not say that the configuration was loaded"
+echo "ok: smb.conf is generated from config.json"
 
 echo "Smoke test passed: $image"

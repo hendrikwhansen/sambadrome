@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { renderSmbConf } from "../../src/samba/smb-conf.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const read = (path: string): string => readFileSync(join(root, path), "utf8");
@@ -34,9 +35,11 @@ test("smb.conf keeps the security settings from VISION.md", () => {
 });
 
 test("Dockerfile uses the pinned Alpine base and Alpine's s6-overlay", () => {
-  const from = dockerfile.split("\n").find((line) => line.startsWith("FROM"));
-  assert.equal(from, "FROM alpine:3.25");
-  assert.match(dockerfile, /apk add .*\bs6-overlay\b/);
+  const froms = dockerfile.split("\n").filter((line) => line.startsWith("FROM"));
+  assert.ok(froms.length >= 1);
+  for (const from of froms) assert.match(from, /^FROM (--platform=\S+ )?alpine:3\.25( AS \w+)?$/);
+  assert.equal(froms.at(-1), "FROM alpine:3.25");
+  assert.match(dockerfile, /apk add .*\bs6-overlay\b.*\bsudo\b/);
   assert.ok(dockerfile.includes('ENTRYPOINT ["/init"]'));
 });
 
@@ -52,4 +55,37 @@ test("Dockerfile has the OCI labels", () => {
 test("s6 scripts use /bin/sh", () => {
   assert.ok(read("rootfs/etc/s6-overlay/s6-rc.d/smbd/run").startsWith("#!/bin/sh\n"));
   assert.equal(read("rootfs/etc/s6-overlay/s6-rc.d/smbd/type").trim(), "longrun");
+});
+
+test("sudo lets webui run only smbctl as root", () => {
+  assert.equal(
+    read("rootfs/etc/sudoers.d/webui"),
+    "webui ALL=(root) NOPASSWD: /usr/local/bin/smbctl\n",
+  );
+});
+
+test("init-samba is a oneshot that runs its script", () => {
+  assert.equal(read("rootfs/etc/s6-overlay/s6-rc.d/init-samba/type"), "oneshot\n");
+  assert.equal(
+    read("rootfs/etc/s6-overlay/s6-rc.d/init-samba/up"),
+    "/etc/s6-overlay/scripts/init-samba\n",
+  );
+  assert.equal(read("rootfs/etc/s6-overlay/s6-rc.d/smbd/dependencies.d/init-samba"), "");
+});
+
+test("smbctl and init-samba start with the right interpreter", () => {
+  assert.ok(read("rootfs/usr/local/bin/smbctl").startsWith("#!/bin/sh\n"));
+  assert.ok(
+    read("rootfs/etc/s6-overlay/scripts/init-samba").startsWith("#!/command/with-contenv sh\n"),
+  );
+});
+
+test("smbctl contains the whole [global] section of smb.conf", () => {
+  const match = read("rootfs/usr/local/bin/smbctl").match(/cat <<'END'\n([\s\S]*?)\nEND\n/);
+  assert.ok(match);
+  assert.equal(`${match[1]}\n`, smbConf);
+});
+
+test("the renderer writes the same [global] section as smb.conf", () => {
+  assert.ok(renderSmbConf({ version: 1, shares: [], users: [] }).startsWith(smbConf));
 });

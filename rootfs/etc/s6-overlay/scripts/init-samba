@@ -1,0 +1,46 @@
+#!/command/with-contenv sh
+# Prepares the container before smbd starts. If it fails, the container stops.
+set -eu
+
+PUID="${PUID:-1000}"
+PGID="${PGID:-1000}"
+
+fail() {
+  echo "posh-samba: error: $1" >&2
+  exit 1
+}
+
+check_id() {
+  case "$2" in
+    '' | 0* | *[!0-9]*) fail "$1 must be a number above 0, not '$2'" ;;
+  esac
+  [ "${#2}" -le 9 ] || fail "$1 is too large: $2"
+  case "$2" in
+    64000 | 64001) fail "$1 $2 is reserved for posh-samba. Choose another one" ;;
+  esac
+}
+check_id PUID "$PUID"
+check_id PGID "$PGID"
+
+# Written directly, because adduser and addgroup refuse an ID that Alpine already uses (such as 100).
+sed -i '/^shareowner:/d' /etc/passwd /etc/group /etc/shadow
+echo "shareowner:x:$PGID:" >>/etc/group
+echo "shareowner:x:$PUID:$PGID:posh-samba files:/nonexistent:/sbin/nologin" >>/etc/passwd
+echo 'shareowner:!::0:::::' >>/etc/shadow
+
+# An empty folder mounted on /var/lib/samba lacks the folders that Alpine's package creates.
+mkdir -p /var/lib/samba/private /data/config /shares
+chmod 0755 /var/lib/samba
+chmod 0700 /var/lib/samba/private
+
+# webui owns the configuration, and PGID can read it on the host. Links are never followed.
+chown -h "webui:$PGID" /data/config || true
+chmod 2750 /data/config || true
+if [ -f /data/config/config.json ] && [ ! -L /data/config/config.json ]; then
+  chown -h "webui:$PGID" /data/config/config.json || true
+  chmod 0640 /data/config/config.json || true
+fi
+s6-setuidgid webui test -w /data/config ||
+  fail "the user webui (UID 64000) cannot write to /data/config. Check the owner and permissions of the folder on the host"
+
+exec s6-setuidgid webui node /app/src/startup.ts

@@ -8,6 +8,8 @@ The project's own code is MIT licensed (see `LICENSE`). The Docker image also co
 | Samba (`samba-server`, `samba-common-tools`) | GPL-3.0-or-later | Alpine package |
 | Node.js (`nodejs`) | MIT, with bundled third-party components under their own licenses (see the LICENSE file shipped with Node.js) | Alpine package |
 | s6-overlay and the skarnet suite it uses (skalibs, execline, s6, s6-rc, s6-linux-init) | ISC | Alpine packages |
+| sudo | ISC, with parts under other permissive licenses | Alpine package |
+| zod | MIT | npm package, in `/app/node_modules` |
 | tzdata | Public domain | Alpine package |
 
 The complete list of installed packages and their licenses can be printed with `docker run --rm --entrypoint apk ghcr.io/hendrikwhansen/posh-samba:edge list --installed`. This file is completed before v1.0 (epic 08).
