@@ -31,8 +31,8 @@ Open items for the owner:
 | 02.1 | done | d755128 | 1 |
 | 02.2 | done | 825bdf3 | 1 |
 | 02.3 | done | f3bf971 | 2 |
-| 02.4 | in progress | | |
-| 02.5 | pending | | |
+| 02.4 | done | 9a75f8c | 2 |
+| 02.5 | in progress | | |
 | 02.6 | pending | | |
 | 02.7 | pending | | |
 | 02.8 | pending | | |
@@ -99,4 +99,13 @@ Open items for the owner:
 [review] Review 1: build, lint, typecheck, unit tests, 38 integration tests and actionlint pass. F1 (medium): the tests for the 1 MiB limit and the carriage return still pass when those checks are removed from `smbctl`. F2 and F3 (low) are open.
 [note] Outside 02.4: `inside_shares` in `smbctl` loops forever if `/shares` does not exist. `init-samba` creates it, so a normally started container is not affected (rootfs/usr/local/bin/smbctl)
 [review] Review 2: build, lint, typecheck, unit tests, 38 integration tests and actionlint pass. F1, F2 and F3 are fixed (F1 verified by removing each check from `smbctl`); `harness.ts` is now as in block B, without the larger maxBuffer. No open findings.
+[note] Recorded, awaiting commit.
+
+## Task 02.5
+
+[note] Blocks A and B used unchanged. New smbctl commands to name in the commit message: user-add, user-passwd, user-enable, user-disable, user-disconnect, user-del (user-disconnect approved by the owner). Lint, typecheck, unit tests (42 passed, 1 skipped), build, smoke test and 74 integration tests pass.
+[review] Review 1: build, lint, typecheck, unit tests, smoke test and 74 integration tests pass. No high or medium findings; F1-F3 are low (tests for users without a Samba password, a stricter password-argument test, one outdated phrase in the epic).
+[open low] F1: no tests for users without a Samba password (user-disable, user-enable, user-passwd) (test/integration/smbctl-users.test.ts)
+[open low] F2: the password-argument test only looks at how a line starts and does not see `${password}` (test/unit/image-files.test.ts)
+[open low] F3: the epic says user-disconnect "is new compared with VISION.md", but VISION.md now has it (docs/epics/02-samba-engine-and-cli.md)
 [note] Recorded, awaiting commit.

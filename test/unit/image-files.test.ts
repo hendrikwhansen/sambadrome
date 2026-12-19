@@ -89,3 +89,14 @@ test("smbctl contains the whole [global] section of smb.conf", () => {
 test("the renderer writes the same [global] section as smb.conf", () => {
   assert.ok(renderSmbConf({ version: 1, shares: [], users: [] }).startsWith(smbConf));
 });
+
+test("smbctl never passes the password as an argument", () => {
+  const lines = read("rootfs/usr/local/bin/smbctl")
+    .split("\n")
+    .filter((line) => line.includes("$password"));
+  assert.ok(lines.length > 0);
+  for (const line of lines) {
+    // These are built into the shell, so the password never becomes an argument of a program.
+    assert.match(line.trimStart(), /^(IFS= read|case|\[|printf)\b|^\[ /, line);
+  }
+});

@@ -20,7 +20,9 @@ Build the core that the web UI will later sit on: the configuration model, the g
 - **Config store:** reads and writes `/data/config/config.json` atomically (temporary file, `fsync`, `rename`). Creates an empty configuration if none exists.
 - **smb.conf renderer:** a pure function from configuration to `smb.conf` text, as in "From data model to smb.conf" in VISION.md, with unit tests that cover access lists, read-only shares and escaping.
 - **`smbctl`** (`rootfs/usr/local/bin/smbctl`), with these subcommands. Each validates its arguments again:
-  - `user-add`, `user-passwd` (password from stdin), `user-enable`, `user-disable`, `user-del`.
+  - `user-add`, `user-passwd` (password from stdin, also for a user whose Samba password is missing), `user-enable`, `user-disable`.
+  - `user-disconnect <name>` – closes the user's open connections. It is new compared with VISION.md and approved by the owner: when access is removed or reduced, or a user is disabled, deleted or gets a new password, that user's connections must be closed at once.
+  - `user-del` also deletes the Samba password and closes the connections.
   - `share-mkdir <path>` – creates the folder under `/shares` owned by `shareowner`. This subcommand is new compared with VISION.md, because the unprivileged web process cannot create folders owned by `PUID`.
   - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, recreates the Linux users, removes those that are no longer in `config.json`, and enables or disables the Samba accounts.

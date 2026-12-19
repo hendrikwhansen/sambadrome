@@ -156,6 +156,105 @@ create_account() {
   adduser -D -H -h /nonexistent -s /sbin/nologin -g "" -G smbusers "$1"
 }
 
+# Reads the password from the first line on stdin. It is never written anywhere but to smbpasswd.
+read_password() {
+  password=""
+  IFS= read -r password || [ -n "$password" ] || fail "no password on stdin" 2
+  case "$password" in
+    '') fail "the password is empty" 2 ;;
+    *[[:cntrl:]]*) fail "the password contains control characters" 2 ;;
+  esac
+  [ "$(printf '%s' "$password" | wc -c)" -le 254 ] || fail "the password is too long" 2
+}
+
+# printf is built into the shell, so the password does not appear in the process list.
+# -a also works for an account without a Samba password. It always leaves the account enabled.
+set_password() {
+  printf '%s\n%s\n' "$password" "$password" | smbpasswd -s -a "$1" >/dev/null
+}
+
+has_samba_account() {
+  pdbedit -u "$1" >/dev/null 2>&1
+}
+
+require_smb_user() {
+  check_name "$1"
+  [ "$(account_type "$1")" = smb ] || fail "'$1' is not an SMB user" 2
+}
+
+user_add() {
+  check_name "$1"
+  type="$(account_type "$1")"
+  [ "$type" != other ] || fail "the name '$1' is taken by another account" 2
+  read_password
+  [ "$type" = smb ] || create_account "$1"
+  if ! set_password "$1"; then
+    [ "$type" = smb ] || deluser "$1"
+    fail "Samba did not accept the user '$1'"
+  fi
+}
+
+user_passwd() {
+  require_smb_user "$1"
+  read_password
+  set_password "$1" || fail "Samba did not accept the new password for '$1'"
+}
+
+user_enable() {
+  require_smb_user "$1"
+  has_samba_account "$1" || fail "'$1' has no Samba password. Set one first"
+  smbpasswd -e "$1" >/dev/null || fail "could not enable '$1'"
+}
+
+user_disable() {
+  require_smb_user "$1"
+  has_samba_account "$1" || return 0 # cannot log in anyway
+  smbpasswd -d "$1" >/dev/null || fail "could not disable '$1'"
+}
+
+# Ends the smbd processes that serve a user's clients. Returns 1 if one of them is still there
+# after 5 seconds. A client that connects again gets a new process and is not touched.
+disconnect_user() {
+  smbd_running || return 0
+  sessions="$(smbstatus -p -u "$1" 2>/dev/null)" || return 1
+  pids="$(printf '%s\n' "$sessions" | awk -v name="$1" '$1 ~ /^[0-9]+$/ && $2 == name { print $1 }' | sort -u)"
+  for pid in $pids; do
+    smbcontrol "$pid" shutdown >/dev/null 2>&1 || true # it may have ended by itself
+  done
+  for pid in $pids; do
+    tries=0
+    while kill -0 "$pid" 2>/dev/null; do
+      tries=$((tries + 1))
+      [ "$tries" -le 50 ] || return 1
+      sleep 0.1
+    done
+  done
+}
+
+user_disconnect() {
+  require_smb_user "$1"
+  disconnect_user "$1" || fail "could not disconnect every client of '$1'" 3
+}
+
+# Can be run again after it has failed halfway.
+user_del() {
+  check_name "$1"
+  type="$(account_type "$1")"
+  [ "$type" != other ] || fail "'$1' is not an SMB user" 2
+  if has_samba_account "$1"; then
+    # Samba only finds the password of a user that has a Linux account.
+    [ "$type" = smb ] || create_account "$1"
+    type=smb
+    smbpasswd -x "$1" >/dev/null || fail "could not delete the Samba password of '$1'"
+  fi
+  [ "$type" = smb ] || return 0
+  # Before deluser: smbstatus cannot match the name of an account that is gone.
+  disconnected=yes
+  disconnect_user "$1" || disconnected=no
+  deluser "$1" || fail "could not delete the account '$1'"
+  [ "$disconnected" = yes ] || fail "'$1' was deleted, but a client could not be disconnected" 3
+}
+
 # Reads "<name> enabled" or "<name> disabled" lines.
 sync_users() {
   wanted="$(cat)"
@@ -191,5 +290,11 @@ arguments() {
 case "$command" in
   apply) arguments $# 0; apply ;;
   sync-users) arguments $# 0; sync_users ;;
+  user-add) arguments $# 1 "<name> (password on stdin)"; user_add "$1" ;;
+  user-passwd) arguments $# 1 "<name> (password on stdin)"; user_passwd "$1" ;;
+  user-enable) arguments $# 1 "<name>"; user_enable "$1" ;;
+  user-disable) arguments $# 1 "<name>"; user_disable "$1" ;;
+  user-disconnect) arguments $# 1 "<name>"; user_disconnect "$1" ;;
+  user-del) arguments $# 1 "<name>"; user_del "$1" ;;
   *) fail "unknown command" 2 ;;
 esac

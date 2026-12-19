@@ -113,11 +113,15 @@ flowchart LR
 - **webui** (Node.js) handles HTTP, login, validation and templates. It writes `config.json`, generates a candidate `smb.conf` and calls `smbctl`. It runs as the user `webui`.
 - **smbctl** is a small shell script with a few subcommands. It is the only thing `webui` may run with `sudo`:
   - `user-add <name>` – creates a Linux user without login and a Samba user. The password is read from stdin.
-  - `user-passwd <name>` – password from stdin.
-  - `user-enable|user-disable|user-del <name>`
+  - `user-passwd <name>` – password from stdin. Also works for a user whose Samba password is missing.
+  - `user-enable|user-disable <name>`
+  - `user-disconnect <name>` – closes the user's open connections. Other users stay connected.
+  - `user-del <name>` – deletes the Samba password, closes the user's connections and deletes the Linux user.
   - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, recreates the Linux users, removes those that are no longer in `config.json`, and enables or disables the Samba accounts.
   - `status` – returns `smbstatus --json`.
+
+  `smbctl` only touches Linux accounts in the group `smbusers`, which it has created itself.
 - **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
 
 ### Example: creating a share
