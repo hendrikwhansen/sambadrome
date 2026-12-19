@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { type Config, emptyConfig, type Share } from "../../../src/config/schema.ts";
+import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
+
+const root = join(import.meta.dirname, "..", "..", "..");
+
+function share(overrides: Partial<Share> & { name: string }): Share {
+  return {
+    path: overrides.name.toLowerCase(),
+    comment: "",
+    browseable: true,
+    readOnly: false,
+    access: [],
+    ...overrides,
+  };
+}
+
+function configWith(...shares: Share[]): Config {
+  return { ...emptyConfig(), shares };
+}
+
+function validUsersLines(text: string): string[] {
+  return text.split("\n").filter((line) => line.trim().startsWith("valid users"));
+}
+
+test("an empty configuration renders the smb.conf shipped in the image", () => {
+  const shipped = readFileSync(join(root, "rootfs/etc/samba/smb.conf"), "utf8");
+  assert.equal(renderSmbConf(emptyConfig()), shipped);
+});
+
+test("the example from VISION.md renders exactly", () => {
+  const text = renderSmbConf(
+    configWith(
+      share({
+        name: "Data",
+        path: "data",
+        comment: "Shared files",
+        access: [
+          { user: "alice", level: "rw" },
+          { user: "tv", level: "r" },
+        ],
+      }),
+    ),
+  );
+  const expected = `${renderSmbConf(emptyConfig())}
+[Data]
+   path = /shares/data
+   comment = Shared files
+   browseable = yes
+   read only = yes
+   valid users = alice tv
+   write list = alice
+`;
+  assert.equal(text, expected);
+});
+
+test("a share without access is closed to everyone", () => {
+  const text = renderSmbConf(configWith(share({ name: "Empty" })));
+  assert.ok(text.includes("   valid users = shareowner\n"));
+  assert.ok(!text.includes("write list"));
+});
+
+test("a read-only share lists writers in valid users but has no write list", () => {
+  const text = renderSmbConf(
+    configWith(share({ name: "Ro", readOnly: true, access: [{ user: "alice", level: "rw" }] })),
+  );
+  assert.ok(text.includes("   valid users = alice\n"));
+  assert.ok(!text.includes("write list"));
+});
+
+test("a hidden share has browseable = no and an empty comment is left out", () => {
+  const text = renderSmbConf(configWith(share({ name: "Hidden", browseable: false })));
+  assert.ok(text.includes("   browseable = no\n"));
+  assert.ok(!text.includes("comment"));
+});
+
+test("shares keep their order and the output ends with one line break", () => {
+  const text = renderSmbConf(
+    configWith(
+      share({ name: "Zed", access: [{ user: "alice", level: "r" }] }),
+      share({ name: "Abc" }),
+    ),
+  );
+  assert.ok(text.indexOf("[Zed]") < text.indexOf("[Abc]"));
+  assert.ok(text.endsWith("\n") && !text.endsWith("\n\n"));
+});
+
+test("every share has exactly one non-empty valid users line", () => {
+  const text = renderSmbConf(
+    configWith(
+      share({ name: "One" }),
+      share({ name: "Two", readOnly: true, access: [{ user: "alice", level: "rw" }] }),
+      share({ name: "Three", access: [{ user: "tv", level: "r" }] }),
+    ),
+  );
+  const lines = validUsersLines(text);
+  assert.equal(lines.length, 3);
+  for (const line of lines) assert.notEqual(line.split("=")[1]?.trim(), "");
+});

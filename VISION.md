@@ -193,7 +193,7 @@ flowchart LR
 ```
 
 - `force user`/`force group` point to an internal user `shareowner` with `PUID`/`PGID` from the environment. That is why all files on the host are owned by the same user.
-- Access is controlled with `valid users` (everyone with access) and `write list` (those with `rw`). If a share is `readOnly`, `write list` is empty.
+- Access is controlled with `valid users` (everyone with access) and `write list` (those with `rw`). If a share is `readOnly`, `write list` is left out. A share without any access gets `valid users = shareowner`, which denies everyone: an empty list would let every user in, and `shareowner` has no SMB password.
 
 ## Tech stack
 

@@ -28,8 +28,8 @@ Open items for the owner:
 | 01.2 | done | 39543f2 | 1 |
 | 01.3 | done | fbc9090 | 1 |
 | 01.4 | done | 906bfe2 | 1 |
-| 02.1 | in progress | | |
-| 02.2 | pending | | |
+| 02.1 | done | d755128 | 1 |
+| 02.2 | in progress | | |
 | 02.3 | pending | | |
 | 02.4 | pending | | |
 | 02.5 | pending | | |
@@ -76,4 +76,9 @@ Open items for the owner:
 
 [review] Review 1: lint, typecheck and unit tests pass (26 passed, 1 skipped on Windows; the 0640 mode test passes in the Linux image); all acceptance criteria met. One low finding (F1: a redundant mkdir and a misleading name in store.test.ts).
 [open low] F1: redundant mkdir call and import, and the misleading constant name badBadPath (test/unit/config/store.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 02.2
+
+[review] Review 1: lint, typecheck, unit tests (33 passed, 1 skipped on Windows), image build and smoke test pass; testparm accepts rendered example output; all acceptance criteria met. No findings.
 [note] Recorded, awaiting commit.
