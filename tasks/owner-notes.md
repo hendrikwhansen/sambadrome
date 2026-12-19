@@ -1,9 +1,10 @@
 # Owner notes
 
-Scope: 01.* in tasks/, in support of the epic docs/epics/01-foundation.md and the vision described in VISION.md.
+Scope (current run): 02.* in tasks/, in support of the epic docs/epics/02-samba-engine-and-cli.md and the vision described in VISION.md.
+Earlier run: 01.* in tasks/, in support of docs/epics/01-foundation.md (done).
 Branch: main
 
-## Summary
+## Summary (epic 01)
 
 All four tasks of epic 01 are done, each after one review round. Commits are local only.
 
@@ -27,10 +28,22 @@ Open items for the owner:
 | 01.2 | done | 39543f2 | 1 |
 | 01.3 | done | fbc9090 | 1 |
 | 01.4 | done | 906bfe2 | 1 |
+| 02.1 | in progress | | |
+| 02.2 | pending | | |
+| 02.3 | pending | | |
+| 02.4 | pending | | |
+| 02.5 | pending | | |
+| 02.6 | pending | | |
+| 02.7 | pending | | |
+| 02.8 | pending | | |
+| 02.9 | pending | | |
+| 02.10 | pending | | |
 
 ## Orchestration
 
 - [note] The repository has no git remote configured at the start of the run, so `git push` is expected to fail. Commits are made locally; pushing is left to the owner.
+
+- [note] Epic 02 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 
 ## Task 01.1
 
@@ -58,3 +71,9 @@ Open items for the owner:
 [review] Review 1: lint, typecheck, unit tests (8/8) and compose config pass; all acceptance criteria met. No findings.
 [note] Recorded, awaiting commit.
 - [note] 01.4: git push failed (no remote configured); commit stays local.
+
+## Task 02.1
+
+[review] Review 1: lint, typecheck and unit tests pass (26 passed, 1 skipped on Windows; the 0640 mode test passes in the Linux image); all acceptance criteria met. One low finding (F1: a redundant mkdir and a misleading name in store.test.ts).
+[open low] F1: redundant mkdir call and import, and the misleading constant name badBadPath (test/unit/config/store.test.ts)
+[note] Recorded, awaiting commit.

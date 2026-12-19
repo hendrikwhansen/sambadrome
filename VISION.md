@@ -162,7 +162,9 @@ flowchart LR
 }
 ```
 
-- `path` is relative to `/shares`. Absolute paths and `..` are rejected.
+- `path` is relative to `/shares` and may have several levels. Absolute paths, `.` and `..`, control characters and `% " \ : * ? < > |` are rejected. Two shares may use the same folder.
+- Share names and user names are unique without regard to case, because SMB treats them that way.
+- Unknown fields, users in `access` that do not exist, and a higher `version` make the file invalid. The container then stops with an error and leaves the file as it is.
 - **Passwords are never stored in `config.json`.** They exist only as hashes in Samba's `passdb.tdb`.
 - The admin login is stored separately in `/data/config/admin.json` as a scrypt hash.
 
@@ -337,7 +339,7 @@ posh-samba serves plain HTTP. Passwords are then sent unencrypted on the LAN, so
 
 - **Network:** Bind port 445 and the web UI to the host's LAN address only. Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
 - **Web UI access:** login, the first-run wizard with a setup token, sessions and password reset are described under [Authentication](#authentication).
-- **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks. This makes it impossible to inject lines into `smb.conf`.
+- **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks, `%`, `"` or `\`, which Samba would interpret. Share paths are restricted in the same way. This makes it impossible to inject lines into `smb.conf`.
 - **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
 - **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers.
 - **Host networking:** when discovery is enabled, Docker no longer limits which interfaces the ports are on. posh-samba then binds `smbd` and the web UI to the LAN interface itself (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
