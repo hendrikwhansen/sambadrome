@@ -277,6 +277,62 @@ sync_users() {
   done
 }
 
+# --- shares ---------------------------------------------------------------
+
+check_folder() {
+  case "$1" in
+    '' | *[[:cntrl:]]* | *[%\"\\:*?\<\>\|]*) fail "invalid folder" 2 ;;
+  esac
+  case "/$1/" in
+    *//* | */./* | */../* | *"/ "* | *" /"*) fail "invalid folder" 2 ;;
+  esac
+  [ "$(printf '%s' "$1" | wc -c)" -le 1024 ] || fail "invalid folder" 2
+}
+
+# Creates a folder under /shares unless it exists. An existing folder is never changed. Prints
+# "created|exists <uid>:<gid> <mode> ok|no-access". The last word says whether shareowner can use it.
+#
+# SMB users may write in the parent folders and could swap one for a link. Each step is therefore
+# taken from inside the parent, after checking where that really is.
+share_mkdir() {
+  check_folder "$1"
+  cd "$SHARES"
+  here="$SHARES"
+  result=exists
+  set -f
+  IFS=/
+  # shellcheck disable=SC2086 # split on / on purpose
+  set -- $1
+  unset IFS
+  for part in "$@"; do
+    [ ! -L "./$part" ] || fail "$here/$part is a symbolic link" 2
+    if [ ! -e "./$part" ]; then
+      mkdir -m 0775 "./$part" || fail "could not create $here/$part"
+      chown -h shareowner:shareowner "./$part"
+      result=created
+    elif [ ! -d "./$part" ]; then
+      fail "$here/$part is not a folder" 2
+    fi
+    here="$here/$part"
+    cd "./$part"
+    [ "$(pwd -P)" = "$here" ] || fail "$here changed while it was being checked"
+  done
+  access=no-access
+  # shellcheck disable=SC2016 # expanded by the inner shell
+  if s6-setuidgid shareowner sh -c 'test -r "$1" && test -w "$1" && test -x "$1"' sh "$here"; then
+    access=ok
+  fi
+  echo "$result $(stat -c '%u:%g %a' .) $access"
+}
+
+# Closes every client's connection to one share. Also works when the share is no longer in smb.conf.
+share_disconnect() {
+  check_name "$1"
+  smbd_running || return 0
+  smbcontrol smbd close-share "$1" >/dev/null 2>&1 ||
+    fail "could not disconnect the clients of '$1'" 3
+}
+
 # --- main -----------------------------------------------------------------
 
 [ "$(id -u)" = 0 ] || fail "must run as root"
@@ -296,5 +352,8 @@ case "$command" in
   user-disable) arguments $# 1 "<name>"; user_disable "$1" ;;
   user-disconnect) arguments $# 1 "<name>"; user_disconnect "$1" ;;
   user-del) arguments $# 1 "<name>"; user_del "$1" ;;
+  share-mkdir) arguments $# 1 "<folder under /shares>"; share_mkdir "$1" ;;
+  share-disconnect) arguments $# 1 "<name>"; share_disconnect "$1" ;;
+  status) arguments $# 0; smbstatus --json ;;
   *) fail "unknown command" 2 ;;
 esac

@@ -117,6 +117,8 @@ flowchart LR
   - `user-enable|user-disable <name>`
   - `user-disconnect <name>` – closes the user's open connections. Other users stay connected.
   - `user-del <name>` – deletes the Samba password, closes the user's connections and deletes the Linux user.
+  - `share-mkdir <path>` – creates the folder of a new share under `/shares`, owned by `shareowner`, or reports the owner and mode of one that exists. It never changes an existing folder.
+  - `share-disconnect <name>` – closes all open connections to a share.
   - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, recreates the Linux users, removes those that are no longer in `config.json`, and enables or disables the Samba accounts.
   - `status` – returns `smbstatus --json`.

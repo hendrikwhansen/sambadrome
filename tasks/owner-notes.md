@@ -32,8 +32,8 @@ Open items for the owner:
 | 02.2 | done | 825bdf3 | 1 |
 | 02.3 | done | f3bf971 | 2 |
 | 02.4 | done | 9a75f8c | 2 |
-| 02.5 | in progress | | |
-| 02.6 | pending | | |
+| 02.5 | done | 53b3d77 | 1 |
+| 02.6 | in progress | | |
 | 02.7 | pending | | |
 | 02.8 | pending | | |
 | 02.9 | pending | | |
@@ -108,4 +108,12 @@ Open items for the owner:
 [open low] F1: no tests for users without a Samba password (user-disable, user-enable, user-passwd) (test/integration/smbctl-users.test.ts)
 [open low] F2: the password-argument test only looks at how a line starts and does not see `${password}` (test/unit/image-files.test.ts)
 [open low] F3: the epic says user-disconnect "is new compared with VISION.md", but VISION.md now has it (docs/epics/02-samba-engine-and-cli.md)
+[note] Recorded, awaiting commit.
+
+## Task 02.6
+
+[open low] F1: empty untracked folder `smbctl;S` ends up in locally built images; delete it and rebuild (rootfs/usr/local/bin/smbctl;S)
+[open low] F2: the test for "nothing created" looks at four fixed paths only (test/integration/smbctl-shares.test.ts)
+[open low] F3: `check_folder` does not refuse folder names over 255 bytes; exit code 1 instead of 2, and new parent folders are left behind (rootfs/usr/local/bin/smbctl)
+[open low] F4: the epic says share-mkdir and share-disconnect are "new compared with VISION.md", but VISION.md now has them (docs/epics/02-samba-engine-and-cli.md)
 [note] Recorded, awaiting commit.
