@@ -127,3 +127,13 @@ test("posh-samba starts with the right interpreter and is made executable", () =
   assert.ok(read("rootfs/usr/local/bin/posh-samba").startsWith("#!/bin/sh\n"));
   assert.ok(dockerfile.includes("/usr/local/bin/posh-samba"));
 });
+
+test("the webui service runs as webui and starts after init-samba", () => {
+  const dir = "rootfs/etc/s6-overlay/s6-rc.d/webui";
+  const run = read(`${dir}/run`);
+  assert.ok(run.startsWith("#!/command/with-contenv sh\n"));
+  assert.ok(run.includes("s6-setuidgid webui"));
+  assert.equal(read(`${dir}/type`), "longrun\n");
+  assert.equal(read(`${dir}/dependencies.d/init-samba`), "");
+  assert.equal(read("rootfs/etc/s6-overlay/user-bundles.d/user/contents.d/webui"), "");
+});

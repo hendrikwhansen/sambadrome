@@ -44,11 +44,12 @@ describe("startup with empty volumes", () => {
   });
 });
 
-describe("invalid PUID and PGID", () => {
+describe("invalid settings", () => {
   const cases: [string, string, string][] = [
     ["PUID=0", "PUID=0", "PUID"],
     ["PUID=abc", "PUID=abc", "PUID"],
     ["PGID=64001", "PGID=64001", "PGID"],
+    ["WEBUI_PORT=80", "WEBUI_PORT=80", "WEBUI_PORT"],
   ];
   for (const [name, setting, variable] of cases) {
     it(`refuses ${name}`, async () => {

@@ -1,7 +1,7 @@
 # Owner notes
 
-Scope (current run): 02.* in tasks/, in support of the epic docs/epics/02-samba-engine-and-cli.md and the vision described in VISION.md.
-Earlier run: 01.* in tasks/, in support of docs/epics/01-foundation.md (done).
+Scope (current run): 03.* in tasks/, in support of the epic docs/epics/03-web-ui-and-authentication.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md) and 02.* (docs/epics/02-samba-engine-and-cli.md), both done.
 Branch: main
 
 ## Summary (epic 02)
@@ -68,6 +68,16 @@ Open items for the owner:
 | 02.8 | done | c4eae55 | 1 |
 | 02.9 | done | ffd808a | 2 |
 | 02.10 | done | fa344ac | 1 |
+| 03.1 | in progress | | |
+| 03.2 | pending | | |
+| 03.3 | pending | | |
+| 03.4 | pending | | |
+| 03.5 | pending | | |
+| 03.6 | pending | | |
+| 03.7 | pending | | |
+| 03.8 | pending | | |
+| 03.9 | pending | | |
+| 03.10 | pending | | |
 
 ## Orchestration
 
@@ -78,6 +88,8 @@ Open items for the owner:
 - [note] ShellCheck was not run in task 02.6 (the volume mount failed on Windows). The orchestrator ran it on `smbctl` from a6931e0 through stdin: no findings.
 - [note] After the fixes in 02.7 the orchestrator rebuilt the image from 92ee5e8 and reran the integration tests: 107 passed.
 - [note] The empty folder `rootfs/usr/local/bin/smbctl;S`, created during task 02.6, was removed after the run.
+
+- [note] Epic 03 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 
 ## Task 01.1
 
@@ -190,4 +202,10 @@ Open items for the owner:
 [closed, fixed after the run] F3: No test with a connected client for a share that is no longer read-only, or a changed comment or visibility (VISION.md)
 [closed, fixed after the run] F4: The `chown -R` command lacks `sudo`, and the restart after a manual edit of config.json is not mentioned (README.md)
 [closed, fixed after the run] F5: "Example: creating a share" leaves out the step `smbctl share-mkdir` (VISION.md)
+[note] Recorded, awaiting commit.
+
+## Task 03.1
+
+[open low] F1: requests rejected before routing (malformed request line, too large headers, missing Host) are answered without the security headers (src/app.ts)
+[open low] F2: the log test sends no cookie, so it does not show that cookies stay out of the log (test/unit/app.test.ts)
 [note] Recorded, awaiting commit.

@@ -84,4 +84,20 @@ docker logs "$container" 2>&1 | grep 'posh-samba: configuration loaded' >/dev/nu
   fail "the log does not say that the configuration was loaded"
 echo "ok: smb.conf is generated from config.json"
 
+# 8. the web UI answers, with the security headers, and runs without root
+ask_webui='fetch("http://127.0.0.1:8080/", { redirect: "manual" }).then(
+  (response) => process.exit(response.headers.has("content-security-policy") ? 0 : 1),
+  () => process.exit(1),
+)'
+i=0
+until docker exec "$container" node -e "$ask_webui" >/dev/null 2>&1; do
+  i=$((i + 1))
+  [ "$i" -ge 60 ] && fail "the web UI did not answer within 60 seconds"
+  sleep 1
+done
+webui_user="$(docker exec "$container" sh -c 'stat -c %U /proc/$(pgrep -f "[s]rc/server.ts")' 2>&1)" ||
+  fail "could not find the web UI process: $webui_user"
+[ "$webui_user" = "webui" ] || fail "the web UI runs as '$webui_user', expected webui"
+echo "ok: the web UI answers and runs as webui"
+
 echo "Smoke test passed: $image"

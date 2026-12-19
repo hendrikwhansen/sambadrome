@@ -10,6 +10,7 @@ The project's own code is MIT licensed (see `LICENSE`). The Docker image also co
 | s6-overlay and the skarnet suite it uses (skalibs, execline, s6, s6-rc, s6-linux-init) | ISC | Alpine packages |
 | sudo | ISC, with parts under other permissive licenses | Alpine package |
 | zod | MIT | npm package, in `/app/node_modules` |
+| Fastify and the npm packages it uses | MIT, ISC and BSD-3-Clause | npm packages, in `/app/node_modules` |
 | tzdata | Public domain | Alpine package |
 
 The complete list of installed packages and their licenses can be printed with `docker run --rm --entrypoint apk ghcr.io/hendrikwhansen/posh-samba:edge list --installed`. This file is completed before v1.0 (epic 08).

@@ -154,7 +154,7 @@ Samba keeps the old access on an open connection, so posh-samba closes it. Clien
 3. As `webui`, `smb.conf` is generated from `config.json` and installed with `smbctl apply`.
 4. `smbd` and `webui` start.
 
-If `config.json` cannot be used, or a step fails, the container stops with an error in its log.
+If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` is invalid, the container stops with an error in its log.
 
 ### Command line
 
@@ -313,7 +313,9 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │       ├── smbctl
 │       └── posh-samba           # starts src/cli.ts as webui
 ├── src/
-│   ├── server.ts
+│   ├── server.ts                # starts the web server
+│   ├── app.ts                   # builds the web server
+│   ├── settings.ts              # environment variables of the web UI
 │   ├── cli.ts                   # the posh-samba command
 │   ├── cli/                     # argument parsing, password input and text output
 │   ├── startup.ts               # run by init-samba

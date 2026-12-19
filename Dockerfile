@@ -28,9 +28,9 @@ RUN chmod -R a=rX,u+w /app \
  && chmod 0644 /etc/samba/smb.conf \
       /etc/s6-overlay/s6-rc.d/*/type \
       /etc/s6-overlay/s6-rc.d/init-samba/up \
-      /etc/s6-overlay/s6-rc.d/smbd/dependencies.d/init-samba \
-      /etc/s6-overlay/user-bundles.d/user/contents.d/smbd \
- && chmod 0755 /etc/s6-overlay/s6-rc.d/smbd/run \
+      /etc/s6-overlay/s6-rc.d/*/dependencies.d/init-samba \
+      /etc/s6-overlay/user-bundles.d/user/contents.d/* \
+ && chmod 0755 /etc/s6-overlay/s6-rc.d/*/run \
       /etc/s6-overlay/scripts/init-samba \
       /usr/local/bin/smbctl \
       /usr/local/bin/posh-samba \
@@ -39,5 +39,5 @@ RUN chmod -R a=rX,u+w /app \
 # Stop the container if a service or init step fails to start.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2
 
-EXPOSE 445
+EXPOSE 445 8080
 ENTRYPOINT ["/init"]

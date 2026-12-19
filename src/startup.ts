@@ -3,8 +3,11 @@ import { stat } from "node:fs/promises";
 import { ConfigError, ConfigStore } from "./config/store.ts";
 import { renderSmbConf } from "./samba/smb-conf.ts";
 import { Smbctl } from "./samba/smbctl.ts";
+import { readSettings } from "./settings.ts";
 
 async function main(): Promise<void> {
+  // Only checked here, so that a wrong value stops the container instead of only the web UI.
+  readSettings(process.env);
   const store = new ConfigStore("/data/config");
   const smbctl = new Smbctl();
   const config = await store.loadOrCreate();
