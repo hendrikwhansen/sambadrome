@@ -1,0 +1,245 @@
+import { parseArgs } from "node:util";
+import type { AccessLevel } from "../config/schema.ts";
+import { messageOf } from "../errors.ts";
+import type { Notice } from "../samba/notices.ts";
+import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../samba/shares.ts";
+import type { ServiceContext } from "../samba/transaction.ts";
+import { addUser, changePassword, deleteUser, setUserEnabled } from "../samba/users.ts";
+import { noticeText, shareTable, userTable } from "./output.ts";
+
+export interface CliContext {
+  service: ServiceContext;
+  readPassword: () => Promise<string>;
+  stdout: (text: string) => void;
+  stderr: (text: string) => void;
+}
+
+class UsageError extends Error {}
+
+const OPTIONS = {
+  help: { type: "boolean", short: "h" },
+  path: { type: "string" },
+  comment: { type: "string" },
+  hidden: { type: "boolean" },
+  visible: { type: "boolean" },
+  "read-only": { type: "boolean" },
+  writable: { type: "boolean" },
+} as const;
+
+type Options = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>["values"];
+
+interface Command {
+  usage: string;
+  summary: string;
+  arguments: number;
+  options: readonly (keyof typeof OPTIONS)[];
+  run: (ctx: CliContext, args: string[], options: Options) => Promise<void>;
+}
+
+/** Turns a pair of switches such as --hidden and --visible into true, false or undefined. */
+function either(options: Options, yes: keyof Options, no: keyof Options): boolean | undefined {
+  if (options[yes] && options[no]) throw new UsageError(`--${yes} and --${no} exclude each other`);
+  return options[yes] ? true : options[no] ? false : undefined;
+}
+
+async function change(ctx: CliContext, action: Promise<Notice[]>, done: string): Promise<void> {
+  const notices = await action;
+  ctx.stdout(done);
+  for (const notice of notices) ctx.stderr(`${notice.level}: ${noticeText(notice)}`);
+}
+
+const COMMANDS: Record<string, Command> = {
+  "user list": {
+    usage: "",
+    summary: "List the users",
+    arguments: 0,
+    options: [],
+    run: async (ctx) => ctx.stdout(userTable(await ctx.service.store.load())),
+  },
+  "user add": {
+    usage: "<name>",
+    summary: "Create a user. Asks for the password, or reads it from stdin",
+    arguments: 1,
+    options: [],
+    run: async (ctx, [name = ""]) => {
+      const password = await ctx.readPassword();
+      await change(ctx, addUser(ctx.service, { name, password }), `User '${name}' was created.`);
+    },
+  },
+  "user passwd": {
+    usage: "<name>",
+    summary: "Change a user's password and disconnect the user",
+    arguments: 1,
+    options: [],
+    run: async (ctx, [name = ""]) => {
+      const password = await ctx.readPassword();
+      await change(
+        ctx,
+        changePassword(ctx.service, { name, password }),
+        `The password of '${name}' was changed.`,
+      );
+    },
+  },
+  "user enable": {
+    usage: "<name>",
+    summary: "Let a disabled user log in again",
+    arguments: 1,
+    options: [],
+    run: (ctx, [name = ""]) =>
+      change(
+        ctx,
+        setUserEnabled(ctx.service, { name, enabled: true }),
+        `User '${name}' is enabled.`,
+      ),
+  },
+  "user disable": {
+    usage: "<name>",
+    summary: "Keep a user from logging in, and disconnect the user",
+    arguments: 1,
+    options: [],
+    run: (ctx, [name = ""]) =>
+      change(
+        ctx,
+        setUserEnabled(ctx.service, { name, enabled: false }),
+        `User '${name}' is disabled.`,
+      ),
+  },
+  "user del": {
+    usage: "<name>",
+    summary: "Delete a user and the user's access to every share",
+    arguments: 1,
+    options: [],
+    run: (ctx, [name = ""]) =>
+      change(ctx, deleteUser(ctx.service, { name }), `User '${name}' was deleted.`),
+  },
+  "share list": {
+    usage: "",
+    summary: "List the shares and who has access",
+    arguments: 0,
+    options: [],
+    run: async (ctx) => ctx.stdout(shareTable(await ctx.service.store.load())),
+  },
+  "share add": {
+    usage: "<name> [--path <folder>] [--comment <text>] [--hidden] [--read-only]",
+    summary: "Create a share. The folder is relative to /shares and defaults to the name",
+    arguments: 1,
+    options: ["path", "comment", "hidden", "read-only"],
+    run: (ctx, [name = ""], options) =>
+      change(
+        ctx,
+        addShare(ctx.service, {
+          name,
+          path: options.path,
+          comment: options.comment,
+          browseable: !options.hidden,
+          readOnly: options["read-only"],
+        }),
+        `Share '${name}' was created. Give users access with 'posh-samba access grant'.`,
+      ),
+  },
+  "share edit": {
+    usage: "<name> [--comment <text>] [--hidden | --visible] [--read-only | --writable]",
+    summary: "Change a share. Its name and folder cannot be changed",
+    arguments: 1,
+    options: ["comment", "hidden", "visible", "read-only", "writable"],
+    run: async (ctx, [name = ""], options) => {
+      const edit = {
+        comment: options.comment,
+        browseable: either(options, "visible", "hidden"),
+        readOnly: either(options, "read-only", "writable"),
+      };
+      if (Object.values(edit).every((value) => value === undefined)) {
+        throw new UsageError("nothing to change");
+      }
+      await change(ctx, editShare(ctx.service, { name, ...edit }), `Share '${name}' was changed.`);
+    },
+  },
+  "share del": {
+    usage: "<name>",
+    summary: "Delete a share. The folder and its files are kept",
+    arguments: 1,
+    options: [],
+    run: (ctx, [name = ""]) =>
+      change(
+        ctx,
+        deleteShare(ctx.service, { name }),
+        `Share '${name}' was deleted. Its files are kept.`,
+      ),
+  },
+  "access grant": {
+    usage: "<share> <user> r|rw",
+    summary: "Let a user read (r) or read and write (rw), or change the level",
+    arguments: 3,
+    options: [],
+    run: (ctx, [share = "", user = "", level = ""]) =>
+      change(
+        ctx,
+        grantAccess(ctx.service, { share, user, level: level as AccessLevel }),
+        `User '${user}' has '${level}' access to '${share}'.`,
+      ),
+  },
+  "access revoke": {
+    usage: "<share> <user>",
+    summary: "Remove a user's access to a share, and disconnect the user",
+    arguments: 2,
+    options: [],
+    run: (ctx, [share = "", user = ""]) =>
+      change(
+        ctx,
+        revokeAccess(ctx.service, { share, user }),
+        `User '${user}' has no access to '${share}'.`,
+      ),
+  },
+};
+
+const usageLine = (name: string, command: Command): string =>
+  `posh-samba ${name} ${command.usage}`.trimEnd();
+
+function help(group = ""): string {
+  const lines = Object.entries(COMMANDS)
+    .filter(([name]) => name.startsWith(group))
+    .map(([name, command]) => `  ${usageLine(name, command)}\n      ${command.summary}`);
+  return ["Usage:", ...lines].join("\n");
+}
+
+/** Runs one command and returns the exit code: 0 done, 1 failed, 2 wrong usage. */
+export async function run(argv: readonly string[], ctx: CliContext): Promise<number> {
+  const name = argv.slice(0, 2).join(" ");
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  if (command === undefined) {
+    const group = ["user", "share", "access"].find((candidate) => candidate === argv[0]);
+    const asked = argv.length > 0 && ["-h", "--help", "help"].includes(argv.at(-1) ?? "");
+    if (asked) ctx.stdout(help(group));
+    else ctx.stderr(`${argv.length > 0 ? `error: unknown command '${name}'\n` : ""}${help(group)}`);
+    return asked ? 0 : 2;
+  }
+  try {
+    const { values, positionals } = parse(argv.slice(2), command);
+    if (values.help) {
+      ctx.stdout(`Usage: ${usageLine(name, command)}\n${command.summary}.`);
+      return 0;
+    }
+    if (positionals.length !== command.arguments) throw new UsageError("wrong number of arguments");
+    await command.run(ctx, positionals, values);
+    return 0;
+  } catch (error) {
+    ctx.stderr(`error: ${messageOf(error)}`);
+    if (!(error instanceof UsageError)) return 1;
+    ctx.stderr(`Usage: ${usageLine(name, command)}`);
+    return 2;
+  }
+}
+
+function parse(args: string[], command: Command) {
+  try {
+    const parsed = parseArgs({ args, options: OPTIONS, allowPositionals: true });
+    for (const option of Object.keys(parsed.values) as (keyof typeof OPTIONS)[]) {
+      if (option !== "help" && !command.options.includes(option)) {
+        throw new Error(`unknown option '--${option}'`);
+      }
+    }
+    return parsed;
+  } catch (error) {
+    throw new UsageError(messageOf(error));
+  }
+}

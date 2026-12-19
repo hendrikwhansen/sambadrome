@@ -100,3 +100,8 @@ test("smbctl never passes the password as an argument", () => {
     assert.match(line.trimStart(), /^(IFS= read|case|\[|printf)\b|^\[ /, line);
   }
 });
+
+test("posh-samba starts with the right interpreter and is made executable", () => {
+  assert.ok(read("rootfs/usr/local/bin/posh-samba").startsWith("#!/bin/sh\n"));
+  assert.ok(dockerfile.includes("/usr/local/bin/posh-samba"));
+});

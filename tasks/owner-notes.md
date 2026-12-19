@@ -35,8 +35,8 @@ Open items for the owner:
 | 02.5 | done | 53b3d77 | 1 |
 | 02.6 | done | a6931e0 | 1 |
 | 02.7 | done | 92ee5e8 | 2 |
-| 02.8 | in progress | | |
-| 02.9 | pending | | |
+| 02.8 | done | c4eae55 | 1 |
+| 02.9 | in progress | | |
 | 02.10 | pending | | |
 
 ## Orchestration
@@ -133,3 +133,12 @@ Open items for the owner:
 [open low] F1: a first access with `rw` is not tested, only with `r` (test/unit/samba/shares.test.ts)
 [note] Recorded, awaiting commit.
 - [note] Push failed for 02.8 (no git remote); commit stays local.
+
+## Task 02.9
+
+[note] Blocks A-E used as given (formatted by Biome); `posh-samba` is staged as executable (mode 100755). Lint, typecheck, unit tests (164 passed), image build, smoke test and 113 integration tests pass.
+[assumption] In the unit test a folder named `-rf` is given as `--path=-rf`, because `parseArgs` reads `--path -rf` as two options. Users type the same.
+[review] Review 1: build, lint, typecheck, unit tests (164 passed, 1 skipped on Windows), smoke test and 113 integration tests pass; the code is identical to blocks A-E and also works by hand in a container. F1 (medium): the CLI unit tests do not notice a wrong `user enable` or a `note` printed as a `warning`.
+[review] Review 2: F1 is fixed; the five faults tried against the CLI unit tests are now all noticed. Build, lint, typecheck, unit tests (165 passed, 1 skipped on Windows), smoke test and 113 integration tests pass. No open findings.
+[note] An empty, untracked folder `rootfs/usr/local/bin/smbctl;S` from before this task is copied into locally built images. Git ignores it, so it is not committed; delete it by hand.
+[note] Recorded, awaiting commit.

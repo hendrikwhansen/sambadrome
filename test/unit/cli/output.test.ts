@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { noticeText, shareTable, userTable } from "../../../src/cli/output.ts";
+import { type Config, emptyConfig } from "../../../src/config/schema.ts";
+import type { Notice } from "../../../src/samba/notices.ts";
+
+const config: Config = {
+  version: 1,
+  shares: [
+    {
+      name: "Data",
+      path: "data",
+      comment: "Files",
+      browseable: true,
+      readOnly: false,
+      access: [
+        { user: "alice", level: "rw" },
+        { user: "tv", level: "r" },
+      ],
+    },
+    { name: "Media", path: "media/tv", comment: "", browseable: false, readOnly: true, access: [] },
+  ],
+  users: [
+    { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" },
+    { name: "tv", enabled: false, createdAt: "2026-12-18T11:00:00Z" },
+  ],
+};
+
+test("the tables of an empty configuration are only headings", () => {
+  assert.equal(userTable(emptyConfig()), "NAME  STATE  CREATED  SHARES");
+  assert.equal(shareTable(emptyConfig()), "NAME  FOLDER  VISIBLE  READ-ONLY  ACCESS  COMMENT");
+});
+
+test("user list shows state and access", () => {
+  assert.equal(
+    userTable(config),
+    [
+      "NAME   STATE     CREATED               SHARES",
+      "alice  enabled   2026-12-18T10:00:00Z  Data:rw",
+      "tv     disabled  2026-12-18T11:00:00Z  Data:r",
+    ].join("\n"),
+  );
+});
+
+test("share list shows folder, switches, access and comment", () => {
+  assert.equal(
+    shareTable(config),
+    [
+      "NAME   FOLDER    VISIBLE  READ-ONLY  ACCESS         COMMENT",
+      "Data   data      yes      no         alice:rw tv:r  Files",
+      "Media  media/tv  no       yes        -              -",
+    ].join("\n"),
+  );
+});
+
+const owner = { uid: 1000, gid: 1000 };
+const folderNotice = (
+  path: string,
+  folder: { uid: number; gid: number; mode: string; usable: boolean },
+): Notice => ({
+  level: "warning",
+  code: "folder-not-owned",
+  path,
+  folder: { created: false, ...folder },
+  owner,
+});
+
+test("a folder with another owner gets a chown command", () => {
+  const text = noticeText(folderNotice("data", { uid: 0, gid: 0, mode: "755", usable: false }));
+  assert.match(text, /owned by 0:0 with mode 755, not by 1000:1000 \(PUID:PGID\)/);
+  assert.match(text, /mounted at \/shares/);
+  assert.ok(text.endsWith("sudo chown -R 1000:1000 './data'"));
+});
+
+test("a folder with the right owner and mode 555 gets a chmod command", () => {
+  const text = noticeText(
+    folderNotice("data", { uid: 1000, gid: 1000, mode: "555", usable: false }),
+  );
+  assert.ok(text.endsWith("sudo chmod -R u+rwX './data'"));
+});
+
+test("a folder with the right owner and mode 775 points at a folder above it", () => {
+  const text = noticeText(
+    folderNotice("data", { uid: 1000, gid: 1000, mode: "775", usable: false }),
+  );
+  assert.match(text, /a folder above it/);
+  assert.ok(!text.includes("sudo"));
+});
+
+test("a quote in the folder name is quoted for the shell", () => {
+  const text = noticeText(folderNotice("it's", { uid: 0, gid: 0, mode: "755", usable: false }));
+  assert.ok(text.endsWith(`sudo chown -R 1000:1000 './it'\\''s'`));
+});
+
+test("a folder that starts with - is written with ./ in both commands", () => {
+  const other = noticeText(folderNotice("-rf", { uid: 0, gid: 0, mode: "755", usable: false }));
+  assert.ok(other.endsWith("sudo chown -R 1000:1000 './-rf'"));
+  const mode = noticeText(
+    folderNotice("-rf", { uid: 1000, gid: 1000, mode: "555", usable: false }),
+  );
+  assert.ok(mode.endsWith("sudo chmod -R u+rwX './-rf'"));
+});
+
+test("the other notices have a text", () => {
+  assert.match(noticeText({ level: "warning", code: "short-password" }), /fewer than 8/);
+  assert.match(
+    noticeText({ level: "warning", code: "disconnect-failed", target: "user", name: "alice" }),
+    /connected as 'alice'/,
+  );
+  assert.match(
+    noticeText({ level: "warning", code: "disconnect-failed", target: "share", name: "Data" }),
+    /connected to 'Data'/,
+  );
+  assert.match(
+    noticeText({ level: "note", code: "access-after-reconnect", share: "Data" }),
+    /'Data' can write when they have reconnected/,
+  );
+});

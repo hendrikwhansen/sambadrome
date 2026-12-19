@@ -1,0 +1,336 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { run } from "../../../src/cli/run.ts";
+import type { Config } from "../../../src/config/schema.ts";
+import { ServiceError } from "../../../src/errors.ts";
+import { context, type TestContext } from "../samba/context.ts";
+
+const alice = { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" };
+
+const initial: Config = {
+  version: 1,
+  shares: [
+    {
+      name: "Data",
+      path: "data",
+      comment: "Files",
+      browseable: true,
+      readOnly: false,
+      access: [{ user: "alice", level: "rw" }],
+    },
+  ],
+  users: [alice],
+};
+
+interface Outcome {
+  code: number;
+  stdout: string[];
+  stderr: string[];
+  passwordReads: number;
+  ctx: TestContext;
+}
+
+async function cli(
+  argv: string[],
+  check: (outcome: Outcome) => Promise<void> | void,
+  password: () => Promise<string> = async () => "secret123",
+  start: Config = initial,
+): Promise<void> {
+  const ctx = await context(start);
+  try {
+    ctx.output("share-mkdir", "created 1000:1000 775 ok\n");
+    const outcome = { stdout: [], stderr: [], passwordReads: 0, ctx } as unknown as Outcome;
+    outcome.code = await run(argv, {
+      service: ctx,
+      readPassword: () => {
+        outcome.passwordReads++;
+        return password();
+      },
+      stdout: (text) => outcome.stdout.push(text),
+      stderr: (text) => outcome.stderr.push(text),
+    });
+    await check(outcome);
+  } finally {
+    await ctx.cleanup();
+  }
+}
+
+test("user list prints the table and returns 0", () =>
+  cli(["user", "list"], ({ code, stdout, stderr }) => {
+    assert.equal(code, 0);
+    assert.equal(stdout.length, 1);
+    assert.match(stdout[0] ?? "", /^NAME {3}STATE/);
+    assert.deepEqual(stderr, []);
+  }));
+
+test("share list prints the table and returns 0", () =>
+  cli(["share", "list"], ({ code, stdout }) => {
+    assert.equal(code, 0);
+    assert.match(stdout[0] ?? "", /Data {2}data/);
+  }));
+
+test("user add reads the password and creates the user", () =>
+  cli(["user", "add", "tv"], async ({ code, stdout, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stdout, ["User 'tv' was created."]);
+    assert.ok((await ctx.store.load()).users.some((user) => user.name === "tv"));
+    assert.equal(ctx.calls.find((call) => call.command === "user-add")?.stdin, "secret123\n");
+  }));
+
+test("a short password is a warning, not a failure", () =>
+  cli(
+    ["user", "add", "tv"],
+    ({ code, stderr }) => {
+      assert.equal(code, 0);
+      assert.deepEqual(stderr, ["warning: the password has fewer than 8 characters"]);
+    },
+    async () => "short",
+  ));
+
+test("user passwd changes the password", () =>
+  cli(["user", "passwd", "alice"], ({ code, stdout, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stdout, ["The password of 'alice' was changed."]);
+    const call = ctx.calls.find((c) => c.command === "user-passwd");
+    assert.ok(call);
+    assert.ok(call.args.includes("alice"));
+    assert.equal(call.stdin, "secret123\n");
+  }));
+
+test("user disable and enable change the state", async () => {
+  await cli(["user", "disable", "alice"], async ({ code, stdout, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stdout, ["User 'alice' is disabled."]);
+    assert.equal((await ctx.store.load()).users[0]?.enabled, false);
+  });
+  await cli(
+    ["user", "enable", "alice"],
+    async ({ code, stdout, ctx }) => {
+      assert.equal(code, 0);
+      assert.deepEqual(stdout, ["User 'alice' is enabled."]);
+      assert.equal((await ctx.store.load()).users[0]?.enabled, true);
+    },
+    undefined,
+    { ...initial, users: [{ ...alice, enabled: false }] },
+  );
+});
+
+test("user del removes the user and the access", () =>
+  cli(["user", "del", "alice"], async ({ code, stdout, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stdout, ["User 'alice' was deleted."]);
+    const config = await ctx.store.load();
+    assert.deepEqual(config.users, []);
+    assert.deepEqual(config.shares[0]?.access, []);
+  }));
+
+test("share add uses --path, --comment, --hidden and --read-only", () =>
+  cli(
+    [
+      "share",
+      "add",
+      "Media",
+      "--path",
+      "tv/shows",
+      "--comment",
+      "Films",
+      "--hidden",
+      "--read-only",
+    ],
+    async ({ code, stdout, ctx }) => {
+      assert.equal(code, 0);
+      assert.equal(stdout.length, 1);
+      const share = (await ctx.store.load()).shares.find((other) => other.name === "Media");
+      assert.deepEqual(share, {
+        name: "Media",
+        path: "tv/shows",
+        comment: "Films",
+        browseable: false,
+        readOnly: true,
+        access: [],
+      });
+    },
+  ));
+
+test("share add defaults the folder to the name", () =>
+  cli(["share", "add", "Photos"], async ({ code, ctx }) => {
+    assert.equal(code, 0);
+    const share = (await ctx.store.load()).shares.find((other) => other.name === "Photos");
+    assert.equal(share?.path, "Photos");
+    assert.equal(share?.browseable, true);
+    assert.equal(share?.readOnly, false);
+  }));
+
+test("share add with a folder of another owner warns and returns 0", async () => {
+  const ctx = await context(initial);
+  try {
+    ctx.output("share-mkdir", "exists 0:0 755 no-access\n");
+    const stderr: string[] = [];
+    const code = await run(["share", "add", "Old", "--path=-rf"], {
+      service: ctx,
+      readPassword: async () => "",
+      stdout: () => {},
+      stderr: (text) => stderr.push(text),
+    });
+    assert.equal(code, 0);
+    assert.match(stderr[0] ?? "", /^warning: .*sudo chown -R 1000:1000 '\.\/-rf'$/s);
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("share edit changes the comment and the switches", () =>
+  cli(
+    ["share", "edit", "Data", "--comment", "New", "--hidden", "--read-only"],
+    async ({ code, stdout, ctx }) => {
+      assert.equal(code, 0);
+      assert.deepEqual(stdout, ["Share 'Data' was changed."]);
+      const share = (await ctx.store.load()).shares[0];
+      assert.equal(share?.comment, "New");
+      assert.equal(share?.browseable, false);
+      assert.equal(share?.readOnly, true);
+    },
+  ));
+
+test("share edit with --visible and --writable reverses the switches", async () => {
+  const ctx = await context({
+    ...initial,
+    shares: [
+      { ...(initial.shares[0] as Config["shares"][number]), browseable: false, readOnly: true },
+    ],
+  });
+  try {
+    const code = await run(["share", "edit", "Data", "--visible", "--writable"], {
+      service: ctx,
+      readPassword: async () => "",
+      stdout: () => {},
+      stderr: () => {},
+    });
+    assert.equal(code, 0);
+    const share = (await ctx.store.load()).shares[0];
+    assert.equal(share?.browseable, true);
+    assert.equal(share?.readOnly, false);
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("share del removes the share", () =>
+  cli(["share", "del", "Data"], async ({ code, stdout, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stdout, ["Share 'Data' was deleted. Its files are kept."]);
+    assert.deepEqual((await ctx.store.load()).shares, []);
+  }));
+
+test("access grant from r to rw prints a note on stderr", () =>
+  cli(
+    ["access", "grant", "Data", "alice", "rw"],
+    async ({ code, stderr, ctx }) => {
+      assert.equal(code, 0);
+      assert.deepEqual((await ctx.store.load()).shares[0]?.access, [
+        { user: "alice", level: "rw" },
+      ]);
+      assert.equal(stderr.length, 1);
+      assert.match(stderr[0] ?? "", /^note: /);
+    },
+    undefined,
+    {
+      ...initial,
+      shares: [
+        {
+          ...(initial.shares[0] as Config["shares"][number]),
+          access: [{ user: "alice", level: "r" }],
+        },
+      ],
+    },
+  ));
+
+test("access grant and revoke change the access", async () => {
+  await cli(["access", "grant", "Data", "alice", "r"], async ({ code, stdout, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stdout, ["User 'alice' has 'r' access to 'Data'."]);
+    assert.deepEqual((await ctx.store.load()).shares[0]?.access, [{ user: "alice", level: "r" }]);
+  });
+  await cli(["access", "revoke", "Data", "alice"], async ({ code, stdout, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stdout, ["User 'alice' has no access to 'Data'."]);
+    assert.deepEqual((await ctx.store.load()).shares[0]?.access, []);
+  });
+});
+
+test("a ServiceError gives error: on stderr and exit code 1", () =>
+  cli(["user", "del", "nobody1"], ({ code, stdout, stderr }) => {
+    assert.equal(code, 1);
+    assert.deepEqual(stdout, []);
+    assert.equal(stderr.length, 1);
+    assert.match(stderr[0] ?? "", /^error: /);
+  }));
+
+test("an error from reading the password gives exit code 1", () =>
+  cli(
+    ["user", "add", "tv"],
+    ({ code, stderr, ctx }) => {
+      assert.equal(code, 1);
+      assert.deepEqual(stderr, ["error: no password"]);
+      assert.deepEqual(ctx.commands(), []);
+    },
+    async () => {
+      throw new ServiceError("invalid", "no password");
+    },
+  ));
+
+const usageErrors: [string, string[]][] = [
+  ["no arguments", []],
+  ["an unknown command", ["user", "frobnicate"]],
+  ["an unknown group", ["frobnicate"]],
+  ["a missing argument", ["user", "del"]],
+  ["an extra argument", ["user", "del", "alice", "bob"]],
+  ["an unknown option", ["user", "del", "alice", "--force"]],
+  ["--path with share edit", ["share", "edit", "Data", "--path", "x"]],
+  ["--hidden with --visible", ["share", "edit", "Data", "--hidden", "--visible"]],
+  ["--read-only with --writable", ["share", "edit", "Data", "--read-only", "--writable"]],
+  ["share edit without options", ["share", "edit", "Data"]],
+  ["a password argument", ["user", "add", "tv", "secret123"]],
+];
+
+for (const [what, argv] of usageErrors) {
+  test(`${what} gives exit code 2 and the usage`, () =>
+    cli(argv, ({ code, stdout, stderr, passwordReads, ctx }) => {
+      assert.equal(code, 2);
+      assert.deepEqual(stdout, []);
+      assert.match(stderr.join("\n"), /Usage:/);
+      assert.equal(passwordReads, 0);
+      assert.deepEqual(ctx.commands(), []);
+    }));
+}
+
+test("--help gives the usage on stdout and 0", async () => {
+  for (const argv of [["--help"], ["user", "--help"], ["share", "add", "--help"], ["help"]]) {
+    await cli(argv, ({ code, stdout, stderr }) => {
+      assert.equal(code, 0, argv.join(" "));
+      assert.match(stdout.join("\n"), /Usage:/);
+      assert.deepEqual(stderr, []);
+    });
+  }
+});
+
+test("the full help lists every command", () =>
+  cli(["--help"], ({ stdout }) => {
+    const text = stdout.join("\n");
+    for (const name of [
+      "user list",
+      "user add",
+      "user passwd",
+      "user enable",
+      "user disable",
+      "user del",
+      "share list",
+      "share add",
+      "share edit",
+      "share del",
+      "access grant",
+      "access revoke",
+    ]) {
+      assert.ok(text.includes(`posh-samba ${name}`), name);
+    }
+  }));

@@ -144,6 +144,16 @@ flowchart LR
 
 If `config.json` cannot be used, or a step fails, the container stops with an error in its log.
 
+### Command line
+
+`posh-samba` is a command inside the image that manages users, shares and access before (and next to) the web UI: `docker exec -it posh-samba posh-samba <command>`.
+
+- `user list|add|passwd|enable|disable|del`
+- `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden` and `--read-only`; `share edit` changes only the comment, visible/hidden and read-only/writable.
+- `access grant|revoke`
+
+It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. Deleting does not ask for confirmation, so the commands work in scripts.
+
 ## Data model
 
 `/data/config/config.json`:
@@ -287,9 +297,13 @@ If `config.json` cannot be used, or a step fails, the container stops with an er
 │   ├── etc/s6-overlay/user-bundles.d/user/contents.d/   # services started at boot
 │   ├── etc/s6-overlay/scripts/  # the init-samba script
 │   ├── etc/sudoers.d/webui
-│   └── usr/local/bin/smbctl
+│   └── usr/local/bin/
+│       ├── smbctl
+│       └── posh-samba           # starts src/cli.ts as webui
 ├── src/
 │   ├── server.ts
+│   ├── cli.ts                   # the posh-samba command
+│   ├── cli/                     # argument parsing, password input and text output
 │   ├── startup.ts               # run by init-samba
 │   ├── errors.ts                # errors shown to the administrator
 │   ├── config/                  # zod schemas, read/write and lock config.json
