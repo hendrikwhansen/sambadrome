@@ -90,14 +90,36 @@ test("the renderer writes the same [global] section as smb.conf", () => {
   assert.ok(renderSmbConf({ version: 1, shares: [], users: [] }).startsWith(smbConf));
 });
 
+/** The commands in a shell script that use $password and are not built into the shell. */
+function commandsGivenPassword(script: string): string[] {
+  return script
+    .replaceAll("\\\n", " ")
+    .split(/\n|\|\|?|&&?|;|\$\(|\)|`/)
+    .map((command) => command.trim())
+    .filter((command) => /\$\{?#?password\b/.test(command))
+    .filter((command) => !/^(printf|\[|case) /.test(command));
+}
+
 test("smbctl never passes the password as an argument", () => {
-  const lines = read("rootfs/usr/local/bin/smbctl")
-    .split("\n")
-    .filter((line) => line.includes("$password"));
-  assert.ok(lines.length > 0);
-  for (const line of lines) {
-    // These are built into the shell, so the password never becomes an argument of a program.
-    assert.match(line.trimStart(), /^(IFS= read|case|\[|printf)\b|^\[ /, line);
+  const script = read("rootfs/usr/local/bin/smbctl");
+  assert.ok(script.includes("$password"));
+  assert.deepEqual(commandsGivenPassword(script), []);
+});
+
+test("the check for passwords as arguments finds them in every form", () => {
+  for (const password of ["$password", "$password".replace("password", "{password}")]) {
+    for (const line of [
+      `smbpasswd -a "$1" "${password}"`,
+      `smbpasswd -a "$1" \\\n  "${password}"`,
+      `printf x | smbpasswd -s "${password}"`,
+      `[ -n "$1" ] && smbpasswd "${password}"`,
+      `result="$(smbpasswd "${password}")"`,
+      `/usr/bin/printf %s "${password}"`,
+    ]) {
+      assert.equal(commandsGivenPassword(line).length, 1, line);
+    }
+    const piped = `printf %s "${password}" | smbpasswd -s`;
+    assert.deepEqual(commandsGivenPassword(piped), []);
   }
 });
 

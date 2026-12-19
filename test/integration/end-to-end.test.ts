@@ -89,11 +89,16 @@ describe("access", () => {
     assert.equal(await exists("/shares/data/seed.txt"), true);
   });
 
-  it("keeps a user out of a share without access", async () => {
+  it("keeps a user out of a share that only another user has access to", async () => {
+    await reset();
+    await cli("", "access", "grant", "Other", "alice", "rw");
+    assert.equal(await canLogin("Other", "alice"), true);
     assert.equal(await canLogin("Other", "tv"), false);
   });
 
   it("lets nobody into a share that nobody has access to", async () => {
+    await reset();
+    await cli("", "access", "revoke", "Other", "alice");
     assert.equal(await canLogin("Other", "alice"), false);
     assert.equal(await canLogin("Other", "tv"), false);
   });
@@ -116,8 +121,8 @@ describe("ownership", () => {
 });
 
 describe("reduced access (D1)", () => {
-  /** Connects both users to Data, makes the change, and checks who is cut off. */
-  async function reduce(change: () => Promise<unknown>, cutOff: "tv" | "everyone") {
+  /** Connects both users to Data, makes the change, and checks that only tv is cut off. */
+  async function cutsOffTv(...change: string[]) {
     await reset();
     await seedFile();
     const alice = await connect("Data", "alice");
@@ -125,24 +130,23 @@ describe("reduced access (D1)", () => {
     try {
       assert.equal(await alice.canWrite("data"), true, "alice before");
       assert.equal(await tv.canWrite("data"), true, "tv before");
-      await change();
+      await cli("", ...change);
       assert.equal(await tv.canWrite("data"), false, "tv after");
-      assert.equal(await alice.canWrite("data"), cutOff === "tv", "alice after");
+      assert.equal(await alice.canWrite("data"), true, "alice after");
     } finally {
       alice.close();
       tv.close();
     }
   }
 
-  it("cuts off a user whose access is revoked", () =>
-    reduce(() => cli("", "access", "revoke", "Data", "tv"), "tv"));
+  it("cuts off a user whose access is revoked", () => cutsOffTv("access", "revoke", "Data", "tv"));
 
   it("cuts off a user whose access goes from rw to r", () =>
-    reduce(() => cli("", "access", "grant", "Data", "tv", "r"), "tv"));
+    cutsOffTv("access", "grant", "Data", "tv", "r"));
 
-  it("cuts off a disabled user", () => reduce(() => cli("", "user", "disable", "tv"), "tv"));
+  it("cuts off a disabled user", () => cutsOffTv("user", "disable", "tv"));
 
-  it("cuts off a deleted user", () => reduce(() => cli("", "user", "del", "tv"), "tv"));
+  it("cuts off a deleted user", () => cutsOffTv("user", "del", "tv"));
 
   it("cuts off every client of a share that becomes read-only", async () => {
     await reset();
@@ -194,6 +198,52 @@ describe("more access (D8)", () => {
     const put = await stack.smb("Data", login("tv"), "put /etc/hostname new.txt");
     assert.equal(put.code, 0, put.stderr);
     assert.equal(await exists("/shares/data/new.txt"), true);
+  });
+});
+
+describe("a share that is no longer read-only (D8)", () => {
+  it("disconnects nobody, prints a note, and applies to new connections", async () => {
+    await reset();
+    await seedFile();
+    await cli("", "share", "edit", "Data", "--read-only");
+    const alice = await connect("Data", "alice");
+    try {
+      const edit = await cli("", "share", "edit", "Data", "--writable");
+      assert.match(edit.stderr, /^note: /m);
+      assert.equal(await alice.canRead("seed.txt"), true, "still connected");
+      assert.equal(await alice.canWrite("data"), false, "keeps the old access");
+    } finally {
+      alice.close();
+    }
+    const again = await connect("Data", "alice");
+    try {
+      assert.equal(await again.canWrite("data"), true, "a new connection");
+    } finally {
+      again.close();
+    }
+  });
+});
+
+describe("a new comment or visibility", () => {
+  it("applies at once and disconnects nobody", async () => {
+    const list = async (): Promise<string> => {
+      const result = await stack.client("smbclient", "-L", "//samba", "-U", login("alice"));
+      assert.equal(result.code, 0, result.stderr);
+      return result.stdout;
+    };
+    await reset();
+    const alice = await connect("Data", "alice");
+    try {
+      await cli("", "share", "edit", "Data", "--comment", "Comment two");
+      assert.match(await list(), /\bData\b.*Comment two/);
+      await cli("", "share", "edit", "Data", "--hidden");
+      assert.doesNotMatch(await list(), /\bData\b/);
+      assert.equal(await alice.canWrite("data"), true, "still connected");
+    } finally {
+      alice.close();
+      await cli("", "share", "edit", "Data", "--visible");
+    }
+    assert.match(await list(), /\bData\b/);
   });
 });
 

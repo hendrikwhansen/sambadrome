@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -50,9 +50,9 @@ test("save then load round-trips, with indented JSON and no leftovers", async ()
   });
 });
 
-const badBadPath = JSON.stringify({ ...sample, shares: [{ ...sample.shares[0], path: "/a" }] });
+const absolutePath = JSON.stringify({ ...sample, shares: [{ ...sample.shares[0], path: "/a" }] });
 
-for (const content of ["{", "", "[]", "null", '{"version":2}', badBadPath]) {
+for (const content of ["{", "", "[]", "null", '{"version":2}', absolutePath]) {
   test(`an unusable file is reported and left unchanged: ${content.slice(0, 20)}`, async () => {
     await withDir(async (_dir, store) => {
       await writeFile(store.file, content);
@@ -62,7 +62,7 @@ for (const content of ["{", "", "[]", "null", '{"version":2}', badBadPath]) {
           assert.ok(error.message.includes(store.file));
           if (content === '{"version":2}')
             assert.match(error.message, /newer version of posh-samba/);
-          if (content === badBadPath) assert.match(error.message, /shares\[0\]\.path/);
+          if (content === absolutePath) assert.match(error.message, /shares\[0\]\.path/);
           return true;
         });
         assert.equal(await readFile(store.file, "utf8"), content);
@@ -89,8 +89,7 @@ test("save into a missing folder rejects with ConfigError", async () => {
 });
 
 test("a new file has mode 0640", { skip: process.platform === "win32" }, async () => {
-  await withDir(async (dir, store) => {
-    await mkdir(dir, { recursive: true });
+  await withDir(async (_dir, store) => {
     await store.save(emptyConfig());
     assert.equal((await stat(store.file)).mode & 0o777, 0o640);
   });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { emptyConfig } from "../../src/config/schema.ts";
 import { renderSmbConf } from "../../src/samba/smb-conf.ts";
-import { Stack } from "./harness.ts";
+import { runInImage, Stack } from "./harness.ts";
 
 const stack = new Stack();
 const base = renderSmbConf(emptyConfig());
@@ -114,6 +114,13 @@ describe("smbctl apply", () => {
     }
   });
 
+  it("fails at once when /shares does not exist", async () => {
+    const script = "test ! -e /shares && timeout 20 /usr/local/bin/smbctl apply";
+    const result = await runInImage(script, base + share());
+    assert.equal(result.code, 1, result.stderr);
+    assert.match(result.stderr, /^smbctl: the folder \/shares does not exist$/m);
+  });
+
   it("leaves no temporary files in /etc/samba", async () => {
     const result = await stack.samba("ls", "/etc/samba");
     assert.deepEqual(result.stdout.split("\n").filter(Boolean).sort(), ["smb.conf"]);
@@ -138,13 +145,29 @@ describe("smbctl sync-users", () => {
     assert.equal((await stack.samba("id", "alice")).code, 0);
   });
 
-  for (const input of [
-    "root enabled\n",
-    "webui enabled\n",
-    "ALICE enabled\n",
-    "-x enabled\n",
-    "alice maybe\n",
-  ]) {
+  it("changes nothing when a later line is refused", async () => {
+    const before = await accounts();
+    assert.match(before, /^alice:/m);
+    for (const line of ["root enabled", "bob maybe", "-x enabled"]) {
+      const result = await stack.smbctl(`bob enabled\n${line}\n`, "sync-users");
+      assert.equal(result.code, 2, result.stderr);
+      assert.equal(await accounts(), before, line);
+    }
+  });
+
+  it("replaces the account when only the case of the name has changed", async () => {
+    const result = await stack.smbctl("ALICE enabled\n", "sync-users");
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(await accounts(), "ALICE:/sbin/nologin\n");
+  });
+
+  it("refuses the same name twice with different case", async () => {
+    const result = await stack.smbctl("bob enabled\nBob enabled\n", "sync-users");
+    assert.equal(result.code, 2, result.stderr);
+    assert.match(result.stderr, /listed twice/);
+  });
+
+  for (const input of ["root enabled\n", "webui enabled\n", "-x enabled\n", "alice maybe\n"]) {
     it(`refuses ${JSON.stringify(input)}`, async () => {
       const result = await stack.smbctl(input, "sync-users");
       assert.equal(result.code, 2, result.stderr);

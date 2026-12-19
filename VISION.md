@@ -120,7 +120,7 @@ flowchart LR
   - `share-mkdir <path>` – creates the folder of a new share under `/shares`, owned by `shareowner`, or reports the owner and mode of one that exists. It never changes an existing folder.
   - `share-disconnect <name>` – closes all open connections to a share.
   - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
-  - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, recreates the Linux users, removes those that are no longer in `config.json`, and enables or disables the Samba accounts.
+  - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, removes the Linux users that are no longer in `config.json`, recreates the others, and enables or disables the Samba accounts. If only the case of a name has changed, the user may need a new password, and a warning says so.
   - `status` – returns `smbstatus --json`.
 
   `smbctl` only touches Linux accounts in the group `smbusers`, which it has created itself.
@@ -140,11 +140,12 @@ Samba keeps the old access on an open connection, so posh-samba closes it. Clien
 ### Example: creating a share
 
 1. The administrator fills in the form. `webui` validates it with zod.
-2. `webui` writes the new `config.json` atomically (temporary file, then `rename`).
-3. `webui` generates the candidate `smb.conf` from `config.json`.
-4. `webui` sends it to `sudo smbctl apply` on stdin. The script checks it, runs `testparm`, installs the file and reloads the configuration.
-5. If step 4 fails, `config.json` is rolled back and the error is shown in the UI.
-6. The action is written to the audit log.
+2. `webui` runs `sudo smbctl share-mkdir`, which creates the folder, or reports the owner and mode of one that exists. If `PUID`/`PGID` cannot use it, the UI shows a warning when the share has been created.
+3. `webui` writes the new `config.json` atomically (temporary file, then `rename`).
+4. `webui` generates the candidate `smb.conf` from `config.json`.
+5. `webui` sends it to `sudo smbctl apply` on stdin. The script checks it, runs `testparm`, installs the file and reloads the configuration.
+6. If step 5 fails, `config.json` is rolled back and the error is shown in the UI. A folder created in step 2 stays.
+7. The action is written to the audit log.
 
 ### At startup
 

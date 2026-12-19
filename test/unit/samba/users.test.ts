@@ -273,6 +273,25 @@ test("deleteUser restores the configuration when user-del fails", async () => {
   });
 });
 
+test("deleteUser gives advice that works when the undo fails too", async () => {
+  await withContext(initial, async (ctx) => {
+    // The first apply succeeds, and the one that restores the configuration fails.
+    const userDel = ctx.smbctl.userDel.bind(ctx.smbctl);
+    ctx.smbctl.userDel = (name) => {
+      ctx.fail("apply", 1);
+      return userDel(name);
+    };
+    ctx.fail("user-del", 1);
+    const error = await rejectsWith(deleteUser(ctx, { name: "tv" }), "failed");
+    assert.match(error.message, /user-del failed.*apply failed/);
+    assert.match(error.message, /Restart the container/);
+    assert.doesNotMatch(error.message, /Delete the user again/);
+    // The user is not in config.json, so another delete would only give "not-found".
+    assert.deepEqual((await ctx.store.load()).users, [alice]);
+    await rejectsWith(deleteUser(ctx, { name: "tv" }), "not-found");
+  });
+});
+
 test("exit code 3 gives a disconnect-failed notice and the change stays", async () => {
   await withContext(initial, async (ctx) => {
     ctx.fail("user-del", 3);

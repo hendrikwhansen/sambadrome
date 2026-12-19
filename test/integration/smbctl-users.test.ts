@@ -133,6 +133,23 @@ describe("smbctl user-enable, user-disable and user-passwd", () => {
     assert.equal(result.code, 0, result.stderr);
     assert.equal(await canLogin("alice", "secret3"), true);
   });
+
+  it("handles a user without a Samba password", async () => {
+    const removed = await stack.samba("smbpasswd", "-x", "alice");
+    assert.equal(removed.code, 0, removed.stderr);
+    assert.equal(await hasSambaUser("alice"), false);
+
+    const disabled = await stack.smbctl("", "user-disable", "alice");
+    assert.equal(disabled.code, 0, disabled.stderr);
+    const enabled = await stack.smbctl("", "user-enable", "alice");
+    assert.equal(enabled.code, 1, enabled.stderr);
+    assert.match(enabled.stderr, /has no Samba password/);
+    assert.equal(await hasSambaUser("alice"), false);
+
+    const changed = await stack.smbctl("secret3\n", "user-passwd", "alice");
+    assert.equal(changed.code, 0, changed.stderr);
+    assert.equal(await canLogin("alice", "secret3"), true);
+  });
 });
 
 describe("connections", () => {

@@ -24,13 +24,13 @@ Open items for the owner:
 - **No git remote.** Nothing was pushed, and CI has not run.
 - **Not verified:** connecting from a real Windows or macOS client (only `smbclient` on Linux was used).
 - **`smbctl` and sudoers were extended**, as planned: a sudoers rule lets the web user run `smbctl` as root, and `smbctl` gained commands for config, users, shares and status (tasks 02.3, 02.5 and 02.6).
-- **Low findings in behaviour:**
-  - 02.3 F2: changing only the case of a user name in `config.json` by hand stops the next restart with a misleading error.
-  - 02.4 note: `inside_shares` in `smbctl` loops forever if `/shares` does not exist (a normally started container creates it).
-  - 02.6 F3: folder names over 255 bytes give exit code 1 instead of 2 and leave new parent folders behind.
-  - 02.7 F3: if `user-del` and its undo both fail, the error gives advice that does not work.
-- **Low findings in tests:** 02.1 F1, 02.5 F1 and F2, 02.6 F2, 02.8 F1, 02.10 F1, F2 and F3.
-- **Low findings in docs:** 02.5 F3, 02.6 F4, 02.10 F4 (README: `chown -R` lacks `sudo`, restart after a manual edit not mentioned) and F5.
+- **Low findings in behaviour, fixed after the run:**
+  - 02.3 F2: changing only the case of a user name in `config.json` by hand no longer stops the next restart. Samba cannot always find the old password under the new name ("alice" to "Alice"). It is then deleted, the log gives a warning, and the user needs a new password.
+  - 02.4 note: `smbctl apply` fails at once if `/shares` does not exist, instead of looping forever.
+  - 02.6 F3: folder names over 255 bytes give exit code 2, and nothing is created.
+  - 02.7 F3: if `user-del` and its undo both fail, the error only says to restart the container.
+- **Low findings in tests, fixed after the run:** 02.1 F1, 02.5 F1 and F2, 02.6 F2, 02.8 F1, 02.10 F1, F2 and F3.
+- **Low findings in docs, fixed after the run:** 02.5 F3, 02.6 F4, 02.10 F4 (README: `chown -R` lacks `sudo`, restart after a manual edit not mentioned) and F5.
 - **Assumptions:** 02.8 (a failing `share-mkdir` gives the raw `SmbctlError`), 02.9 (a folder named `-rf` must be given as `--path=-rf`), 02.10 (test setup, and which "Done when" items are ticked).
 - No disagreements or rulings.
 
@@ -109,7 +109,7 @@ Open items for the owner:
 ## Task 02.1
 
 [review] Review 1: lint, typecheck and unit tests pass (26 passed, 1 skipped on Windows; the 0640 mode test passes in the Linux image); all acceptance criteria met. One low finding (F1: a redundant mkdir and a misleading name in store.test.ts).
-[open low] F1: redundant mkdir call and import, and the misleading constant name badBadPath (test/unit/config/store.test.ts)
+[closed, fixed after the run] F1: redundant mkdir call and import, and the misleading constant name badBadPath (test/unit/config/store.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 02.2
@@ -124,14 +124,14 @@ Open items for the owner:
 [note] The scripts were staged with `git add` and marked executable (`git update-index --chmod=+x`), as the plan says.
 [review] Review 1: lint, typecheck, unit tests (41 passed, 1 skipped on Windows), amd64 and arm64 builds and smoke tests pass. F1 (medium): the unit test does not notice a line added at the end of the `[global]` section in `smbctl`. F2 (low): a user name changed only in case in `config.json` stops a plain restart.
 [review] Review 2: lint, typecheck, unit tests (41 passed, 1 skipped on Windows), amd64 and arm64 builds and smoke tests pass; all acceptance criteria met. F1 is fixed (verified by changing each copy of the `[global]` section). F2 (low) is still open.
-[open low] F2: a user name changed only in case in `config.json` stops a plain restart with a misleading error, because `sync_users` creates accounts before removing old ones (rootfs/usr/local/bin/smbctl)
+[closed, fixed after the run] F2: a user name changed only in case in `config.json` stops a plain restart with a misleading error, because `sync_users` creates accounts before removing old ones (rootfs/usr/local/bin/smbctl)
 [note] Recorded, awaiting commit.
 
 ## Task 02.4
 
 [note] Implemented with blocks A and B unchanged (harness.ts only gained a larger maxBuffer for the 1 MiB candidate). Integration tests: 38 passed against posh-samba:dev; no posh-samba-test- containers, volumes or networks left; actionlint clean.
 [review] Review 1: build, lint, typecheck, unit tests, 38 integration tests and actionlint pass. F1 (medium): the tests for the 1 MiB limit and the carriage return still pass when those checks are removed from `smbctl`. F2 and F3 (low) are open.
-[note] Outside 02.4: `inside_shares` in `smbctl` loops forever if `/shares` does not exist. `init-samba` creates it, so a normally started container is not affected (rootfs/usr/local/bin/smbctl)
+[closed, fixed after the run] Outside 02.4: `inside_shares` in `smbctl` loops forever if `/shares` does not exist. `init-samba` creates it, so a normally started container is not affected (rootfs/usr/local/bin/smbctl)
 [review] Review 2: build, lint, typecheck, unit tests, 38 integration tests and actionlint pass. F1, F2 and F3 are fixed (F1 verified by removing each check from `smbctl`); `harness.ts` is now as in block B, without the larger maxBuffer. No open findings.
 [note] Recorded, awaiting commit.
 
@@ -139,24 +139,24 @@ Open items for the owner:
 
 [note] Blocks A and B used unchanged. New smbctl commands to name in the commit message: user-add, user-passwd, user-enable, user-disable, user-disconnect, user-del (user-disconnect approved by the owner). Lint, typecheck, unit tests (42 passed, 1 skipped), build, smoke test and 74 integration tests pass.
 [review] Review 1: build, lint, typecheck, unit tests, smoke test and 74 integration tests pass. No high or medium findings; F1-F3 are low (tests for users without a Samba password, a stricter password-argument test, one outdated phrase in the epic).
-[open low] F1: no tests for users without a Samba password (user-disable, user-enable, user-passwd) (test/integration/smbctl-users.test.ts)
-[open low] F2: the password-argument test only looks at how a line starts and does not see `${password}` (test/unit/image-files.test.ts)
-[open low] F3: the epic says user-disconnect "is new compared with VISION.md", but VISION.md now has it (docs/epics/02-samba-engine-and-cli.md)
+[closed, fixed after the run] F1: no tests for users without a Samba password (user-disable, user-enable, user-passwd) (test/integration/smbctl-users.test.ts)
+[closed, fixed after the run] F2: the password-argument test only looks at how a line starts and does not see `${password}` (test/unit/image-files.test.ts)
+[closed, fixed after the run] F3: the epic says user-disconnect "is new compared with VISION.md", but VISION.md now has it (docs/epics/02-samba-engine-and-cli.md)
 [note] Recorded, awaiting commit.
 
 ## Task 02.6
 
 [closed, folder removed after the run] F1: empty untracked folder `smbctl;S` ends up in locally built images; delete it and rebuild (rootfs/usr/local/bin/smbctl;S)
-[open low] F2: the test for "nothing created" looks at four fixed paths only (test/integration/smbctl-shares.test.ts)
-[open low] F3: `check_folder` does not refuse folder names over 255 bytes; exit code 1 instead of 2, and new parent folders are left behind (rootfs/usr/local/bin/smbctl)
-[open low] F4: the epic says share-mkdir and share-disconnect are "new compared with VISION.md", but VISION.md now has them (docs/epics/02-samba-engine-and-cli.md)
+[closed, fixed after the run] F2: the test for "nothing created" looks at four fixed paths only (test/integration/smbctl-shares.test.ts)
+[closed, fixed after the run] F3: `check_folder` does not refuse folder names over 255 bytes; exit code 1 instead of 2, and new parent folders are left behind (rootfs/usr/local/bin/smbctl)
+[closed, fixed after the run] F4: the epic says share-mkdir and share-disconnect are "new compared with VISION.md", but VISION.md now has them (docs/epics/02-samba-engine-and-cli.md)
 [note] Recorded, awaiting commit.
 
 ## Task 02.7
 
 [review] Review 1: build, lint, typecheck, unit tests (82 passed, 1 skipped on Windows), smoke test and 107 integration tests pass; the user functions also work against the real smbctl in a container. F1 (medium): no test notices when the second staleness check in the lock is removed. F2 and F3 (low) are open.
 [review] Review 2: build, lint, typecheck, unit tests (83 passed, 1 skipped on Windows), smoke test and 107 integration tests pass; all acceptance criteria met. F1 and F2 are fixed (verified by putting each fault back in a copy). F3 (low) is still open.
-[open low] F3: when `user-del` fails and the undo fails too, the error says "Delete the user again", but that gives `not-found` (src/samba/users.ts)
+[closed, fixed after the run] F3: when `user-del` fails and the undo fails too, the error says "Delete the user again", but that gives `not-found` (src/samba/users.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 02.8
@@ -164,7 +164,7 @@ Open items for the owner:
 [note] Blocks A-D used unchanged (formatted by Biome). Lint, typecheck, unit tests (118 passed, 1 skipped), image build and 107 integration tests pass.
 [assumption] A failing `share-mkdir` rejects with the raw `SmbctlError`, as the plan's code does, so the test checks for that rather than a `ServiceError`.
 [review] Review 1: build, lint, typecheck, unit tests (118 passed, 1 skipped on Windows) and 107 integration tests pass; all acceptance criteria met. No high or medium findings.
-[open low] F1: a first access with `rw` is not tested, only with `r` (test/unit/samba/shares.test.ts)
+[closed, fixed after the run] F1: a first access with `rw` is not tested, only with `r` (test/unit/samba/shares.test.ts)
 [note] Recorded, awaiting commit.
 - [note] Push failed for 02.8 (no git remote); commit stays local.
 
@@ -185,9 +185,9 @@ Open items for the owner:
 [assumption] The tests use the harness's `connect` for open connections and reset the shared state (users, passwords, Data access) before each scenario, so each test can run on its own.
 [assumption] In epic 02 "Done when", the items about the CLI, shell/passwords and VISION.md are ticked; the client and CI items stay unticked with the notes the task gave.
 [review] Review 1: all requirements and acceptance criteria met. Lint, typecheck, unit tests (165 passed, 1 skipped on Windows), image build, smoke test and 134 integration tests pass. Faults put into copies of the image made the matching new tests fail. Five low findings, no high or medium.
-[open low] F1: The test for a user without access repeats part of the next test, because nobody has access to `Other` (test/integration/end-to-end.test.ts)
-[open low] F2: The parameter `cutOff` of `reduce` is always "tv" (test/integration/end-to-end.test.ts)
-[open low] F3: No test with a connected client for a share that is no longer read-only, or a changed comment or visibility (VISION.md)
-[open low] F4: The `chown -R` command lacks `sudo`, and the restart after a manual edit of config.json is not mentioned (README.md)
-[open low] F5: "Example: creating a share" leaves out the step `smbctl share-mkdir` (VISION.md)
+[closed, fixed after the run] F1: The test for a user without access repeats part of the next test, because nobody has access to `Other` (test/integration/end-to-end.test.ts)
+[closed, fixed after the run] F2: The parameter `cutOff` of `reduce` is always "tv" (test/integration/end-to-end.test.ts)
+[closed, fixed after the run] F3: No test with a connected client for a share that is no longer read-only, or a changed comment or visibility (VISION.md)
+[closed, fixed after the run] F4: The `chown -R` command lacks `sudo`, and the restart after a manual edit of config.json is not mentioned (README.md)
+[closed, fixed after the run] F5: "Example: creating a share" leaves out the step `smbctl share-mkdir` (VISION.md)
 [note] Recorded, awaiting commit.

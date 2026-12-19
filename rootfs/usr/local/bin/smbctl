@@ -45,6 +45,14 @@ account_type() {
   ' /etc/passwd
 }
 
+# True when an account that smbctl has not created uses the name, in any case.
+is_system_account() {
+  awk -F: -v name="$1" -v gid="$SMB_GID" '
+    $4 != gid && tolower($1) == tolower(name) { found = 1 }
+    END { exit !found }
+  ' /etc/passwd
+}
+
 smbd_running() {
   pgrep -x smbd >/dev/null
 }
@@ -113,7 +121,7 @@ check_candidate() {
 # True when a folder, or its closest existing parent, is really inside /shares.
 inside_shares() {
   existing="$1"
-  while [ ! -e "$existing" ] && [ ! -L "$existing" ]; do
+  while [ -n "$existing" ] && [ ! -e "$existing" ] && [ ! -L "$existing" ]; do
     existing="${existing%/*}"
   done
   real="$(realpath "$existing" 2>/dev/null)" || return 1
@@ -138,7 +146,9 @@ apply() {
     fail "smb.conf contains control characters" 2
   folders="$(check_candidate "$tmp" 2>"$tmp.err")" || fail "smb.conf was refused: $(cat "$tmp.err")" 2
   printf '%s\n' "$folders" | while IFS= read -r folder; do
-    [ -z "$folder" ] || inside_shares "$folder" || fail "the folder $folder leads out of $SHARES" 2
+    [ -n "$folder" ] || continue
+    [ -d "$SHARES" ] || fail "the folder $SHARES does not exist"
+    inside_shares "$folder" || fail "the folder $folder leads out of $SHARES" 2
   done
   report="$(testparm -s "$tmp" 2>&1 >/dev/null)" || fail "testparm rejected smb.conf: $report"
   chmod 0644 "$tmp"
@@ -177,6 +187,21 @@ has_samba_account() {
   pdbedit -u "$1" >/dev/null 2>&1
 }
 
+# Samba looks for a Linux account with the name it stored together with the password. When only the
+# case of a name has changed ("alice" is now "Alice"), it finds none: the user cannot log in, and a
+# new password does not help. The old password is then removed, so that a new one can be set.
+remove_lost_password() {
+  stored="$(pdbedit -L 2>/dev/null | awk -F: -v name="$1" '
+    tolower($1) == tolower(name) && $2 == "4294967295" { print $1 } # no Linux account
+  ')"
+  [ -n "$stored" ] && [ "$stored" != "$1" ] || return 0
+  create_account "$stored" # smbpasswd -x needs it
+  removed=yes
+  smbpasswd -x "$stored" >/dev/null || removed=no
+  deluser "$stored"
+  [ "$removed" = yes ] || fail "could not delete the old Samba password of '$stored'"
+}
+
 require_smb_user() {
   check_name "$1"
   [ "$(account_type "$1")" = smb ] || fail "'$1' is not an SMB user" 2
@@ -188,6 +213,7 @@ user_add() {
   [ "$type" != other ] || fail "the name '$1' is taken by another account" 2
   read_password
   [ "$type" = smb ] || create_account "$1"
+  remove_lost_password "$1"
   if ! set_password "$1"; then
     [ "$type" = smb ] || deluser "$1"
     fail "Samba did not accept the user '$1'"
@@ -258,22 +284,29 @@ user_del() {
 # Reads "<name> enabled" or "<name> disabled" lines.
 sync_users() {
   wanted="$(cat)"
+  # Everything is checked before anything is changed.
   printf '%s\n' "$wanted" | while read -r name state rest; do
     [ -n "$name" ] || continue
     check_name "$name"
     case "$state$rest" in enabled | disabled) ;; *) fail "invalid state" 2 ;; esac
+    ! is_system_account "$name" || fail "'$name' is a system account" 2
+  done
+  # Accounts that are no longer in config.json, for example after an older one was restored. They go
+  # first: a name of which only the case has changed is free once the old account is gone.
+  awk -F: -v gid="$SMB_GID" '$4 == gid { print $1 }' /etc/passwd | while read -r name; do
+    printf '%s\n' "$wanted" | grep -q "^$name " || deluser "$name"
+  done
+  printf '%s\n' "$wanted" | while read -r name state rest; do
+    [ -n "$name" ] || continue
     case "$(account_type "$name")" in
       none) create_account "$name" ;;
-      other) fail "'$name' is a system account" 2 ;;
+      other) fail "'$name' is listed twice" 2 ;;
     esac
+    remove_lost_password "$name"
     flag=-e
     [ "$state" = enabled ] || flag=-d
     smbpasswd "$flag" "$name" >/dev/null 2>&1 ||
       warn "user '$name' has no Samba password and cannot log in. Set one with 'posh-samba user passwd $name'."
-  done
-  # Accounts that are no longer in config.json, for example after an older one was restored.
-  awk -F: -v gid="$SMB_GID" '$4 == gid { print $1 }' /etc/passwd | while read -r name; do
-    printf '%s\n' "$wanted" | grep -q "^$name " || deluser "$name"
   done
 }
 
@@ -287,6 +320,10 @@ check_folder() {
     *//* | */./* | */../* | *"/ "* | *" /"*) fail "invalid folder" 2 ;;
   esac
   [ "$(printf '%s' "$1" | wc -c)" -le 1024 ] || fail "invalid folder" 2
+  # The file system allows 255 bytes in one name.
+  printf '%s\n' "$1" | tr / '\n' | while IFS= read -r part; do
+    [ "$(printf '%s' "$part" | wc -c)" -le 255 ] || fail "invalid folder" 2
+  done
 }
 
 # Creates a folder under /shares unless it exists. An existing folder is never changed. Prints

@@ -30,6 +30,14 @@ async function waitFor(what: string, check: () => Promise<boolean>, seconds = 60
   }
 }
 
+/** Runs a shell script as root in a new container that has no volumes and no posh-samba running. */
+export function runInImage(script: string, stdin = ""): Promise<Result> {
+  const image = process.env.POSH_SAMBA_IMAGE ?? "posh-samba:dev";
+  // --init: as process 1, the script would ignore the signal that timeout sends.
+  const options = ["--rm", "--init", "-i", "--network", "none", "--entrypoint", "sh"];
+  return docker(["run", ...options, image, "-c", script], stdin);
+}
+
 /** A running posh-samba container and a client container, with volumes of their own. */
 export class Stack {
   readonly #project = `posh-samba-test-${randomUUID().slice(0, 8)}`;
@@ -47,6 +55,16 @@ export class Stack {
   /** Starts both containers, or creates them again after down(). */
   async up(): Promise<void> {
     await this.#mustCompose("up", "-d");
+    await this.#ready();
+  }
+
+  /** Stops and starts the posh-samba container without creating it again. */
+  async restart(): Promise<void> {
+    await this.#mustCompose("restart", "samba");
+    await this.#ready();
+  }
+
+  async #ready(): Promise<void> {
     try {
       await waitFor(
         "smbd",

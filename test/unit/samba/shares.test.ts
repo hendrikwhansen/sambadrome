@@ -305,15 +305,15 @@ test("deleteShare restores config.json when apply fails", async () => {
   });
 });
 
-test("grantAccess gives a first access without notice or disconnect", async () => {
-  await withContext(initial, async (ctx) => {
-    assert.deepEqual(await grantAccess(ctx, { share: "Open", user: "alice", level: "r" }), []);
-    assert.deepEqual(ctx.commands(), ["apply"]);
-    assert.deepEqual(share(await ctx.store.load(), "Open")?.access, [
-      { user: "alice", level: "r" },
-    ]);
+for (const level of ["r", "rw"] as const) {
+  test(`grantAccess gives a first access with ${level} without notice or disconnect`, async () => {
+    await withContext(initial, async (ctx) => {
+      assert.deepEqual(await grantAccess(ctx, { share: "Open", user: "alice", level }), []);
+      assert.deepEqual(ctx.commands(), ["apply"]);
+      assert.deepEqual(share(await ctx.store.load(), "Open")?.access, [{ user: "alice", level }]);
+    });
   });
-});
+}
 
 test("grantAccess r to rw notes access-after-reconnect, but not on a read-only share", async () => {
   await withContext(initial, async (ctx) => {

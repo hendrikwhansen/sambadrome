@@ -79,6 +79,34 @@ describe("recreating the container", () => {
   });
 });
 
+describe("a user name of which only the case is changed in config.json", () => {
+  const rename = async (from: string, to: string): Promise<void> => {
+    const config = await read("/data/config/config.json");
+    const write = await stack.sambaInput(
+      config.replaceAll(`"${from}"`, `"${to}"`),
+      "sh",
+      "-c",
+      "cat > /data/config/config.json",
+    );
+    assert.equal(write.code, 0, write.stderr);
+  };
+
+  it("survives a plain restart and can log in after getting a new password", async () => {
+    assert.equal(await canLogin("Data", alice), true);
+    await rename("alice", "Alice");
+    await stack.restart();
+    assert.match(await stack.logs(), /warning: .*'Alice' has no Samba password/);
+    assert.equal(await canLogin("Data", alice), false);
+    await cli(alicePassword, "user", "passwd", "Alice");
+    assert.equal(await canLogin("Data", alice), true);
+
+    await rename("Alice", "alice");
+    await stack.restart();
+    await cli(alicePassword, "user", "passwd", "alice");
+    assert.equal(await canLogin("Data", alice), true);
+  });
+});
+
 describe("a change that testparm rejects", () => {
   it("leaves config.json, smb.conf and the shares as they were", async () => {
     const config = await read("/data/config/config.json");

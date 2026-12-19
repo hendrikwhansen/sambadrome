@@ -107,6 +107,14 @@ export async function deleteUser(ctx: ServiceContext, input: { name: string }): 
         () => saveAndApply(ctx, next, config),
       );
     } catch (error) {
+      // From undoOnError: the user is already gone from config.json, so deleting again is no help.
+      if (error instanceof ServiceError) {
+        throw new ServiceError(
+          "failed",
+          `the user '${name}' could not be deleted completely: ${error.message}`,
+          { cause: error },
+        );
+      }
       throw new ServiceError(
         "failed",
         `the user '${name}' could not be deleted: ${messageOf(error)}. The password may already be gone. Delete the user again`,

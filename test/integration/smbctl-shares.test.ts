@@ -16,8 +16,12 @@ const smbConf = (names: readonly string[]): string =>
 
 const mkdir = (folder: string) => stack.smbctl("", "share-mkdir", folder);
 const sh = (script: string) => stack.samba("sh", "-c", script);
-const exists = async (path: string): Promise<boolean> =>
-  (await stack.samba("test", "-e", path)).code === 0;
+/** Every file and folder in /shares, and the names in the folders a bad path could lead to. */
+const listing = async (): Promise<string> => {
+  const result = await sh("ls -A / /etc && find /shares | sort");
+  assert.equal(result.code, 0, result.stderr);
+  return result.stdout;
+};
 
 before(async () => {
   await stack.up();
@@ -103,28 +107,35 @@ describe("smbctl share-mkdir", () => {
     ...[...'%"\\:*?<>|'].map((c): [string, string] => [`character ${c}`, `bad${c}name`]),
     ["line break", "a\nb"],
     ["too long", "x".repeat(1025)],
+    ["a name over 255 bytes", `long/${"x".repeat(256)}`],
+    ["a name over 255 bytes in fewer characters", `long/${"å".repeat(128)}/below`],
   ];
-  for (const [label, folder] of invalid) {
-    it(`refuses ${label}`, async () => {
-      const result = await mkdir(folder);
-      assert.equal(result.code, 2, result.stderr);
-      assert.equal(result.stdout, "");
+  describe("refuses, and creates nothing for", () => {
+    let unchanged: string;
+    before(async () => {
+      unchanged = await listing();
     });
-  }
+    for (const [label, folder] of invalid) {
+      it(label, async () => {
+        const result = await mkdir(folder);
+        assert.equal(result.code, 2, result.stderr);
+        assert.equal(result.stdout, "");
+        assert.equal(await listing(), unchanged);
+      });
+    }
+  });
+
+  it("accepts a name of exactly 255 bytes", async () => {
+    const result = await mkdir(`${"å".repeat(127)}x`);
+    assert.equal(result.code, 0, result.stderr);
+  });
 
   it("refuses a file, a link to /etc and a folder below that link", async () => {
     await sh("touch /shares/afile && ln -s /etc /shares/etclink");
-    assert.equal((await mkdir("afile")).code, 2);
-    assert.equal((await mkdir("etclink")).code, 2);
-    const below = await mkdir("etclink/newfolder");
-    assert.equal(below.code, 2);
-    assert.equal(await exists("/etc/newfolder"), false);
-    assert.equal(await exists("/shares/afile/x"), false);
-  });
-
-  it("creates nothing for refused paths", async () => {
-    for (const path of ["/shares/x", "/shares/newfolder", "/newfolder", "/shares/b"]) {
-      assert.equal(await exists(path), false, path);
+    const unchanged = await listing();
+    for (const folder of ["afile", "afile/x", "etclink", "etclink/newfolder"]) {
+      assert.equal((await mkdir(folder)).code, 2, folder);
+      assert.equal(await listing(), unchanged, folder);
     }
   });
 });

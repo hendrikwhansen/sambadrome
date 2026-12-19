@@ -80,10 +80,10 @@ printf '%s\n' "$PASSWORD" | docker exec -i posh-samba posh-samba user add alice
 
 ### Good to know
 
-- `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the command warns, and you fix it yourself with `chown -R <PUID>:<PGID> shares/<folder>`.
+- `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the command warns, and you fix it yourself with `sudo chown -R <PUID>:<PGID> shares/<folder>`.
 - When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, all connections to it are closed. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Clients normally reconnect by themselves.
 - A share's name and folder cannot be changed. Delete the share and create it again: the files stay, and access must be granted again.
-- `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. `config.json` is the source of truth. Do not edit `smb.conf`.
+- `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. `config.json` is the source of truth, and it is read when the container starts: run `docker restart posh-samba` after you have edited it by hand. Do not edit `smb.conf`.
 - If `config.json` cannot be used, the container stops and says why in `docker logs posh-samba`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
 
