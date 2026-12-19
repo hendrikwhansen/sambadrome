@@ -22,7 +22,7 @@ npm run lint                # Biome lint and format check
 npm run format              # fix formatting
 npm run typecheck           # TypeScript type check
 npm test                    # unit tests
-npm run test:integration    # integration tests (none yet)
+npm run test:integration    # integration tests against posh-samba:dev (build it first), or the image in POSH_SAMBA_IMAGE
 ```
 
 ## Building the image
@@ -50,7 +50,7 @@ The image uses Node.js from Alpine's `nodejs` package in the pinned base image (
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the checks and builds and smoke-tests both architectures on every pull request and push. Pushes to `main` publish `ghcr.io/hendrikwhansen/posh-samba:edge` and `:sha-<commit>`. `edge` is not for production use.
+`.github/workflows/ci.yml` runs the checks and builds and smoke-tests both architectures on every pull request and push. The integration tests run on amd64. Pushes to `main` publish `ghcr.io/hendrikwhansen/posh-samba:edge` and `:sha-<commit>`. `edge` is not for production use.
 
 ## Trying it
 

@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { emptyConfig } from "../../src/config/schema.ts";
+import { Stack, startWithConfig } from "./harness.ts";
+
+const stack = new Stack();
+
+before(() => stack.up());
+after(() => stack.destroy());
+
+async function stat(path: string): Promise<string> {
+  const result = await stack.samba("stat", "-c", "%u:%g %a", path);
+  assert.equal(result.code, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+describe("startup with empty volumes", () => {
+  it("runs smbd", async () => {
+    assert.equal((await stack.samba("smbcontrol", "smbd", "ping")).code, 0);
+  });
+
+  it("writes the empty configuration", async () => {
+    const result = await stack.samba("cat", "/data/config/config.json");
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), JSON.parse(JSON.stringify(emptyConfig())));
+  });
+
+  it("sets owners and modes", async () => {
+    assert.equal(await stat("/data/config"), "64000:100 2750");
+    assert.equal(await stat("/data/config/config.json"), "64000:100 640");
+    assert.equal(await stat("/var/lib/samba"), "0:0 755");
+    assert.equal(await stat("/var/lib/samba/private"), "0:0 700");
+  });
+
+  it("gives shareowner the configured IDs", async () => {
+    assert.equal((await stack.samba("id", "-u", "shareowner")).stdout.trim(), "1234");
+    assert.equal((await stack.samba("id", "-g", "shareowner")).stdout.trim(), "100");
+  });
+
+  it("does not let webui run other commands as root", async () => {
+    const result = await stack.compose(["exec", "-T", "-u", "webui", "samba", "sudo", "-n", "id"]);
+    assert.notEqual(result.code, 0);
+  });
+});
+
+describe("invalid PUID and PGID", () => {
+  const cases: [string, string, string][] = [
+    ["PUID=0", "PUID=0", "PUID"],
+    ["PUID=abc", "PUID=abc", "PUID"],
+    ["PGID=64001", "PGID=64001", "PGID"],
+  ];
+  for (const [name, setting, variable] of cases) {
+    it(`refuses ${name}`, async () => {
+      const result = await stack.compose([
+        "run",
+        "--rm",
+        "-T",
+        "--no-deps",
+        "-e",
+        setting,
+        "samba",
+      ]);
+      assert.equal(result.code, 1, result.stderr);
+      assert.match(result.stderr, new RegExp(variable));
+    });
+  }
+});
+
+describe("an unusable config.json", () => {
+  const cases: [string, string][] = [
+    ["broken JSON", '{"version": 1, "shares": ['],
+    ["a wrong version", '{"version": 2, "shares": [], "users": []}'],
+    [
+      "a share path that leaves /shares",
+      JSON.stringify({
+        version: 1,
+        shares: [
+          {
+            name: "docs",
+            path: "../etc",
+            comment: "",
+            browseable: true,
+            readOnly: false,
+            access: [],
+          },
+        ],
+        users: [],
+      }),
+    ],
+  ];
+  for (const [name, text] of cases) {
+    it(`stops the container and keeps the file: ${name}`, async () => {
+      const own = new Stack();
+      try {
+        const result = await startWithConfig(own, text);
+        assert.equal(result.code, 1, result.stderr);
+        assert.match(result.stderr, /\/data\/config\/config\.json/);
+        const after = await own.compose([
+          "run",
+          "--rm",
+          "-T",
+          "--no-deps",
+          "--entrypoint",
+          "cat",
+          "samba",
+          "/data/config/config.json",
+        ]);
+        assert.equal(after.stdout, text);
+      } finally {
+        await own.destroy();
+      }
+    });
+  }
+});

@@ -37,7 +37,7 @@ Do not add new dependencies without a good reason. Ask first.
 - `npm run format`: fix formatting.
 - `npm run typecheck`: TypeScript type check.
 - `npm test`: unit tests.
-- `npm run test:integration`: integration tests (none yet).
+- `npm run test:integration`: integration tests against `posh-samba:dev` (build it first), or the image in `POSH_SAMBA_IMAGE`.
 - `docker build -t posh-samba:dev .`: build the image.
 - `sh test/smoke-test.sh posh-samba:dev`: smoke-test the built image.
 

@@ -30,8 +30,8 @@ Open items for the owner:
 | 01.4 | done | 906bfe2 | 1 |
 | 02.1 | done | d755128 | 1 |
 | 02.2 | done | 825bdf3 | 1 |
-| 02.3 | in progress | | |
-| 02.4 | pending | | |
+| 02.3 | done | f3bf971 | 2 |
+| 02.4 | in progress | | |
 | 02.5 | pending | | |
 | 02.6 | pending | | |
 | 02.7 | pending | | |
@@ -91,4 +91,12 @@ Open items for the owner:
 [review] Review 1: lint, typecheck, unit tests (41 passed, 1 skipped on Windows), amd64 and arm64 builds and smoke tests pass. F1 (medium): the unit test does not notice a line added at the end of the `[global]` section in `smbctl`. F2 (low): a user name changed only in case in `config.json` stops a plain restart.
 [review] Review 2: lint, typecheck, unit tests (41 passed, 1 skipped on Windows), amd64 and arm64 builds and smoke tests pass; all acceptance criteria met. F1 is fixed (verified by changing each copy of the `[global]` section). F2 (low) is still open.
 [open low] F2: a user name changed only in case in `config.json` stops a plain restart with a misleading error, because `sync_users` creates accounts before removing old ones (rootfs/usr/local/bin/smbctl)
+[note] Recorded, awaiting commit.
+
+## Task 02.4
+
+[note] Implemented with blocks A and B unchanged (harness.ts only gained a larger maxBuffer for the 1 MiB candidate). Integration tests: 38 passed against posh-samba:dev; no posh-samba-test- containers, volumes or networks left; actionlint clean.
+[review] Review 1: build, lint, typecheck, unit tests, 38 integration tests and actionlint pass. F1 (medium): the tests for the 1 MiB limit and the carriage return still pass when those checks are removed from `smbctl`. F2 and F3 (low) are open.
+[note] Outside 02.4: `inside_shares` in `smbctl` loops forever if `/shares` does not exist. `init-samba` creates it, so a normally started container is not affected (rootfs/usr/local/bin/smbctl)
+[review] Review 2: build, lint, typecheck, unit tests, 38 integration tests and actionlint pass. F1, F2 and F3 are fixed (F1 verified by removing each check from `smbctl`); `harness.ts` is now as in block B, without the larger maxBuffer. No open findings.
 [note] Recorded, awaiting commit.

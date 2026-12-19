@@ -1,8 +1,10 @@
 name: CI
 
 # Lints, typechecks and unit-tests the code, then builds the image for
-# linux/amd64 and linux/arm64 and smoke-tests both. Pushes to main in the
-# project's own repository also publish the edge and sha-<commit> tags to GHCR.
+# linux/amd64 and linux/arm64 and smoke-tests both. The integration tests run
+# against the amd64 image only, because a full run under QEMU would be slow.
+# Pushes to main in the project's own repository also publish the edge and
+# sha-<commit> tags to GHCR.
 # Releases (semver tags, latest) are handled by release.yml (epic 08).
 
 on:
@@ -50,6 +52,11 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - name: Build linux/amd64
@@ -63,6 +70,10 @@ jobs:
           cache-to: type=gha,scope=amd64,mode=max
       - name: Smoke test linux/amd64
         run: sh test/smoke-test.sh posh-samba:ci-amd64 linux/amd64
+      - name: Integration tests (linux/amd64)
+        run: npm run test:integration
+        env:
+          POSH_SAMBA_IMAGE: posh-samba:ci-amd64
       - name: Build linux/arm64
         uses: docker/build-push-action@v7
         with:

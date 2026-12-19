@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { emptyConfig } from "../../src/config/schema.ts";
+import { renderSmbConf } from "../../src/samba/smb-conf.ts";
+import { Stack } from "./harness.ts";
+
+const stack = new Stack();
+const base = renderSmbConf(emptyConfig());
+const lastGlobalLine = "   directory mask = 0775\n";
+
+before(() => stack.up());
+after(() => stack.destroy());
+
+const share = (...lines: string[]): string =>
+  `\n[docs]\n   path = /shares/docs\n   read only = yes\n   valid users = alice\n${lines.map((l) => `${l}\n`).join("")}`;
+
+async function smbConf(): Promise<string> {
+  const result = await stack.samba("cat", "/etc/samba/smb.conf");
+  assert.equal(result.code, 0, result.stderr);
+  return result.stdout;
+}
+
+describe("smbctl apply", () => {
+  it("installs a valid candidate", async () => {
+    const candidate = `${base}\n[docs]\n   path = /shares/docs\n   comment = Dokumenter æøå; ok\n   browseable = yes\n   read only = yes\n   valid users = alice\n`;
+    const result = await stack.smbctl(candidate, "apply");
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(await smbConf(), candidate);
+  });
+
+  describe("refuses", () => {
+    const withShare = (text: string): string => base + text;
+    const cases: [string, () => string, RegExp?][] = [
+      ["an empty candidate", () => ""],
+      ["a candidate without the last line of [global]", () => base.replace(lastGlobalLine, "")],
+      [
+        "an extra line in [global]",
+        () => base.replace(lastGlobalLine, `${lastGlobalLine}   x = y\n`),
+      ],
+      ["a root preexec line", () => withShare(share("   root preexec = id"))],
+      ["a second [global] section", () => withShare("\n[global]\n   workgroup = X\n")],
+      ["a share without valid users", () => withShare("\n[docs]\n   path = /shares/docs\n")],
+      [
+        "an empty valid users",
+        () => withShare("\n[docs]\n   path = /shares/docs\n   valid users = \n"),
+      ],
+      [
+        "valid users = @wheel",
+        () => withShare("\n[docs]\n   path = /shares/docs\n   valid users = @wheel\n"),
+      ],
+      [
+        "the same share twice with different case",
+        () => withShare(`${share()}${share().replace("[docs]", "[DOCS]")}`),
+      ],
+      [
+        "the path /shares/../etc",
+        () => withShare(share().replace("/shares/docs", "/shares/../etc")),
+      ],
+      ["the path /etc", () => withShare(share().replace("/shares/docs", "/etc"))],
+      ["a comment that ends in a backslash", () => withShare(share("   comment = abc\\"))],
+      [
+        "a line that ends in a carriage return",
+        () => withShare(share("   comment = abc\r")),
+        /control characters/,
+      ],
+      ["a candidate over 1 MiB", () => base + "\n".repeat(1024 * 1024), /too large/],
+    ];
+    for (const [name, make, reason] of cases) {
+      it(name, async () => {
+        const before = await smbConf();
+        const result = await stack.smbctl(make(), "apply");
+        assert.equal(result.code, 2, result.stderr);
+        assert.match(result.stderr, /^smbctl: /m);
+        if (reason) assert.match(result.stderr, reason);
+        assert.equal(await smbConf(), before);
+      });
+    }
+
+    it("a path below a link that leads out of /shares", async () => {
+      const prepare = await stack.samba("ln", "-s", "/etc", "/shares/link");
+      assert.equal(prepare.code, 0, prepare.stderr);
+      try {
+        const before = await smbConf();
+        const result = await stack.smbctl(
+          base + share().replace("/shares/docs", "/shares/link/x"),
+          "apply",
+        );
+        assert.equal(result.code, 2, result.stderr);
+        assert.equal(await smbConf(), before);
+      } finally {
+        await stack.samba("rm", "-f", "/shares/link");
+      }
+    });
+  });
+
+  it("keeps the old file when testparm rejects the new one", async () => {
+    const before = await smbConf();
+    const prepare = await stack.samba(
+      "sh",
+      "-c",
+      "cp -p /usr/bin/testparm /usr/bin/testparm.real && printf '#!/bin/sh\\nexit 1\\n' > /usr/bin/testparm && chmod 755 /usr/bin/testparm",
+    );
+    assert.equal(prepare.code, 0, prepare.stderr);
+    try {
+      const result = await stack.smbctl(
+        `${base}\n[other]\n   path = /shares/other\n   valid users = alice\n`,
+        "apply",
+      );
+      assert.equal(result.code, 1, result.stderr);
+      assert.equal(await smbConf(), before);
+    } finally {
+      const restore = await stack.samba("mv", "-f", "/usr/bin/testparm.real", "/usr/bin/testparm");
+      assert.equal(restore.code, 0, restore.stderr);
+    }
+  });
+
+  it("leaves no temporary files in /etc/samba", async () => {
+    const result = await stack.samba("ls", "/etc/samba");
+    assert.deepEqual(result.stdout.split("\n").filter(Boolean).sort(), ["smb.conf"]);
+  });
+});
+
+describe("smbctl sync-users", () => {
+  const accounts = async (): Promise<string> =>
+    (await stack.samba("awk", "-F:", '$4 == 64001 { print $1 ":" $7 }', "/etc/passwd")).stdout;
+
+  it("creates and removes accounts", async () => {
+    const created = await stack.smbctl("alice enabled\ntv disabled\n", "sync-users");
+    assert.equal(created.code, 0, created.stderr);
+    assert.match(created.stderr, /warning: .*alice.*no Samba password/);
+    assert.match(created.stderr, /warning: .*tv.*no Samba password/);
+    const list = (await accounts()).split("\n").filter(Boolean).sort();
+    assert.deepEqual(list, ["alice:/sbin/nologin", "tv:/sbin/nologin"]);
+
+    const removed = await stack.smbctl("alice enabled\n", "sync-users");
+    assert.equal(removed.code, 0, removed.stderr);
+    assert.equal((await stack.samba("id", "tv")).code, 1);
+    assert.equal((await stack.samba("id", "alice")).code, 0);
+  });
+
+  for (const input of [
+    "root enabled\n",
+    "webui enabled\n",
+    "ALICE enabled\n",
+    "-x enabled\n",
+    "alice maybe\n",
+  ]) {
+    it(`refuses ${JSON.stringify(input)}`, async () => {
+      const result = await stack.smbctl(input, "sync-users");
+      assert.equal(result.code, 2, result.stderr);
+    });
+  }
+});
+
+describe("smbctl usage", () => {
+  it("refuses no arguments", async () => {
+    assert.equal((await stack.smbctl("")).code, 2);
+  });
+  it("refuses an unknown command", async () => {
+    assert.equal((await stack.smbctl("", "nope")).code, 2);
+  });
+  it("refuses an extra argument", async () => {
+    assert.equal((await stack.smbctl("", "apply", "extra")).code, 2);
+  });
+});
