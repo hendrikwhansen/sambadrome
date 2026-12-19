@@ -34,8 +34,8 @@ Open items for the owner:
 | 02.4 | done | 9a75f8c | 2 |
 | 02.5 | done | 53b3d77 | 1 |
 | 02.6 | done | a6931e0 | 1 |
-| 02.7 | in progress | | |
-| 02.8 | pending | | |
+| 02.7 | done | 92ee5e8 | 2 |
+| 02.8 | in progress | | |
 | 02.9 | pending | | |
 | 02.10 | pending | | |
 
@@ -123,4 +123,12 @@ Open items for the owner:
 [review] Review 1: build, lint, typecheck, unit tests (82 passed, 1 skipped on Windows), smoke test and 107 integration tests pass; the user functions also work against the real smbctl in a container. F1 (medium): no test notices when the second staleness check in the lock is removed. F2 and F3 (low) are open.
 [review] Review 2: build, lint, typecheck, unit tests (83 passed, 1 skipped on Windows), smoke test and 107 integration tests pass; all acceptance criteria met. F1 and F2 are fixed (verified by putting each fault back in a copy). F3 (low) is still open.
 [open low] F3: when `user-del` fails and the undo fails too, the error says "Delete the user again", but that gives `not-found` (src/samba/users.ts)
+[note] Recorded, awaiting commit.
+
+## Task 02.8
+
+[note] Blocks A-D used unchanged (formatted by Biome). Lint, typecheck, unit tests (118 passed, 1 skipped), image build and 107 integration tests pass.
+[assumption] A failing `share-mkdir` rejects with the raw `SmbctlError`, as the plan's code does, so the test checks for that rather than a `ServiceError`.
+[review] Review 1: build, lint, typecheck, unit tests (118 passed, 1 skipped on Windows) and 107 integration tests pass; all acceptance criteria met. No high or medium findings.
+[open low] F1: a first access with `rw` is not tested, only with `r` (test/unit/samba/shares.test.ts)
 [note] Recorded, awaiting commit.

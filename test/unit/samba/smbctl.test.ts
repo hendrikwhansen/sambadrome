@@ -109,3 +109,52 @@ test("userDisconnect and userDel return false for exit code 3 and reject for 1",
     }
   }
 });
+
+test("shareMkdir parses the answer of share-mkdir", async () => {
+  for (const [stdout, expected] of [
+    [
+      "created 1000:1000 775 ok\n",
+      { created: true, uid: 1000, gid: 1000, mode: "775", usable: true },
+    ],
+    ["exists 0:0 700 no-access\n", { created: false, uid: 0, gid: 0, mode: "700", usable: false }],
+  ] as const) {
+    const run: RunCommand = async () => ({ stdout, stderr: "" });
+    assert.deepEqual(await new Smbctl(run).shareMkdir("data"), expected);
+  }
+});
+
+test("shareMkdir rejects other output", async () => {
+  for (const stdout of [
+    "",
+    "ok\n",
+    "created 1000:1000 775\n",
+    "made 1:1 755 ok\n",
+    "exists a:b 755 ok\n",
+  ]) {
+    const run: RunCommand = async () => ({ stdout, stderr: "" });
+    await assert.rejects(new Smbctl(run).shareMkdir("data"), SmbctlError);
+  }
+});
+
+test("shareMkdir passes the folder as an argument", async () => {
+  const calls: Call[] = [];
+  const run: RunCommand = async (file, args, stdin) => {
+    calls.push({ file, args, stdin });
+    return { stdout: "created 1:1 755 ok\n", stderr: "" };
+  };
+  await new Smbctl(run).shareMkdir("data");
+  assert.deepEqual(calls[0]?.args, ["-n", "/usr/local/bin/smbctl", "share-mkdir", "data"]);
+});
+
+test("shareDisconnect returns false for exit code 3 and rejects for 1", async () => {
+  const failing =
+    (code: number): RunCommand =>
+    async () => {
+      throw new SmbctlError("nope", code);
+    };
+  assert.equal(await new Smbctl(failing(3)).shareDisconnect("Data"), false);
+  await assert.rejects(new Smbctl(failing(1)).shareDisconnect("Data"), SmbctlError);
+  const { run, calls } = fake();
+  assert.equal(await new Smbctl(run).shareDisconnect("Data"), true);
+  assert.deepEqual(calls[0]?.args, ["-n", "/usr/local/bin/smbctl", "share-disconnect", "Data"]);
+});

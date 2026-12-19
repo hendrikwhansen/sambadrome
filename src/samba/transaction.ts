@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { FileLock } from "../config/lock.ts";
-import { type Config, sameName, type User } from "../config/schema.ts";
+import { type Config, type Share, sameName, type User } from "../config/schema.ts";
 import type { ConfigStore } from "../config/store.ts";
 import { messageOf, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
@@ -56,6 +56,14 @@ export function getUser(config: Config, name: string): User {
   const user = config.users.find((candidate) => sameName(candidate.name, name));
   if (user === undefined) throw new ServiceError("not-found", `the user '${name}' does not exist`);
   return user;
+}
+
+export function getShare(config: Config, name: string): Share {
+  const share = config.shares.find((candidate) => sameName(candidate.name, name));
+  if (share === undefined) {
+    throw new ServiceError("not-found", `the share '${name}' does not exist`);
+  }
+  return share;
 }
 
 /** Runs a disconnect after a change. A failure is only reported: the change itself is in force. */

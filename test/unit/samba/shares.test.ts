@@ -1,0 +1,474 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Config } from "../../../src/config/schema.ts";
+import { ServiceError } from "../../../src/errors.ts";
+import {
+  addShare,
+  deleteShare,
+  editShare,
+  grantAccess,
+  revokeAccess,
+} from "../../../src/samba/shares.ts";
+import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
+import { SmbctlError } from "../../../src/samba/smbctl.ts";
+import { context, type TestContext } from "./context.ts";
+
+const alice = { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" };
+const tv = { name: "tv", enabled: true, createdAt: "2026-12-18T11:00:00Z" };
+
+const initial: Config = {
+  version: 1,
+  shares: [
+    {
+      name: "Data",
+      path: "data",
+      comment: "Files",
+      browseable: true,
+      readOnly: false,
+      access: [
+        { user: "alice", level: "rw" },
+        { user: "tv", level: "r" },
+      ],
+    },
+    {
+      name: "Media",
+      path: "media",
+      comment: "",
+      browseable: true,
+      readOnly: true,
+      access: [{ user: "alice", level: "rw" }],
+    },
+    { name: "Open", path: "open", comment: "", browseable: true, readOnly: false, access: [] },
+  ],
+  users: [alice, tv],
+};
+
+async function withContext(
+  config: Config,
+  run: (ctx: TestContext) => Promise<void>,
+): Promise<void> {
+  const ctx = await context(config);
+  try {
+    ctx.output("share-mkdir", "created 1000:1000 775 ok\n");
+    await run(ctx);
+  } finally {
+    await ctx.cleanup();
+  }
+}
+
+async function rejectsWith(
+  promise: Promise<unknown>,
+  code: string,
+  field?: string,
+): Promise<ServiceError> {
+  try {
+    await promise;
+  } catch (error) {
+    assert.ok(error instanceof ServiceError, String(error));
+    assert.equal(error.code, code);
+    if (field !== undefined) assert.equal(error.field, field);
+    return error;
+  }
+  throw new assert.AssertionError({ message: "expected a rejection" });
+}
+
+const share = (config: Config, name: string) => config.shares.find((s) => s.name === name);
+
+test("addShare with only a name uses defaults and creates the folder before apply", async () => {
+  await withContext(initial, async (ctx) => {
+    const notices = await addShare(ctx, { name: "Photos" });
+    assert.deepEqual(notices, []);
+    assert.deepEqual(ctx.commands(), ["share-mkdir", "apply"]);
+    assert.deepEqual(ctx.calls[0]?.args, ["share-mkdir", "Photos"]);
+    const config = await ctx.store.load();
+    assert.deepEqual(share(config, "Photos"), {
+      name: "Photos",
+      path: "Photos",
+      comment: "",
+      browseable: true,
+      readOnly: false,
+      access: [],
+    });
+  });
+});
+
+test("addShare stores the given values", async () => {
+  await withContext(initial, async (ctx) => {
+    await addShare(ctx, {
+      name: "Docs",
+      path: "files/docs",
+      comment: "Papers",
+      browseable: false,
+      readOnly: true,
+    });
+    const config = await ctx.store.load();
+    assert.deepEqual(share(config, "Docs"), {
+      name: "Docs",
+      path: "files/docs",
+      comment: "Papers",
+      browseable: false,
+      readOnly: true,
+      access: [],
+    });
+  });
+});
+
+test("addShare refuses a bad name, folder or comment without any call", async () => {
+  await withContext(initial, async (ctx) => {
+    await rejectsWith(addShare(ctx, { name: "bad name" }), "invalid", "name");
+    await rejectsWith(addShare(ctx, { name: "" }), "invalid", "name");
+    await rejectsWith(addShare(ctx, { name: "Ok", path: "../etc" }), "invalid", "path");
+    await rejectsWith(addShare(ctx, { name: "Ok", path: "/abs" }), "invalid", "path");
+    await rejectsWith(addShare(ctx, { name: "Ok", comment: "a\nb" }), "invalid", "comment");
+    assert.deepEqual(ctx.calls, []);
+    assert.deepEqual(await ctx.store.load(), initial);
+  });
+});
+
+test("addShare refuses an existing name in another case", async () => {
+  await withContext(initial, async (ctx) => {
+    await rejectsWith(addShare(ctx, { name: "data" }), "conflict", "name");
+    assert.deepEqual(ctx.calls, []);
+  });
+});
+
+test("addShare leaves config.json unchanged when share-mkdir fails", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.fail("share-mkdir", 2);
+    await assert.rejects(addShare(ctx, { name: "Photos" }), SmbctlError);
+    assert.deepEqual(ctx.commands(), ["share-mkdir"]);
+    assert.deepEqual(await ctx.store.load(), initial);
+  });
+});
+
+test("addShare restores config.json when apply fails", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.fail("apply", 1);
+    await assert.rejects(addShare(ctx, { name: "Photos" }));
+    assert.deepEqual(await ctx.store.load(), initial);
+  });
+});
+
+test("addShare warns when the folder is not owned or not usable", async () => {
+  const cases: [string, boolean][] = [
+    ["created 1000:1000 775 ok\n", false],
+    ["exists 0:1000 775 ok\n", true],
+    ["exists 1000:0 775 ok\n", true],
+    ["exists 1000:1000 700 no-access\n", true],
+  ];
+  for (const [answer, warns] of cases) {
+    await withContext(initial, async (ctx) => {
+      ctx.output("share-mkdir", answer);
+      const notices = await addShare(ctx, { name: "Photos" });
+      if (!warns) {
+        assert.deepEqual(notices, []);
+        return;
+      }
+      assert.equal(notices.length, 1);
+      const notice = notices[0];
+      assert.ok(notice?.level === "warning" && notice.code === "folder-not-owned");
+      assert.equal(notice.path, "Photos");
+      assert.deepEqual(notice.owner, { uid: 1000, gid: 1000 });
+      assert.equal(notice.folder.created, false);
+      // The share is created anyway.
+      assert.ok(share(await ctx.store.load(), "Photos"));
+    });
+  }
+});
+
+test("editShare changes each field alone", async () => {
+  await withContext(initial, async (ctx) => {
+    await editShare(ctx, { name: "Data", comment: "New" });
+    let data = share(await ctx.store.load(), "Data");
+    assert.deepEqual(data, { ...initial.shares[0], comment: "New" });
+
+    await editShare(ctx, { name: "Data", browseable: false });
+    data = share(await ctx.store.load(), "Data");
+    assert.deepEqual(data, { ...initial.shares[0], comment: "New", browseable: false });
+
+    await editShare(ctx, { name: "Data", readOnly: true });
+    data = share(await ctx.store.load(), "Data");
+    assert.deepEqual(data, {
+      ...initial.shares[0],
+      comment: "New",
+      browseable: false,
+      readOnly: true,
+    });
+  });
+});
+
+test("editShare has no way to change name or folder", async () => {
+  await withContext(initial, async (ctx) => {
+    await editShare(ctx, { name: "Data", path: "other", newName: "X" } as never);
+    const config = await ctx.store.load();
+    assert.equal(share(config, "Data")?.path, "data");
+    assert.equal(config.shares[0]?.name, "Data");
+  });
+});
+
+test("editShare with an empty comment removes the comment", async () => {
+  await withContext(initial, async (ctx) => {
+    await editShare(ctx, { name: "Data", comment: "" });
+    assert.equal(share(await ctx.store.load(), "Data")?.comment, "");
+  });
+});
+
+test("editShare refuses a bad comment and an unknown share", async () => {
+  await withContext(initial, async (ctx) => {
+    await rejectsWith(editShare(ctx, { name: "Data", comment: "a\nb" }), "invalid", "comment");
+    await rejectsWith(editShare(ctx, { name: "Nope", comment: "x" }), "not-found");
+    assert.deepEqual(ctx.calls, []);
+  });
+});
+
+test("editShare disconnects the share when it becomes read-only, once", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await editShare(ctx, { name: "data", readOnly: true }), []);
+    assert.deepEqual(ctx.commands(), ["apply", "share-disconnect"]);
+    assert.deepEqual(ctx.calls[1]?.args, ["share-disconnect", "Data"]);
+    ctx.calls.length = 0;
+    assert.deepEqual(await editShare(ctx, { name: "Data", readOnly: true }), []);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+  });
+});
+
+test("editShare notes access-after-reconnect only when a user has rw", async () => {
+  await withContext(initial, async (ctx) => {
+    const notices = await editShare(ctx, { name: "Media", readOnly: false });
+    assert.deepEqual(notices, [{ level: "note", code: "access-after-reconnect", share: "Media" }]);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+  });
+  const readers: Config = {
+    ...initial,
+    shares: [
+      {
+        ...(initial.shares[1] as NonNullable<(typeof initial.shares)[1]>),
+        access: [{ user: "tv", level: "r" }],
+      },
+    ],
+  };
+  await withContext(readers, async (ctx) => {
+    assert.deepEqual(await editShare(ctx, { name: "Media", readOnly: false }), []);
+  });
+});
+
+test("editShare for a comment or visibility disconnects nobody", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await editShare(ctx, { name: "Data", comment: "x", browseable: false }), []);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+  });
+});
+
+test("editShare with nothing changed only applies", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await editShare(ctx, { name: "Data" }), []);
+    assert.deepEqual(await editShare(ctx, { name: "Data", comment: "Files", readOnly: false }), []);
+    assert.deepEqual(ctx.commands(), ["apply", "apply"]);
+    assert.deepEqual(await ctx.store.load(), initial);
+  });
+});
+
+test("editShare restores config.json when apply fails", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.fail("apply", 1);
+    await assert.rejects(editShare(ctx, { name: "Data", readOnly: true }));
+    assert.deepEqual(await ctx.store.load(), initial);
+    assert.ok(!ctx.commands().includes("share-disconnect"));
+  });
+});
+
+test("deleteShare removes the share, applies first and then disconnects", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await deleteShare(ctx, { name: "data" }), []);
+    assert.deepEqual(ctx.commands(), ["apply", "share-disconnect"]);
+    assert.deepEqual(ctx.calls[1]?.args, ["share-disconnect", "Data"]);
+    const config = await ctx.store.load();
+    assert.equal(share(config, "Data"), undefined);
+    assert.equal(config.shares.length, 2);
+    assert.ok(!ctx.calls[0]?.stdin.includes("[Data]"));
+  });
+});
+
+test("deleteShare of an unknown share gives not-found", async () => {
+  await withContext(initial, async (ctx) => {
+    await rejectsWith(deleteShare(ctx, { name: "Nope" }), "not-found");
+    assert.deepEqual(ctx.calls, []);
+  });
+});
+
+test("deleteShare restores config.json when apply fails", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.fail("apply", 1);
+    await assert.rejects(deleteShare(ctx, { name: "Data" }));
+    assert.deepEqual(await ctx.store.load(), initial);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+  });
+});
+
+test("grantAccess gives a first access without notice or disconnect", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await grantAccess(ctx, { share: "Open", user: "alice", level: "r" }), []);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+    assert.deepEqual(share(await ctx.store.load(), "Open")?.access, [
+      { user: "alice", level: "r" },
+    ]);
+  });
+});
+
+test("grantAccess r to rw notes access-after-reconnect, but not on a read-only share", async () => {
+  await withContext(initial, async (ctx) => {
+    const notices = await grantAccess(ctx, { share: "Data", user: "tv", level: "rw" });
+    assert.deepEqual(notices, [{ level: "note", code: "access-after-reconnect", share: "Data" }]);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+  });
+  const readOnly: Config = {
+    ...initial,
+    shares: [
+      {
+        ...(initial.shares[1] as NonNullable<(typeof initial.shares)[1]>),
+        access: [{ user: "tv", level: "r" }],
+      },
+    ],
+  };
+  await withContext(readOnly, async (ctx) => {
+    assert.deepEqual(await grantAccess(ctx, { share: "Media", user: "tv", level: "rw" }), []);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+  });
+});
+
+test("grantAccess rw to r disconnects the user", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await grantAccess(ctx, { share: "Data", user: "alice", level: "r" }), []);
+    assert.deepEqual(ctx.commands(), ["apply", "user-disconnect"]);
+    assert.deepEqual(ctx.calls[1]?.args, ["user-disconnect", "alice"]);
+    assert.equal(
+      share(await ctx.store.load(), "Data")?.access.find((e) => e.user === "alice")?.level,
+      "r",
+    );
+  });
+});
+
+test("grantAccess with the same level only applies", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await grantAccess(ctx, { share: "Data", user: "alice", level: "rw" }), []);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+    assert.deepEqual(await ctx.store.load(), initial);
+  });
+});
+
+test("grantAccess refuses unknown names and levels", async () => {
+  await withContext(initial, async (ctx) => {
+    await rejectsWith(grantAccess(ctx, { share: "Data", user: "bob", level: "r" }), "not-found");
+    await rejectsWith(grantAccess(ctx, { share: "Nope", user: "alice", level: "r" }), "not-found");
+    await rejectsWith(
+      grantAccess(ctx, { share: "Data", user: "alice", level: "admin" as never }),
+      "invalid",
+      "level",
+    );
+    assert.deepEqual(ctx.calls, []);
+  });
+});
+
+test("grantAccess stores names with the spelling in config.json", async () => {
+  await withContext(initial, async (ctx) => {
+    await grantAccess(ctx, { share: "open", user: "ALICE", level: "r" });
+    const config = await ctx.store.load();
+    assert.equal(config.shares[2]?.name, "Open");
+    assert.deepEqual(config.shares[2]?.access, [{ user: "alice", level: "r" }]);
+    await grantAccess(ctx, { share: "DATA", user: "Alice", level: "r" });
+    assert.deepEqual(
+      share(await ctx.store.load(), "Data")?.access.filter((e) => e.user === "alice"),
+      [{ user: "alice", level: "r" }],
+    );
+  });
+});
+
+test("grantAccess restores config.json when apply fails", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.fail("apply", 1);
+    await assert.rejects(grantAccess(ctx, { share: "Open", user: "alice", level: "r" }));
+    assert.deepEqual(await ctx.store.load(), initial);
+  });
+});
+
+test("revokeAccess removes the entry and disconnects the user", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await revokeAccess(ctx, { share: "data", user: "TV" }), []);
+    assert.deepEqual(ctx.commands(), ["apply", "user-disconnect"]);
+    assert.deepEqual(ctx.calls[1]?.args, ["user-disconnect", "tv"]);
+    assert.deepEqual(share(await ctx.store.load(), "Data")?.access, [
+      { user: "alice", level: "rw" },
+    ]);
+  });
+});
+
+test("revokeAccess for a user without access only applies", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await revokeAccess(ctx, { share: "Open", user: "alice" }), []);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+    assert.deepEqual(await ctx.store.load(), initial);
+  });
+});
+
+test("revokeAccess refuses unknown names", async () => {
+  await withContext(initial, async (ctx) => {
+    await rejectsWith(revokeAccess(ctx, { share: "Data", user: "bob" }), "not-found");
+    await rejectsWith(revokeAccess(ctx, { share: "Nope", user: "alice" }), "not-found");
+    assert.deepEqual(ctx.calls, []);
+  });
+});
+
+test("an interrupted revoke is completed by running it again", async () => {
+  const interrupted: Config = {
+    ...initial,
+    shares: [
+      {
+        ...(initial.shares[0] as NonNullable<(typeof initial.shares)[0]>),
+        access: [{ user: "alice", level: "rw" }],
+      },
+    ],
+  };
+  await withContext(interrupted, async (ctx) => {
+    assert.deepEqual(await revokeAccess(ctx, { share: "Data", user: "tv" }), []);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+    const conf = ctx.calls[0]?.stdin ?? "";
+    assert.equal(conf, renderSmbConf(interrupted));
+    const section = conf.slice(conf.indexOf("[Data]"));
+    assert.ok(!section.includes("tv"));
+    assert.deepEqual(await ctx.store.load(), interrupted);
+  });
+  await withContext(interrupted, async (ctx) => {
+    ctx.fail("apply", 1);
+    await assert.rejects(revokeAccess(ctx, { share: "Data", user: "tv" }));
+  });
+});
+
+test("exit code 3 from a disconnect gives disconnect-failed and the change stays", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.fail("share-disconnect", 3);
+    assert.deepEqual(await deleteShare(ctx, { name: "Data" }), [
+      { level: "warning", code: "disconnect-failed", target: "share", name: "Data" },
+    ]);
+    assert.equal(share(await ctx.store.load(), "Data"), undefined);
+  });
+  await withContext(initial, async (ctx) => {
+    ctx.fail("share-disconnect", 3);
+    assert.deepEqual(await editShare(ctx, { name: "Data", readOnly: true }), [
+      { level: "warning", code: "disconnect-failed", target: "share", name: "Data" },
+    ]);
+    assert.equal(share(await ctx.store.load(), "Data")?.readOnly, true);
+  });
+  await withContext(initial, async (ctx) => {
+    ctx.fail("user-disconnect", 3);
+    assert.deepEqual(await revokeAccess(ctx, { share: "Data", user: "tv" }), [
+      { level: "warning", code: "disconnect-failed", target: "user", name: "tv" },
+    ]);
+    assert.equal(share(await ctx.store.load(), "Data")?.access.length, 1);
+  });
+  await withContext(initial, async (ctx) => {
+    ctx.fail("user-disconnect", 3);
+    assert.deepEqual(await grantAccess(ctx, { share: "Data", user: "alice", level: "r" }), [
+      { level: "warning", code: "disconnect-failed", target: "user", name: "alice" },
+    ]);
+  });
+});

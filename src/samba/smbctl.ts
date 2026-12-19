@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import type { User } from "../config/schema.ts";
+import type { FolderState } from "./notices.ts";
 
 /** The exit code of smbctl when all is done, except that a client could not be disconnected. */
 const NOT_DISCONNECTED = 3;
@@ -91,6 +92,25 @@ export class Smbctl {
   /** Deletes the password and the account. False when a client could not be disconnected. */
   userDel(name: string): Promise<boolean> {
     return this.#disconnect(["user-del", name]);
+  }
+
+  async shareMkdir(path: string): Promise<FolderState> {
+    const { stdout } = await this.#smbctl(["share-mkdir", path]);
+    const match = /^(created|exists) (\d+):(\d+) ([0-7]+) (ok|no-access)$/.exec(stdout.trim());
+    if (match === null) throw new SmbctlError(`unexpected answer from share-mkdir: ${stdout}`);
+    const [, result, uid, gid, mode = "", access] = match;
+    return {
+      created: result === "created",
+      uid: Number(uid),
+      gid: Number(gid),
+      mode,
+      usable: access === "ok",
+    };
+  }
+
+  /** Closes every connection to the share. False when that failed. */
+  shareDisconnect(name: string): Promise<boolean> {
+    return this.#disconnect(["share-disconnect", name]);
   }
 
   async #disconnect(args: readonly string[]): Promise<boolean> {
