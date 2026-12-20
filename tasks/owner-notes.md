@@ -16,6 +16,7 @@ All eight tasks of epic 04 are done. Commits are local only.
 - 04.6 Share page: done, 6341f6e
 - 04.7 Share access: done, cb8c601
 - 04.8 End-to-end tests and docs: done, 20ade91
+- 04.9 Open low findings (04.7 F1, aria-label of the access switch button): done, 852bdd8
 
 Open items for the owner:
 
@@ -132,7 +133,7 @@ Open items for the owner:
 | 04.6 | done | 6341f6e | 1 |
 | 04.7 | done | cb8c601 | 1 |
 | 04.8 | done | 20ade91 | 1 |
-| 04.9 | in progress | | |
+| 04.9 | done | 852bdd8 | 1 |
 
 ## Orchestration
 
@@ -397,3 +398,5 @@ Open items for the owner:
 
 [review] Review 1: lint, typecheck and unit tests (439, 438 passed, 1 skipped on Windows) pass; the new test fails with the old aria-label; all acceptance criteria met. No findings.
 [note] Recorded, awaiting commit.
+
+- [note] 04.9: git push failed (the repo has no remote); the commit stays local.
