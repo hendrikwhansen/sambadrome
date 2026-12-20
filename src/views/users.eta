@@ -7,7 +7,7 @@
 <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Shares</th></tr></thead>
 <tbody>
 <% for (const user of it.users) { %>
-<tr><th scope="row"><%= user.name %></th><td><%= user.enabled ? "Enabled" : "Disabled" %></td><td><%= user.shares %></td></tr>
+<tr><th scope="row"><a href="/users/<%= user.name %>"><%= user.name %></a></th><td><%= user.enabled ? "Enabled" : "Disabled" %></td><td><%= user.shares %></td></tr>
 <% } %>
 </tbody>
 </table>

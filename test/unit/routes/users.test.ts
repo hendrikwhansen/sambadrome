@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import type { Config } from "../../../src/config/schema.ts";
 import { ServiceError } from "../../../src/errors.ts";
-import { addUser } from "../../../src/samba/users.ts";
+import { addUser, deleteUser } from "../../../src/samba/users.ts";
 import { content } from "../samba/context.ts";
 import { Browser, type TestWeb, withWeb } from "../web.ts";
 
@@ -65,7 +65,9 @@ describe("the list of users", () => {
     await start(async (browser) => {
       const { status, body } = await browser.get("/users");
       assert.equal(status, 200);
-      const rows = [...body.matchAll(/<th scope="row">(.*?)<\/th><td>(.*?)<\/td><td>(.*?)<\/td>/g)];
+      const rows = [
+        ...body.matchAll(/<th scope="row"><a[^>]*>(.*?)<\/a><\/th><td>(.*?)<\/td><td>(.*?)<\/td>/g),
+      ];
       assert.deepEqual(
         rows.map((row) => row.slice(1)),
         [
@@ -112,7 +114,7 @@ describe("a new user", () => {
       const { body } = await browser.get("/users");
       assert.match(body, /User &#39;bob&#39; was created\./);
       assert.doesNotMatch(body, /Warning/);
-      assert.match(body, /<th scope="row">bob<\/th>/);
+      assert.match(body, /<a href="\/users\/bob">bob<\/a>/);
       assert.match(log(), /User 'bob' was created\./);
     });
   });
@@ -228,6 +230,197 @@ describe("a new user", () => {
       const page = await browser.post("/users", form());
       assert.equal(page.status, 500);
       assert.match(page.body, /is not valid JSON/);
+    });
+  });
+});
+
+describe("the page of a user", () => {
+  it("is linked from the list, and shows status, shares and actions", async () => {
+    await start(async (browser) => {
+      assert.match((await browser.get("/users")).body, /<a href="\/users\/alice">alice<\/a>/);
+      const alice = await browser.get("/users/alice");
+      assert.equal(alice.status, 200);
+      assert.match(alice.body, /<h1>User alice<\/h1>/);
+      assert.match(alice.body, /action="\/users\/alice\/disable"/);
+      assert.doesNotMatch(alice.body, /action="\/users\/alice\/enable"/);
+      assert.match(alice.body, /<th scope="row">Data<\/th><td>Read\/write<\/td>/);
+      assert.match(
+        alice.body,
+        /<th scope="row">Media<\/th><td>Read\/write, but the share is read-only<\/td>/,
+      );
+      const tv = await browser.get("/users/tv");
+      assert.match(tv.body, /action="\/users\/tv\/enable"/);
+      assert.match(tv.body, /<th scope="row">Data<\/th><td>Read<\/td>/);
+      assert.doesNotMatch(tv.body, /Media/);
+    });
+  });
+
+  it("is found in any case, and gives 404 for an unknown user", async () => {
+    await start(async (browser) => {
+      assert.match((await browser.get("/users/ALICE")).body, /<h1>User alice<\/h1>/);
+      for (const url of ["/users/bob", "/users/bob/delete", "/users/_other"]) {
+        const page = await browser.get(url);
+        assert.equal(page.status, 404, url);
+        assert.match(page.body, /This page does not exist\./);
+      }
+      await browser.get("/users/alice");
+      assert.equal((await browser.post("/users/bob/disable")).status, 404);
+    });
+  });
+});
+
+describe("changing a user", () => {
+  it("changes the password and returns to the page", async () => {
+    await start(async (browser, { service, store, log }) => {
+      await browser.get("/users/alice");
+      const changed = await browser.post("/users/alice/password", {
+        password: SECRET,
+        repeat: SECRET,
+      });
+      assert.equal(changed.status, 303);
+      assert.equal(changed.location, "/users/alice");
+      assert.deepEqual(service.commands(), ["user-passwd", "user-disconnect"]);
+      assert.equal(service.calls[0]?.stdin, `${SECRET}\n`);
+      assert.deepEqual(await store.load(), config);
+      const { body } = await browser.get("/users/alice");
+      assert.match(body, /The password of &#39;alice&#39; was changed\./);
+      assert.match(log(), /The password of 'alice' was changed\./);
+    });
+  });
+
+  it("refuses a new password that cannot be used, next to the field", async () => {
+    await start(async (browser, { service }) => {
+      await browser.get("/users/alice");
+      const differs = await browser.post("/users/alice/password", {
+        password: SECRET,
+        repeat: "other",
+      });
+      assert.equal(differs.status, 422);
+      assert.match(differs.body, /<small id="repeat-error">The passwords do not match\.<\/small>/);
+      assert.match(differs.body, /<h1>User alice<\/h1>/);
+      assert.ok(!differs.body.includes(SECRET));
+      const long = "x".repeat(128);
+      const page = await browser.post("/users/alice/password", { password: long, repeat: long });
+      assert.equal(page.status, 422);
+      assert.match(page.body, /<small id="password-error">The password must be at most 127/);
+      assert.deepEqual(service.calls, []);
+    });
+  });
+
+  it("disables and enables", async () => {
+    await start(async (browser, { service, store }) => {
+      const enabled = async () =>
+        (await store.load()).users.find((user) => user.name === "alice")?.enabled;
+      await browser.get("/users/alice");
+      const disabled = await browser.post("/users/alice/disable");
+      assert.equal(disabled.status, 303);
+      assert.equal(disabled.location, "/users/alice");
+      assert.equal(await enabled(), false);
+      const page = await browser.get("/users/alice");
+      assert.match(page.body, /User &#39;alice&#39; is disabled\./);
+      assert.equal((await browser.post("/users/alice/enable")).status, 303);
+      assert.equal(await enabled(), true);
+      assert.match((await browser.get("/users/alice")).body, /User &#39;alice&#39; is enabled\./);
+      assert.deepEqual(service.commands(), ["user-disable", "user-disconnect", "user-enable"]);
+    });
+  });
+
+  it("warns when a client could not be disconnected", async () => {
+    await start(async (browser, { service }) => {
+      service.fail("user-disconnect", 3);
+      await browser.get("/users/alice");
+      assert.equal((await browser.post("/users/alice/disable")).status, 303);
+      const { body } = await browser.get("/users/alice");
+      assert.match(body, /Warning: the change is in force, but a client connected as &#39;alice/);
+    });
+  });
+
+  it("shows what smbctl says when it fails", async () => {
+    await start(async (browser, { service, store }) => {
+      service.fail("user-enable", 1, "'tv' has no Samba password. Set one first");
+      await browser.get("/users/tv");
+      const page = await browser.post("/users/tv/enable");
+      assert.equal(page.status, 500);
+      assert.match(page.body, /<h1>User tv<\/h1>/);
+      assert.match(page.body, /&#39;tv&#39; has no Samba password\. Set one first\./);
+      assert.deepEqual(await store.load(), config);
+    });
+  });
+
+  it("is refused from an old page", async () => {
+    await start(async (browser, { service }) => {
+      await browser.get("/users/alice");
+      await addUser(service, { name: "eve", password: SECRET });
+      service.calls.length = 0;
+      const before = await service.store.load();
+      const passwords = { password: SECRET, repeat: SECRET };
+      for (const [action, url] of [
+        ["password", "/users/alice"],
+        ["disable", "/users/alice"],
+        ["enable", "/users/alice"],
+        ["delete", "/users/alice/delete"],
+      ] as const) {
+        const page = await browser.post(`/users/alice/${action}`, { ...passwords, revision: "4" });
+        assert.equal(page.status, 409, action);
+        assert.ok(page.body.includes(`<a href="${url}">Reload the page</a>`), action);
+      }
+      assert.deepEqual(service.calls, []);
+      assert.deepEqual(await service.store.load(), before);
+    });
+  });
+
+  it("says why when somebody else has deleted the user", async () => {
+    await start(async (browser, { service }) => {
+      await browser.get("/users/alice");
+      await deleteUser(service, { name: "alice" });
+      const page = await browser.post("/users/alice/disable");
+      assert.equal(page.status, 409);
+      assert.match(page.body, /have been changed since this page was opened/);
+    });
+  });
+});
+
+describe("deleting a user", () => {
+  it("asks first, and names the shares the user loses access to", async () => {
+    await start(async (browser, { store }) => {
+      assert.match((await browser.get("/users/alice")).body, /<a href="\/users\/alice\/delete">/);
+      const { status, body } = await browser.get("/users/alice/delete");
+      assert.equal(status, 200);
+      assert.match(body, /<h1>Delete user alice\?<\/h1>/);
+      assert.match(body, /<li>Data<\/li>\s*<li>Media<\/li>/);
+      assert.match(body, /<a href="\/users\/alice">Go back without deleting<\/a>/);
+      assert.deepEqual(await store.load(), config);
+    });
+  });
+
+  it("deletes the user, also from every share", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/users/alice/delete");
+      const deleted = await browser.post("/users/alice/delete");
+      assert.equal(deleted.status, 303);
+      assert.equal(deleted.location, "/users");
+      assert.deepEqual(service.commands(), ["apply", "user-del"]);
+      const { users, shares } = await store.load();
+      assert.deepEqual(
+        users.map((user) => user.name),
+        ["tv"],
+      );
+      assert.ok(shares.every((share) => share.access.every((entry) => entry.user !== "alice")));
+      assert.match((await browser.get("/users")).body, /User &#39;alice&#39; was deleted\./);
+    });
+  });
+
+  it("keeps the user when smbctl refuses the new configuration, and says why", async () => {
+    await start(async (browser, { service, store }) => {
+      service.fail("apply", 1, "testparm rejected smb.conf: bad line");
+      await browser.get("/users/alice/delete");
+      const page = await browser.post("/users/alice/delete");
+      assert.equal(page.status, 500);
+      assert.match(page.body, /<h1>Delete user alice\?<\/h1>/);
+      assert.match(page.body, /Testparm rejected smb\.conf: bad line\./);
+      assert.deepEqual(content(await store.load()), content(config));
+      service.succeed("apply");
+      assert.equal((await browser.post("/users/alice/delete")).status, 303);
     });
   });
 });

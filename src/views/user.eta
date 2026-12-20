@@ -1,0 +1,48 @@
+<% layout("./layout", { title: `User ${it.user.name}` }) %>
+<p><a href="/users">Back to users</a></p>
+<section>
+<h2>Status</h2>
+<% if (it.user.enabled) { %>
+<p>Enabled. Disabling the user closes the user's connections at once. The password and the access to shares are kept.</p>
+<form class="narrow" method="post" action="/users/<%= it.user.name %>/disable">
+<%~ include("./change", it) %>
+<button type="submit" class="secondary">Disable the user</button>
+</form>
+<% } else { %>
+<p>Disabled. The user cannot connect to any share.</p>
+<form class="narrow" method="post" action="/users/<%= it.user.name %>/enable">
+<%~ include("./change", it) %>
+<button type="submit">Enable the user</button>
+</form>
+<% } %>
+</section>
+<section>
+<h2>Shares</h2>
+<% if (it.access.length === 0) { %>
+<p>The user has no access to any share.</p>
+<% } else { %>
+<div class="overflow-auto">
+<table>
+<thead><tr><th scope="col">Share</th><th scope="col">Access</th></tr></thead>
+<tbody>
+<% for (const { share, level, readOnly } of it.access) { %>
+<tr><th scope="row"><%= share %></th><td><%= level === "rw" ? "Read/write" : "Read" %><%= level === "rw" && readOnly ? ", but the share is read-only" : "" %></td></tr>
+<% } %>
+</tbody>
+</table>
+</div>
+<% } %>
+</section>
+<section class="narrow">
+<h2>Change password</h2>
+<p>The old password stops working, and the user's connections are closed at once.</p>
+<form method="post" action="/users/<%= it.user.name %>/password">
+<%~ include("./change", it) %>
+<%~ include("./smb-password", it) %>
+<button type="submit">Change the password</button>
+</form>
+</section>
+<section>
+<h2>Delete</h2>
+<p><a href="/users/<%= it.user.name %>/delete">Delete the user</a></p>
+</section>

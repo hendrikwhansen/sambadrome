@@ -105,8 +105,8 @@ Open items for the owner:
 | 03.10 | done | 1adee64 | 2 |
 | 04.1 | done | a8fad86 | 1 |
 | 04.2 | done | fdfdcdf | 1 |
-| 04.3 | in progress | | |
-| 04.4 | pending | | |
+| 04.3 | done | ebdc1e6 | 1 |
+| 04.4 | in progress | | |
 | 04.5 | pending | | |
 | 04.6 | pending | | |
 | 04.7 | pending | | |
@@ -337,3 +337,9 @@ Open items for the owner:
 [review] Review 1: lint, typecheck, unit tests (384, 383 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. No findings.
 [note] Recorded, awaiting commit.
 - [note] 04.3: git push failed, no remote configured; commit ebdc1e6 stays local.
+
+## Task 04.4
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (398, 397 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass.
+[review] Review 1: lint, typecheck, unit tests (398, 397 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. No findings.
+[note] Recorded, awaiting commit.
