@@ -14,6 +14,7 @@ import {
 function valid(change?: (config: Config) => void): unknown {
   const config: Config = {
     version: 1,
+    revision: 4,
     shares: [
       {
         name: "Data",
@@ -42,6 +43,14 @@ const ok = (schema: { safeParse(v: unknown): { success: boolean } }, value: stri
 test("the example configuration and the empty configuration are valid", () => {
   assert.ok(configSchema.safeParse(valid()).success);
   assert.ok(configSchema.safeParse(emptyConfig()).success);
+});
+
+test("revision is a whole number from 0, and 0 when it is missing", () => {
+  const withRevision = (revision: unknown) =>
+    configSchema.safeParse({ ...(valid() as Config), revision });
+  assert.equal(withRevision(undefined).data?.revision, 0);
+  assert.equal(withRevision(12).data?.revision, 12);
+  for (const bad of [-1, 1.5, "1", null]) assert.ok(!withRevision(bad).success, String(bad));
 });
 
 test("names: accepted and rejected forms", () => {

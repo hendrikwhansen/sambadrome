@@ -3,8 +3,10 @@ import { messageOf, parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
 import { checkPassword } from "./password.ts";
 import {
+  type BasedOn,
   disconnect,
   getUser,
+  loadForChange,
   type ServiceContext,
   saveAndApply,
   undoOnError,
@@ -14,12 +16,12 @@ const SHORT_PASSWORD: Notice = { level: "warning", code: "short-password" };
 
 export async function addUser(
   ctx: ServiceContext,
-  input: { name: string; password: string },
+  input: BasedOn & { name: string; password: string },
 ): Promise<Notice[]> {
   const name = parseField(userNameSchema, "name", "the user name", input.name);
   const { short } = checkPassword(input.password);
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const existing = config.users.find((user) => sameName(user.name, name));
     if (existing !== undefined) {
       throw new ServiceError("conflict", `the user '${existing.name}' already exists`, {
@@ -28,6 +30,7 @@ export async function addUser(
     }
     const next = structuredClone(config);
     next.users.push({ name, enabled: true, createdAt: new Date().toISOString() });
+    next.revision = config.revision + 1;
     await ctx.smbctl.userAdd(name, input.password);
     await undoOnError(
       () => ctx.store.save(next),
@@ -39,11 +42,11 @@ export async function addUser(
 
 export async function changePassword(
   ctx: ServiceContext,
-  input: { name: string; password: string },
+  input: BasedOn & { name: string; password: string },
 ): Promise<Notice[]> {
   const { short } = checkPassword(input.password);
   return ctx.lock.run(async () => {
-    const user = getUser(await ctx.store.load(), input.name);
+    const user = getUser(await loadForChange(ctx, input), input.name);
     await ctx.smbctl.userPasswd(user.name, input.password);
     if (!user.enabled) {
       // Setting a password always enables the Samba account.
@@ -67,10 +70,10 @@ export async function changePassword(
 
 export async function setUserEnabled(
   ctx: ServiceContext,
-  input: { name: string; enabled: boolean },
+  input: BasedOn & { name: string; enabled: boolean },
 ): Promise<Notice[]> {
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const next = structuredClone(config);
     const user = getUser(next, input.name);
     const set = (enabled: boolean) =>
@@ -79,6 +82,7 @@ export async function setUserEnabled(
     await set(input.enabled);
     if (user.enabled !== input.enabled) {
       user.enabled = input.enabled;
+      next.revision = config.revision + 1;
       await undoOnError(
         () => ctx.store.save(next),
         () => set(!input.enabled),
@@ -90,9 +94,12 @@ export async function setUserEnabled(
 }
 
 /** Deletes the user, also from every share, together with the Samba password. */
-export async function deleteUser(ctx: ServiceContext, input: { name: string }): Promise<Notice[]> {
+export async function deleteUser(
+  ctx: ServiceContext,
+  input: BasedOn & { name: string },
+): Promise<Notice[]> {
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const { name } = getUser(config, input.name);
     const next = structuredClone(config);
     next.users = next.users.filter((user) => user.name !== name);

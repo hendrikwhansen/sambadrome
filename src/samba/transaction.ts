@@ -16,9 +16,27 @@ export interface ServiceContext {
   owner: { uid: number; gid: number };
 }
 
+/** The revision a change is based on. Left out, the change is made whatever the revision is. */
+export interface BasedOn {
+  revision?: number;
+}
+
+/** Loads the configuration that a change starts from. Call it inside the lock. */
+export async function loadForChange(ctx: ServiceContext, { revision }: BasedOn): Promise<Config> {
+  const config = await ctx.store.load();
+  if (revision !== undefined && revision !== config.revision) {
+    throw new ServiceError(
+      "stale",
+      "the shares or users have been changed since this page was opened, so nothing was done",
+    );
+  }
+  return config;
+}
+
 /**
- * Saves and applies a new configuration. If that fails, the previous one stays in force.
- * An unchanged one is also applied, so that running an interrupted command again repairs it.
+ * Saves and applies a new configuration and gives `next` its new revision. If that fails, the
+ * previous one stays in force. An unchanged one is also applied, so that running an interrupted
+ * command again repairs it.
  */
 export async function saveAndApply(
   ctx: ServiceContext,
@@ -27,8 +45,11 @@ export async function saveAndApply(
 ): Promise<void> {
   const apply = () => ctx.smbctl.apply(renderSmbConf(next));
   if (isDeepStrictEqual(previous, next)) return apply();
+  next.revision = previous.revision + 1;
   await ctx.store.save(next);
-  await undoOnError(apply, () => ctx.store.save(previous));
+  // Not the old number: a page that was opened in between must not be taken for a newer one later.
+  const restored = { ...previous, revision: next.revision + 1 };
+  await undoOnError(apply, () => ctx.store.save(restored));
 }
 
 /** Runs a step and, if it fails, undoes the steps before it and passes the error on. */

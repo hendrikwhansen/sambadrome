@@ -17,6 +17,7 @@ async function withDir(run: (dir: string, store: ConfigStore) => Promise<void>):
 
 const sample: Config = {
   version: 1,
+  revision: 4,
   shares: [
     {
       name: "Data",

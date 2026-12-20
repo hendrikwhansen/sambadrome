@@ -11,13 +11,14 @@ import {
 } from "../../../src/samba/shares.ts";
 import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
 import { SmbctlError } from "../../../src/samba/smbctl.ts";
-import { context, type TestContext } from "./context.ts";
+import { content, context, type TestContext } from "./context.ts";
 
 const alice = { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" };
 const tv = { name: "tv", enabled: true, createdAt: "2026-12-18T11:00:00Z" };
 
 const initial: Config = {
   version: 1,
+  revision: 4,
   shares: [
     {
       name: "Data",
@@ -145,7 +146,7 @@ test("addShare restores config.json when apply fails", async () => {
   await withContext(initial, async (ctx) => {
     ctx.fail("apply", 1);
     await assert.rejects(addShare(ctx, { name: "Photos" }));
-    assert.deepEqual(await ctx.store.load(), initial);
+    assert.deepEqual(content(await ctx.store.load()), content(initial));
   });
 });
 
@@ -272,7 +273,7 @@ test("editShare restores config.json when apply fails", async () => {
   await withContext(initial, async (ctx) => {
     ctx.fail("apply", 1);
     await assert.rejects(editShare(ctx, { name: "Data", readOnly: true }));
-    assert.deepEqual(await ctx.store.load(), initial);
+    assert.deepEqual(content(await ctx.store.load()), content(initial));
     assert.ok(!ctx.commands().includes("share-disconnect"));
   });
 });
@@ -300,7 +301,7 @@ test("deleteShare restores config.json when apply fails", async () => {
   await withContext(initial, async (ctx) => {
     ctx.fail("apply", 1);
     await assert.rejects(deleteShare(ctx, { name: "Data" }));
-    assert.deepEqual(await ctx.store.load(), initial);
+    assert.deepEqual(content(await ctx.store.load()), content(initial));
     assert.deepEqual(ctx.commands(), ["apply"]);
   });
 });
@@ -387,7 +388,7 @@ test("grantAccess restores config.json when apply fails", async () => {
   await withContext(initial, async (ctx) => {
     ctx.fail("apply", 1);
     await assert.rejects(grantAccess(ctx, { share: "Open", user: "alice", level: "r" }));
-    assert.deepEqual(await ctx.store.load(), initial);
+    assert.deepEqual(content(await ctx.store.load()), content(initial));
   });
 });
 

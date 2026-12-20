@@ -9,13 +9,21 @@ import {
 } from "../config/schema.ts";
 import { parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
-import { disconnect, getShare, getUser, type ServiceContext, saveAndApply } from "./transaction.ts";
+import {
+  type BasedOn,
+  disconnect,
+  getShare,
+  getUser,
+  loadForChange,
+  type ServiceContext,
+  saveAndApply,
+} from "./transaction.ts";
 
 const parseComment = (value: string) => parseField(commentSchema, "comment", "the comment", value);
 
 export async function addShare(
   ctx: ServiceContext,
-  input: {
+  input: BasedOn & {
     name: string;
     path?: string;
     comment?: string;
@@ -33,7 +41,7 @@ export async function addShare(
     access: [],
   };
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const existing = config.shares.find((other) => sameName(other.name, name));
     if (existing !== undefined) {
       throw new ServiceError("conflict", `the share '${existing.name}' already exists`, {
@@ -54,11 +62,11 @@ export async function addShare(
 
 export async function editShare(
   ctx: ServiceContext,
-  input: { name: string; comment?: string; browseable?: boolean; readOnly?: boolean },
+  input: BasedOn & { name: string; comment?: string; browseable?: boolean; readOnly?: boolean },
 ): Promise<Notice[]> {
   const comment = input.comment === undefined ? undefined : parseComment(input.comment);
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const next = structuredClone(config);
     const share = getShare(next, input.name);
     const wasReadOnly = share.readOnly;
@@ -77,9 +85,12 @@ export async function editShare(
 }
 
 /** Deletes the share. Its folder and files are kept. */
-export async function deleteShare(ctx: ServiceContext, input: { name: string }): Promise<Notice[]> {
+export async function deleteShare(
+  ctx: ServiceContext,
+  input: BasedOn & { name: string },
+): Promise<Notice[]> {
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const { name } = getShare(config, input.name);
     const next = structuredClone(config);
     next.shares = next.shares.filter((share) => share.name !== name);
@@ -90,11 +101,11 @@ export async function deleteShare(ctx: ServiceContext, input: { name: string }):
 
 export async function grantAccess(
   ctx: ServiceContext,
-  input: { share: string; user: string; level: AccessLevel },
+  input: BasedOn & { share: string; user: string; level: AccessLevel },
 ): Promise<Notice[]> {
   const level = parseField(accessLevelSchema, "level", "the access level", input.level);
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const next = structuredClone(config);
     const share = getShare(next, input.share);
     const user = getUser(next, input.user);
@@ -115,10 +126,10 @@ export async function grantAccess(
 
 export async function revokeAccess(
   ctx: ServiceContext,
-  input: { share: string; user: string },
+  input: BasedOn & { share: string; user: string },
 ): Promise<Notice[]> {
   return ctx.lock.run(async () => {
-    const config = await ctx.store.load();
+    const config = await loadForChange(ctx, input);
     const next = structuredClone(config);
     const share = getShare(next, input.share);
     const user = getUser(next, input.user);

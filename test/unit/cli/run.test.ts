@@ -12,6 +12,7 @@ const alice = { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" 
 
 const initial: Config = {
   version: 1,
+  revision: 4,
   shares: [
     {
       name: "Data",

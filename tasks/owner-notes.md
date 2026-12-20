@@ -1,7 +1,7 @@
 # Owner notes
 
-Scope (current run): 03.* in tasks/, in support of the epic docs/epics/03-web-ui-and-authentication.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md) and 02.* (docs/epics/02-samba-engine-and-cli.md), both done.
+Scope (current run): 04.* in tasks/, in support of the epic docs/epics/04-user-and-share-management.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md) and 03.* (docs/epics/03-web-ui-and-authentication.md), all done.
 Branch: main
 
 ## Summary (epic 03)
@@ -103,6 +103,14 @@ Open items for the owner:
 | 03.8 | done | 65a182d | 1 |
 | 03.9 | done | 3d20e73 | 1 |
 | 03.10 | done | 1adee64 | 2 |
+| 04.1 | in progress | | |
+| 04.2 | pending | | |
+| 04.3 | pending | | |
+| 04.4 | pending | | |
+| 04.5 | pending | | |
+| 04.6 | pending | | |
+| 04.7 | pending | | |
+| 04.8 | pending | | |
 
 ## Orchestration
 
@@ -117,6 +125,8 @@ Open items for the owner:
 - [note] Epic 03 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 - [note] The orchestrator also built the image and ran the integration tests between tasks, from 6e12099 (after 03.5) and f7e6253 (after 03.7): 145 passed both times.
 - [note] Final check by the orchestrator on 1adee64: lint, typecheck, unit tests (334 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass.
+
+- [note] Epic 04 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 
 ## Task 01.1
 
@@ -307,4 +317,9 @@ Open items for the owner:
 [note] The proxy example was only checked with `docker compose config`, as planned.
 [review] Review 1: build and all tests pass (155 integration tests). F1 (medium): the "same password" case after `reset-admin` is not tested. F2 and F3 (low) are open.
 [review] Review 2: build and all tests pass (155 integration tests). F1, F2 and F3 are fixed (F1 verified with a faulty image). No open findings.
+[note] Recorded, awaiting commit.
+
+## Task 04.1
+
+[review] Review 1: lint, typecheck, unit tests (361, 360 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. No findings.
 [note] Recorded, awaiting commit.

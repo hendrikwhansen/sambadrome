@@ -3,10 +3,11 @@ import { test } from "node:test";
 import type { Config } from "../../../src/config/schema.ts";
 import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
 import { saveAndApply } from "../../../src/samba/transaction.ts";
-import { context } from "./context.ts";
+import { content, context } from "./context.ts";
 
 const base: Config = {
   version: 1,
+  revision: 4,
   shares: [],
   users: [{ name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" }],
 };
@@ -62,7 +63,7 @@ test("if apply fails the error is passed on and config.json is as before", async
     try {
       ctx.fail("apply", 1, "apply refused");
       await assert.rejects(saveAndApply(ctx, base, next), /apply refused/);
-      assert.deepEqual(await ctx.store.load(), base);
+      assert.deepEqual(content(await ctx.store.load()), content(base));
     } finally {
       await ctx.cleanup();
     }

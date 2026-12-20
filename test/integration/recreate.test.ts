@@ -109,7 +109,13 @@ describe("a user name of which only the case is changed in config.json", () => {
 
 describe("a change that testparm rejects", () => {
   it("leaves config.json, smb.conf and the shares as they were", async () => {
-    const config = await read("/data/config/config.json");
+    // Only the revision is new after a change that was undone.
+    const content = async () => {
+      const { revision, ...rest } = JSON.parse(await read("/data/config/config.json"));
+      assert.equal(typeof revision, "number");
+      return rest;
+    };
+    const config = await content();
     const smbConf = await read("/etc/samba/smb.conf");
     const prepare = await stack.samba(
       "sh",
@@ -120,7 +126,7 @@ describe("a change that testparm rejects", () => {
     try {
       const result = await stack.sambaInput("", "posh-samba", "share", "add", "New");
       assert.equal(result.code, 1, result.stderr);
-      assert.equal(await read("/data/config/config.json"), config);
+      assert.deepEqual(await content(), config);
       assert.equal(await read("/etc/samba/smb.conf"), smbConf);
       assert.equal(await canLogin("Data", alice), true);
     } finally {

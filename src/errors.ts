@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
-export type ServiceErrorCode = "invalid" | "not-found" | "conflict" | "busy" | "failed";
+/** "stale": the configuration has another revision than the one the change was based on. */
+export type ServiceErrorCode = "invalid" | "not-found" | "conflict" | "stale" | "busy" | "failed";
 
 /** An error with a message that can be shown to the administrator as it is. */
 export class ServiceError extends Error {

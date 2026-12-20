@@ -117,6 +117,8 @@ export type User = z.infer<typeof userSchema>;
 export const configSchema = z
   .strictObject({
     version: z.literal(CONFIG_VERSION),
+    /** Goes up with every change. A file from before it was added has none. */
+    revision: z.int().min(0).default(0),
     shares: z.array(shareSchema),
     users: z.array(userSchema),
   })
@@ -165,7 +167,7 @@ export const configSchema = z
 export type Config = z.infer<typeof configSchema>;
 
 export function emptyConfig(): Config {
-  return { version: CONFIG_VERSION, shares: [], users: [] };
+  return { version: CONFIG_VERSION, revision: 0, shares: [], users: [] };
 }
 
 /** "shares[0].path: must not be empty; users[1].name: is a reserved name" */

@@ -6,6 +6,7 @@ import type { Notice } from "../../../src/samba/notices.ts";
 
 const config: Config = {
   version: 1,
+  revision: 4,
   shares: [
     {
       name: "Data",

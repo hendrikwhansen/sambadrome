@@ -144,7 +144,7 @@ Samba keeps the old access on an open connection, so posh-samba closes it. Clien
 3. `webui` writes the new `config.json` atomically (temporary file, then `rename`).
 4. `webui` generates the candidate `smb.conf` from `config.json`.
 5. `webui` sends it to `sudo smbctl apply` on stdin. The script checks it, runs `testparm`, installs the file and reloads the configuration.
-6. If step 5 fails, `config.json` is rolled back and the error is shown in the UI. A folder created in step 2 stays.
+6. If step 5 fails, `config.json` is rolled back (with a new revision) and the error is shown in the UI. A folder created in step 2 stays.
 7. The action is written to the audit log.
 
 ### At startup
@@ -174,6 +174,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ```json
 {
   "version": 1,
+  "revision": 12,
   "shares": [
     {
       "name": "Data",
@@ -194,6 +195,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 }
 ```
 
+- `revision` goes up by at least one every time the web UI or the CLI changes the file. Every form in the web UI sends the revision it was loaded from, and the change is refused if the file has another one, so that nobody overwrites a change made in another tab or with the CLI. A change that is rolled back also gets a new revision. A file without `revision` counts as revision 0.
 - `path` is relative to `/shares` and may have several levels. Absolute paths, `.` and `..`, control characters and `% " \ : * ? < > |` are rejected. Two shares may use the same folder.
 - Share names and user names are unique without regard to case, because SMB treats them that way.
 - Unknown fields, users in `access` that do not exist, and a higher `version` make the file invalid. The container then stops with an error and leaves the file as it is.

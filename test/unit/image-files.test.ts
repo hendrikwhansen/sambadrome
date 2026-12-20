@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { emptyConfig } from "../../src/config/schema.ts";
 import { renderSmbConf } from "../../src/samba/smb-conf.ts";
 
 const root = join(import.meta.dirname, "..", "..");
@@ -87,7 +88,7 @@ test("smbctl contains the whole [global] section of smb.conf", () => {
 });
 
 test("the renderer writes the same [global] section as smb.conf", () => {
-  assert.ok(renderSmbConf({ version: 1, shares: [], users: [] }).startsWith(smbConf));
+  assert.ok(renderSmbConf(emptyConfig()).startsWith(smbConf));
 });
 
 /** The commands in a shell script that use $password and are not built into the shell. */

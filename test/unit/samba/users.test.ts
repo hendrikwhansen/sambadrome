@@ -5,7 +5,7 @@ import type { Config } from "../../../src/config/schema.ts";
 import { ServiceError } from "../../../src/errors.ts";
 import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
 import { addUser, changePassword, deleteUser, setUserEnabled } from "../../../src/samba/users.ts";
-import { context, type TestContext } from "./context.ts";
+import { content, context, type TestContext } from "./context.ts";
 
 const PASSWORD = "s3cret-Passw0rd";
 
@@ -14,6 +14,7 @@ const tv = { name: "tv", enabled: false, createdAt: "2026-12-18T11:00:00Z" };
 
 const initial: Config = {
   version: 1,
+  revision: 4,
   shares: [
     {
       name: "Data",
@@ -245,7 +246,7 @@ test("deleteUser removes the user and the access entries, applying before user-d
 });
 
 test("deleteUser deletes a user without any access the same way", async () => {
-  const config: Config = { version: 1, shares: [], users: [alice] };
+  const config: Config = { version: 1, revision: 4, shares: [], users: [alice] };
   await withContext(config, async (ctx) => {
     await deleteUser(ctx, { name: "alice" });
     assert.deepEqual(ctx.commands(), ["apply", "user-del"]);
@@ -257,7 +258,7 @@ test("deleteUser changes nothing when apply fails", async () => {
   await withContext(initial, async (ctx) => {
     ctx.fail("apply", 1);
     await assert.rejects(deleteUser(ctx, { name: "tv" }));
-    assert.deepEqual(await ctx.store.load(), initial);
+    assert.deepEqual(content(await ctx.store.load()), content(initial));
     assert.ok(!ctx.commands().includes("user-del"));
   });
 });
@@ -267,7 +268,7 @@ test("deleteUser restores the configuration when user-del fails", async () => {
     ctx.fail("user-del", 1);
     const error = await rejectsWith(deleteUser(ctx, { name: "tv" }), "failed");
     assert.match(error.message, /Delete the user again/);
-    assert.deepEqual(await ctx.store.load(), initial);
+    assert.deepEqual(content(await ctx.store.load()), content(initial));
     assert.deepEqual(ctx.commands(), ["apply", "user-del", "apply"]);
     assert.equal(ctx.calls[2]?.stdin, renderSmbConf(initial));
   });
