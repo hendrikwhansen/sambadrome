@@ -3,8 +3,9 @@ import type { AdminStore } from "./auth/admin-store.ts";
 import { createAttempts } from "./auth/attempts.ts";
 import { addSessions } from "./auth/session.ts";
 import type { SetupMode } from "./auth/setup-mode.ts";
-import { ConfigError } from "./config/store.ts";
+import { ConfigError, type ConfigStore } from "./config/store.ts";
 import { ServiceError } from "./errors.ts";
+import { dashboardRoutes } from "./routes/dashboard.ts";
 import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
 import { setupRoutes } from "./routes/setup.ts";
@@ -21,6 +22,7 @@ declare module "fastify" {
 
 export interface AppOptions {
   settings: Settings;
+  store: ConfigStore;
   setup: SetupMode;
   admin: AdminStore;
   /** Encrypts the session cookies. 32 bytes. */
@@ -119,6 +121,6 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   staticRoutes(app);
   setupRoutes(app, { setup: options.setup, attempts });
   loginRoutes(app, { admin: options.admin, attempts });
-  app.get("/", (_request, reply) => reply.page("home"));
+  dashboardRoutes(app, options.store);
   return app;
 }

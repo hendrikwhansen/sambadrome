@@ -7,6 +7,7 @@ import { AdminStore } from "../../src/auth/admin-store.ts";
 import { loadSessionKey } from "../../src/auth/session-key.ts";
 import { SetupMode } from "../../src/auth/setup-mode.ts";
 import { FileLock } from "../../src/config/lock.ts";
+import { ConfigStore } from "../../src/config/store.ts";
 import { readSettings } from "../../src/settings.ts";
 
 export const PASSWORD = "correct horse battery";
@@ -14,6 +15,7 @@ export const PASSWORD = "correct horse battery";
 export interface TestWeb {
   app: FastifyInstance;
   admin: AdminStore;
+  store: ConfigStore;
   dir: string;
   /** Everything that was logged. */
   log(): string;
@@ -30,12 +32,15 @@ export async function withWeb(
     const settings = readSettings(options.env ?? {});
     const admin = new AdminStore(dir, new FileLock(dir));
     if (options.password !== null) await admin.create(options.password ?? PASSWORD);
+    const store = new ConfigStore(dir);
+    await store.loadOrCreate();
     const setup = new SetupMode({
       admin,
       log: (line) => lines.push(`${line}\n`),
       url: settings.url,
     });
     const app = await buildApp({
+      store,
       setup,
       settings,
       admin,
@@ -43,7 +48,7 @@ export async function withWeb(
       log: { write: (line) => lines.push(line) },
     });
     try {
-      await run({ app, admin, dir, log: () => lines.join("") });
+      await run({ app, store, admin, dir, log: () => lines.join("") });
     } finally {
       await app.close();
     }

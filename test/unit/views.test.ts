@@ -33,7 +33,7 @@ describe("pages", () => {
       const response = await browser.get("/");
       assert.equal(response.status, 200);
       assert.match(String(response.headers["content-type"]), /^text\/html/);
-      assert.equal(title(response.body), "Home - posh-samba");
+      assert.equal(title(response.body), "Dashboard - posh-samba");
       assert.equal(response.headers["cache-control"], "no-store");
     });
   });

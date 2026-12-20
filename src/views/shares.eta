@@ -1,0 +1,6 @@
+<% layout("./layout", { title: "Shares" }) %>
+<p>Shares cannot be managed here yet. Use the command line on the server:</p>
+<pre><code>docker exec posh-samba posh-samba share list
+docker exec posh-samba posh-samba share add Data --path data --comment "Shared files"
+docker exec posh-samba posh-samba access grant Data alice rw</code></pre>
+<p><code>docker exec posh-samba posh-samba share --help</code> lists every command.</p>

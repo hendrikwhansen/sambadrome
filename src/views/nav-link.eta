@@ -1,0 +1,1 @@
+<li><a href="<%= it.url %>"<% if (it.path === it.url) { %> aria-current="page"<% } %>><%= it.text %></a></li>

@@ -4,6 +4,7 @@ import { AdminStore } from "./auth/admin-store.ts";
 import { loadSessionKey } from "./auth/session-key.ts";
 import { SetupMode } from "./auth/setup-mode.ts";
 import { FileLock } from "./config/lock.ts";
+import { ConfigStore } from "./config/store.ts";
 import { messageOf } from "./errors.ts";
 import { readSettings } from "./settings.ts";
 
@@ -13,6 +14,7 @@ try {
   const setup = new SetupMode({ admin, log: (line) => console.log(line), url: settings.url });
   const app = await buildApp({
     settings,
+    store: new ConfigStore("/data/config"),
     setup,
     admin,
     sessionKey: await loadSessionKey("/data/config"),

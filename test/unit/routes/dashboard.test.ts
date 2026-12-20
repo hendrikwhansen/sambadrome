@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { emptyConfig } from "../../../src/config/schema.ts";
+import { Browser, withWeb } from "../web.ts";
+
+const NOW = "2026-01-01T00:00:00.000Z";
+
+describe("navigation", () => {
+  it("redirects /shares and /users to /login and shows no menu when logged out", async () => {
+    await withWeb(async ({ app }) => {
+      const browser = new Browser(app);
+      for (const url of ["/shares", "/users"]) {
+        const page = await browser.get(url);
+        assert.equal(page.status, 303);
+        assert.equal(page.location, "/login");
+      }
+      const login = await browser.get("/login");
+      assert.doesNotMatch(login.body, /href="\/shares"/);
+      assert.doesNotMatch(login.body, /href="\/users"/);
+    });
+  });
+
+  it("marks the current page in the menu", async () => {
+    await withWeb(async ({ app }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      for (const [url, other] of [
+        ["/shares", "/users"],
+        ["/users", "/shares"],
+      ] as const) {
+        const page = await browser.get(url);
+        assert.equal(page.status, 200);
+        assert.match(page.body, new RegExp(`<a href="${url}" aria-current="page">`));
+        assert.match(page.body, new RegExp(`<a href="${other}">`));
+        const query = await browser.get(`${url}?x=1`);
+        assert.match(query.body, new RegExp(`<a href="${url}" aria-current="page">`));
+      }
+      const home = await browser.get("/");
+      assert.doesNotMatch(home.body, /aria-current/);
+      assert.match(home.body, /Log out/);
+    });
+  });
+
+  it("shows commands that exist in the CLI", async () => {
+    await withWeb(async ({ app }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      assert.match((await browser.get("/shares")).body, /posh-samba share list/);
+      assert.match((await browser.get("/users")).body, /posh-samba user list/);
+    });
+  });
+});
+
+describe("dashboard", () => {
+  it("counts shares and users", async () => {
+    await withWeb(async ({ app, store }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      const empty = await browser.get("/");
+      assert.match(empty.body, /0 shares/);
+      assert.match(empty.body, /0 users/);
+      assert.match(empty.body, /href="\/shares"/);
+      assert.match(empty.body, /href="\/users"/);
+
+      const config = emptyConfig();
+      config.users.push(
+        { name: "alice", enabled: true, createdAt: NOW },
+        { name: "bob", enabled: true, createdAt: NOW },
+      );
+      config.shares.push({
+        name: "Data",
+        path: "data",
+        comment: "",
+        browseable: true,
+        readOnly: false,
+        access: [],
+      });
+      await store.save(config);
+      const page = await browser.get("/");
+      assert.match(page.body, /1 share</);
+      assert.match(page.body, /2 users/);
+    });
+  });
+
+  it("shows the reason instead of a number when config.json cannot be used", async () => {
+    await withWeb(async ({ app, dir }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      await writeFile(join(dir, "config.json"), "{");
+      const page = await browser.get("/");
+      assert.equal(page.status, 500);
+      assert.match(page.body, /is not valid JSON/);
+      assert.doesNotMatch(page.body, /\d+ shares/);
+      assert.equal((await browser.get("/shares")).status, 200);
+    });
+  });
+});

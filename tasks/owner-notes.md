@@ -73,8 +73,8 @@ Open items for the owner:
 | 03.3 | done | 837d7c0 | 2 |
 | 03.4 | done | dc2c3de | 1 |
 | 03.5 | done | 6e12099 | 2 |
-| 03.6 | in progress | | |
-| 03.7 | pending | | |
+| 03.6 | done | 1413296 | 2 |
+| 03.7 | in progress | | |
 | 03.8 | pending | | |
 | 03.9 | pending | | |
 | 03.10 | pending | | |
@@ -251,4 +251,12 @@ Open items for the owner:
 [review] Review 1: lint, typecheck, unit tests (312 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met, also tried against the built image. One medium finding: F1, the test of a claim and checks at the same time also passes without the protection it is meant to test. Three low ones (F2-F4).
 [review] Review 2: lint, typecheck, unit tests (312 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. F1, F3 and F4 are fixed: the test of a claim and a check at the same time now fails without the protection. One low finding is open: F2, no test notices when the wizard no longer gives attempts back.
 [open low] F2: no test notices when the wizard no longer gives attempts back (src/routes/setup.ts)
+[note] Recorded, awaiting commit.
+
+## Task 03.7
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (320 passed, 1 skipped on Windows), image build and smoke test pass.
+[assumption] The session.test.ts test that builds extra apps now also passes `store` from withWeb.
+[review] Review 1: lint, typecheck, unit tests (320 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. One low finding is open: F1, the test "shows commands that exist in the CLI" does not compare with the CLI.
+[open low] F1: the test "shows commands that exist in the CLI" does not compare with the CLI (test/unit/routes/dashboard.test.ts)
 [note] Recorded, awaiting commit.
