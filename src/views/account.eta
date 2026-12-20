@@ -1,0 +1,9 @@
+<% layout("./layout", { title: "Change password", narrow: true, error: it.error }) %>
+<p>Changing the administrator's password logs out all other browsers.</p>
+<form method="post" action="/account">
+<%~ include("./csrf", it) %>
+<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true }) %>
+<%~ include("./field", { name: "current", label: "Current password", type: "password", autocomplete: "current-password", error: it.errors?.current }) %>
+<%~ include("./new-password", it) %>
+<button type="submit">Change the password</button>
+</form>

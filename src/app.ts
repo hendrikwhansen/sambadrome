@@ -5,6 +5,7 @@ import { addSessions } from "./auth/session.ts";
 import type { SetupMode } from "./auth/setup-mode.ts";
 import { ConfigError, type ConfigStore } from "./config/store.ts";
 import { ServiceError } from "./errors.ts";
+import { accountRoutes } from "./routes/account.ts";
 import { dashboardRoutes } from "./routes/dashboard.ts";
 import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
@@ -121,6 +122,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   staticRoutes(app);
   setupRoutes(app, { setup: options.setup, attempts });
   loginRoutes(app, { admin: options.admin, attempts });
+  accountRoutes(app, { admin: options.admin, attempts });
   dashboardRoutes(app, options.store);
   return app;
 }

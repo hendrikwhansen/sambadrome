@@ -358,7 +358,7 @@ The setup token makes sure that only someone with access to the server's Docker 
 
 - Login creates a session cookie (`HttpOnly`, `SameSite=Strict`, `Secure` behind TLS).
 - A session expires after 1 hour of inactivity and after at most 12 hours in total. Both limits can be changed with the environment variables `SESSION_IDLE_MINUTES` (default 60) and `SESSION_MAX_MINUTES` (default 720), from 1 minute to 30 days.
-- The UI has a "Log out" button. Changing the admin password logs out all other sessions, because the cookie holds the session ID from `admin.json`.
+- The UI has a "Log out" button. Changing the admin password requires the current password, is limited like the login (a wrong current password counts, but only the limit per address blocks the form, so an attack cannot stop the administrator from changing the password), and logs out all other sessions, because the cookie holds the session ID from `admin.json`. The browser that made the change stays logged in.
 - Every POST requires a CSRF token.
 - Wrong passwords and setup tokens are counted for the login, the first-run wizard and changing the admin password together. 10 wrong attempts in 15 minutes from one address block that address. 100 wrong attempts in total block new logins for everyone until the 15 minutes are over. The 15 minutes start with the first attempt and are not extended during the block. During a block, the right password is refused too, with status 429 and the minutes left. An address that is already blocked does not add to the total, so one machine cannot lock out everyone alone. Sessions that exist keep working, and restarting the container clears the block. IPv6 addresses are counted by their /64 network.
 

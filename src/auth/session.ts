@@ -9,6 +9,8 @@ declare module "@fastify/secure-session" {
   interface SessionData {
     /** Set at login. `id` is the sessionId that admin.json had at that moment. */
     login: { id: string; at: number };
+    /** Shown once, on the next page. */
+    notice: string;
   }
 }
 

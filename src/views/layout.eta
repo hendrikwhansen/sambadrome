@@ -18,6 +18,7 @@
 <ul>
 <%~ include("./nav-link", { url: "/shares", text: "Shares", path: it.path }) %>
 <%~ include("./nav-link", { url: "/users", text: "Users", path: it.path }) %>
+<%~ include("./nav-link", { url: "/account", text: "Change password", path: it.path }) %>
 <li>
 <form method="post" action="/logout">
 <%~ include("./csrf", it) %>
@@ -30,6 +31,7 @@
 </header>
 <main class="container<%= it.narrow ? " narrow" : "" %>">
 <h1><%= it.title %></h1>
+<% if (it.notice) { %><p role="status"><strong><%= it.notice %></strong></p><% } %>
 <% if (it.error) { %><p role="alert"><strong><%= it.error %></strong></p><% } %>
 <%~ it.body %>
 </main>

@@ -74,8 +74,8 @@ Open items for the owner:
 | 03.4 | done | dc2c3de | 1 |
 | 03.5 | done | 6e12099 | 2 |
 | 03.6 | done | 1413296 | 2 |
-| 03.7 | in progress | | |
-| 03.8 | pending | | |
+| 03.7 | done | f7e6253 | 1 |
+| 03.8 | in progress | | |
 | 03.9 | pending | | |
 | 03.10 | pending | | |
 
@@ -91,6 +91,7 @@ Open items for the owner:
 
 - [note] Epic 03 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 - [note] The integration tests were not run in tasks 03.2 and 03.5. The orchestrator built the image from 6e12099 and ran them: 145 passed.
+- [note] The integration tests were not run in task 03.7 either. The orchestrator built the image from f7e6253 and ran them: 145 passed.
 
 ## Task 01.1
 
@@ -259,4 +260,10 @@ Open items for the owner:
 [assumption] The session.test.ts test that builds extra apps now also passes `store` from withWeb.
 [review] Review 1: lint, typecheck, unit tests (320 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. One low finding is open: F1, the test "shows commands that exist in the CLI" does not compare with the CLI.
 [open low] F1: the test "shows commands that exist in the CLI" does not compare with the CLI (test/unit/routes/dashboard.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 03.8
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (326 passed, 1 skipped on Windows), image build and smoke test pass.
+[open low] F1: the name of the test "blocks the form after 10 wrong passwords, but not the browser or the limit for everyone" promises coverage of the limit for everyone that is not there (test/unit/routes/account.test.ts)
 [note] Recorded, awaiting commit.
