@@ -1,14 +1,12 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app.ts";
 import { AdminStore } from "../../src/auth/admin-store.ts";
 import { loadSessionKey } from "../../src/auth/session-key.ts";
 import { SetupMode } from "../../src/auth/setup-mode.ts";
-import { FileLock } from "../../src/config/lock.ts";
-import { ConfigStore } from "../../src/config/store.ts";
+import type { Config } from "../../src/config/schema.ts";
+import type { ConfigStore } from "../../src/config/store.ts";
 import { readSettings } from "../../src/settings.ts";
+import { context, type TestContext } from "./samba/context.ts";
 
 export const PASSWORD = "correct horse battery";
 
@@ -16,31 +14,33 @@ export interface TestWeb {
   app: FastifyInstance;
   admin: AdminStore;
   store: ConfigStore;
+  /** The service layer, with a fake smbctl. New folders get the right owner unless told otherwise. */
+  service: TestContext;
   dir: string;
   /** Everything that was logged. */
   log(): string;
 }
 
-/** Runs a test against the web UI with real files in a temporary folder. */
+/** Runs a test against the web UI with real files in a temporary folder and a fake smbctl. */
 export async function withWeb(
   run: (web: TestWeb) => Promise<void>,
-  options: { env?: Record<string, string>; password?: string | null } = {},
+  options: { env?: Record<string, string>; password?: string | null; config?: Config } = {},
 ): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-web-"));
+  const service = await context(options.config);
+  const { dir, store } = service;
   try {
+    service.output("share-mkdir", "created 1000:1000 775 ok\n");
     const lines: string[] = [];
     const settings = readSettings(options.env ?? {});
-    const admin = new AdminStore(dir, new FileLock(dir));
+    const admin = new AdminStore(dir, service.lock);
     if (options.password !== null) await admin.create(options.password ?? PASSWORD);
-    const store = new ConfigStore(dir);
-    await store.loadOrCreate();
     const setup = new SetupMode({
       admin,
       log: (line) => lines.push(`${line}\n`),
       url: settings.url,
     });
     const app = await buildApp({
-      store,
+      service,
       setup,
       settings,
       admin,
@@ -48,12 +48,12 @@ export async function withWeb(
       log: { write: (line) => lines.push(line) },
     });
     try {
-      await run({ app, store, admin, dir, log: () => lines.join("") });
+      await run({ app, store, service, admin, dir, log: () => lines.join("") });
     } finally {
       await app.close();
     }
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await service.cleanup();
   }
 }
 

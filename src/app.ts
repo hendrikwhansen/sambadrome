@@ -3,7 +3,7 @@ import type { AdminStore } from "./auth/admin-store.ts";
 import { createAttempts } from "./auth/attempts.ts";
 import { addSessions } from "./auth/session.ts";
 import type { SetupMode } from "./auth/setup-mode.ts";
-import { ConfigError, type ConfigStore } from "./config/store.ts";
+import { ConfigError } from "./config/store.ts";
 import { ServiceError } from "./errors.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { dashboardRoutes } from "./routes/dashboard.ts";
@@ -11,6 +11,7 @@ import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
 import { setupRoutes } from "./routes/setup.ts";
 import { staticRoutes } from "./routes/static.ts";
+import type { ServiceContext } from "./samba/transaction.ts";
 import {
   PLAIN_TEXT,
   refuseUnreadable,
@@ -29,7 +30,8 @@ declare module "fastify" {
 
 export interface AppOptions {
   settings: Settings;
-  store: ConfigStore;
+  /** Makes every change to shares and users, like the CLI does. */
+  service: ServiceContext;
   setup: SetupMode;
   admin: AdminStore;
   /** Encrypts the session cookies. 32 bytes. */
@@ -114,6 +116,6 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   setupRoutes(app, { setup: options.setup, attempts });
   loginRoutes(app, { admin: options.admin, attempts });
   accountRoutes(app, { admin: options.admin, attempts });
-  dashboardRoutes(app, options.store);
+  dashboardRoutes(app, options.service.store);
   return app;
 }

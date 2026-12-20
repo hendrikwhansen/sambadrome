@@ -1,6 +1,7 @@
 import csrfProtection from "@fastify/csrf-protection";
 import secureSession from "@fastify/secure-session";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Notice } from "../samba/notices.ts";
 import type { Settings } from "../settings.ts";
 import type { Admin } from "./admin-store.ts";
 import type { SetupMode } from "./setup-mode.ts";
@@ -9,8 +10,13 @@ declare module "@fastify/secure-session" {
   interface SessionData {
     /** Set at login. `id` is the sessionId that admin.json had at that moment. */
     login: { id: string; at: number };
-    /** Shown once, on the next page. */
+    /** Says what was done. Shown once, on the next page. */
     notice: string;
+    /**
+     * The warnings and notes about it, shown in the same way. Not their texts, which have the name
+     * of a folder twice: browsers drop a cookie of more than 4 kB.
+     */
+    notices: Notice[];
   }
 }
 

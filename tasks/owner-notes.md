@@ -103,8 +103,8 @@ Open items for the owner:
 | 03.8 | done | 65a182d | 1 |
 | 03.9 | done | 3d20e73 | 1 |
 | 03.10 | done | 1adee64 | 2 |
-| 04.1 | in progress | | |
-| 04.2 | pending | | |
+| 04.1 | done | a8fad86 | 1 |
+| 04.2 | in progress | | |
 | 04.3 | pending | | |
 | 04.4 | pending | | |
 | 04.5 | pending | | |
@@ -322,4 +322,10 @@ Open items for the owner:
 ## Task 04.1
 
 [review] Review 1: lint, typecheck, unit tests (361, 360 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. No findings.
+[note] Recorded, awaiting commit.
+- [note] Push failed for 04.1 (commit a8fad86): no usable remote/access. Commit is local.
+
+## Task 04.2
+
+[review] Review 1: lint, typecheck, unit tests (365, 364 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. No findings.
 [note] Recorded, awaiting commit.

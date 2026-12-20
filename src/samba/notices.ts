@@ -20,3 +20,54 @@ export type Notice =
       owner: { uid: number; gid: number };
     }
   | { level: "note"; code: "access-after-reconnect"; share: string };
+
+/** A text without a full stop, and perhaps a command that the administrator can run on the host. */
+export interface NoticeText {
+  text: string;
+  command?: string;
+}
+
+const shellQuote = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
+
+function describeFolder(notice: Extract<Notice, { code: "folder-not-owned" }>): NoticeText {
+  const { folder, owner } = notice;
+  // With ./ first, a folder name that starts with - is not read as an option.
+  const path = shellQuote(`./${notice.path}`);
+  const wanted = `${owner.uid}:${owner.gid}`;
+  const what = `the folder /shares/${notice.path} is owned by ${folder.uid}:${folder.gid} with mode ${folder.mode}`;
+  const fix =
+    "Nothing was changed. To fix it, run this on the host, in the folder that is mounted at /shares";
+  if (folder.uid !== owner.uid || folder.gid !== owner.gid) {
+    return {
+      text: `${what}, not by ${wanted} (PUID:PGID), so clients may be denied access. ${fix}`,
+      command: `sudo chown -R ${wanted} ${path}`,
+    };
+  }
+  if (/^[0-7]?7[0-7]{2}$/.test(folder.mode)) {
+    return {
+      text: `clients cannot use the folder /shares/${notice.path}, because a folder above it does not let ${wanted} (PUID:PGID) in`,
+    };
+  }
+  return {
+    text: `${what}, so clients may be denied access. ${fix}`,
+    command: `sudo chmod -R u+rwX ${path}`,
+  };
+}
+
+/** The text that the CLI and the web UI show. */
+export function describeNotice(notice: Notice): NoticeText {
+  switch (notice.code) {
+    case "short-password":
+      return { text: "the password has fewer than 8 characters" };
+    case "disconnect-failed":
+      return {
+        text: `the change is in force, but a client connected ${notice.target === "user" ? "as" : "to"} '${notice.name}' could not be disconnected and may keep its old access until it reconnects`,
+      };
+    case "folder-not-owned":
+      return describeFolder(notice);
+    case "access-after-reconnect":
+      return {
+        text: `clients that are already connected to '${notice.share}' can write when they have reconnected`,
+      };
+  }
+}

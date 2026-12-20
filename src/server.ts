@@ -3,18 +3,18 @@ import { buildApp } from "./app.ts";
 import { AdminStore } from "./auth/admin-store.ts";
 import { loadSessionKey } from "./auth/session-key.ts";
 import { SetupMode } from "./auth/setup-mode.ts";
-import { FileLock } from "./config/lock.ts";
-import { ConfigStore } from "./config/store.ts";
 import { messageOf } from "./errors.ts";
+import { containerService } from "./samba/service.ts";
 import { readSettings } from "./settings.ts";
 
 try {
   const settings = readSettings(process.env);
-  const admin = new AdminStore("/data/config", new FileLock("/run/posh-samba"));
+  const service = containerService(process.env);
+  const admin = new AdminStore("/data/config", service.lock);
   const setup = new SetupMode({ admin, log: (line) => console.log(line), url: settings.url });
   const app = await buildApp({
     settings,
-    store: new ConfigStore("/data/config"),
+    service,
     setup,
     admin,
     sessionKey: await loadSessionKey("/data/config"),

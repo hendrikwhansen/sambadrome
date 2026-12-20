@@ -13,7 +13,7 @@ function isRunning(pid: number): boolean {
   }
 }
 
-/** Lets one process at a time change the configuration: the CLI and, later, the web UI. */
+/** Lets one process at a time change the configuration: the CLI and the web UI. */
 export class FileLock {
   readonly #file: string;
   readonly #takeover: string;

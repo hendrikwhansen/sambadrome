@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import type { Notice } from "../../src/samba/notices.ts";
 import { Browser, type TestWeb, withWeb } from "./web.ts";
 
 const VIEWS = join(import.meta.dirname, "..", "..", "src", "views");
 
-/** Runs a test with a logged-in browser and the routes /boom, /form and /field. */
+/** Runs a test with a logged-in browser and the routes /boom, /form, /field and /change. */
 async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Promise<void> {
   await withWeb(async (web) => {
     web.app.get("/boom", () => {
@@ -16,6 +17,15 @@ async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Pr
     web.app.get("/field", (request, reply) =>
       reply.page("field", JSON.parse(String((request.query as { data: string }).data))),
     );
+    // Ends like a change that was made, with the notices in the query.
+    web.app.get("/change", (request, reply) => {
+      request.session.set("notice", "It <b>was</b> done.");
+      request.session.set(
+        "notices",
+        JSON.parse(String((request.query as { data: string }).data)) as Notice[],
+      );
+      return reply.redirect("/", 303);
+    });
     const browser = new Browser(web.app);
     await browser.logIn();
     await browser.get("/");
@@ -80,6 +90,46 @@ describe("pages", () => {
       const guest = await new Browser(web.app).get("/login");
       assert.equal(title(guest.body), "Log in - posh-samba");
       assert.ok(!guest.body.includes("/logout"));
+    });
+  });
+});
+
+describe("messages", () => {
+  const change = (browser: Browser, ...notices: Notice[]) =>
+    browser.get(`/change?data=${encodeURIComponent(JSON.stringify(notices))}`);
+
+  it("shows what was done with its warnings and notes, once", async () => {
+    await start(async (browser) => {
+      await change(
+        browser,
+        { level: "warning", code: "short-password" },
+        { level: "note", code: "access-after-reconnect", share: "Data" },
+      );
+      const { body } = await browser.get("/");
+      assert.match(body, /It &lt;b&gt;was&lt;\/b&gt; done\./);
+      assert.match(body, /Warning: the password has fewer than 8 characters\.</);
+      assert.match(body, /Note: clients that are already connected to &#39;Data&#39; can write/);
+      const next = await browser.get("/");
+      assert.doesNotMatch(next.body, /done\.|Warning|Note:/);
+      assert.match(next.body, /<div id="messages"/);
+    });
+  });
+
+  it("shows the command that fixes a folder, also with the longest name", async () => {
+    const path = `${"a".repeat(204)}/`.repeat(5).slice(0, -1);
+    assert.equal(path.length, 1024);
+    const folder = { created: false, uid: 0, gid: 0, mode: "755", usable: false };
+    const owner = { uid: 1000, gid: 1000 };
+    const notice: Notice = { level: "warning", code: "folder-not-owned", path, folder, owner };
+    await start(async (browser) => {
+      await change(browser, notice);
+      // Browsers drop a larger cookie, and the administrator would be logged out.
+      const { length } = browser.cookie;
+      assert.ok(length < 3900, `the cookie has ${length} characters`);
+      const { body } = await browser.get("/");
+      assert.match(body, /mounted at \/shares:</);
+      const command = `sudo chown -R 1000:1000 &#39;./${path}&#39;`;
+      assert.ok(body.includes(`<pre><code>${command}</code></pre>`));
     });
   });
 });

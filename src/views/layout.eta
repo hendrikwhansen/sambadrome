@@ -31,8 +31,7 @@
 </header>
 <main class="container<%= it.narrow ? " narrow" : "" %>">
 <h1><%= it.title %></h1>
-<% if (it.notice) { %><p role="status"><strong><%= it.notice %></strong></p><% } %>
-<% if (it.error) { %><p role="alert"><strong><%= it.error %></strong></p><% } %>
+<%~ include("./messages", it) %>
 <%~ it.body %>
 </main>
 </body>

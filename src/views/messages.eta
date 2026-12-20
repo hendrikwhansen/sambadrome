@@ -1,0 +1,9 @@
+<% /* The result of the last change, with its warnings and notes, or why the form was refused. */ %>
+<div id="messages" aria-live="polite">
+<% if (it.notice) { %><p role="status"><strong><%= it.notice %></strong></p><% } %>
+<% for (const { level, text, command } of it.notices ?? []) { %>
+<p role="status"><%= level === "warning" ? "Warning" : "Note" %>: <%= text %><%= command ? ":" : "." %></p>
+<% if (command) { %><pre><code><%= command %></code></pre><% } %>
+<% } %>
+<% if (it.error) { %><p role="alert"><strong><%= it.error %></strong></p><% } %>
+</div>
