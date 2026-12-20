@@ -1,6 +1,16 @@
 <% layout("./layout", { title: "Shares" }) %>
-<p>Shares cannot be managed here yet. Use the command line on the server:</p>
-<pre><code>docker exec posh-samba posh-samba share list
-docker exec posh-samba posh-samba share add Data --path data --comment "Shared files"
-docker exec posh-samba posh-samba access grant Data alice rw</code></pre>
-<p><code>docker exec posh-samba posh-samba share --help</code> lists every command.</p>
+<% if (it.shares.length === 0) { %>
+<p>There are no shares yet.</p>
+<% } else { %>
+<div class="overflow-auto">
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Folder</th><th scope="col">Read-only</th><th scope="col">Users</th></tr></thead>
+<tbody>
+<% for (const share of it.shares) { %>
+<tr><th scope="row"><%= share.name %></th><td>/shares/<%= share.path %></td><td><%= share.readOnly ? "Yes" : "No" %></td><td><%= share.access.length %></td></tr>
+<% } %>
+</tbody>
+</table>
+</div>
+<% } %>
+<p><a href="/shares/_new" role="button">New share</a></p>

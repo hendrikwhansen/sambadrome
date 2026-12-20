@@ -10,6 +10,7 @@ import { dashboardRoutes } from "./routes/dashboard.ts";
 import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
 import { setupRoutes } from "./routes/setup.ts";
+import { shareRoutes } from "./routes/shares.ts";
 import { staticRoutes } from "./routes/static.ts";
 import { userRoutes } from "./routes/users.ts";
 import type { ServiceContext } from "./samba/transaction.ts";
@@ -121,6 +122,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   loginRoutes(app, { admin: options.admin, attempts });
   accountRoutes(app, { admin: options.admin, attempts });
   dashboardRoutes(app, options.service.store);
+  shareRoutes(app, options.service);
   userRoutes(app, options.service);
   return app;
 }

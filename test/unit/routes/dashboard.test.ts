@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { AdminStore } from "../../../src/auth/admin-store.ts";
-import { run } from "../../../src/cli/run.ts";
 import { emptyConfig } from "../../../src/config/schema.ts";
-import { context } from "../samba/context.ts";
 import { Browser, withWeb } from "../web.ts";
 
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -45,37 +42,6 @@ describe("navigation", () => {
       const home = await browser.get("/");
       assert.doesNotMatch(home.body, /aria-current/);
       assert.match(home.body, /Log out/);
-    });
-  });
-
-  it("shows commands that work in the CLI", async () => {
-    await withWeb(async ({ app }) => {
-      const browser = new Browser(app);
-      await browser.logIn();
-      const cli = await context();
-      try {
-        cli.output("share-mkdir", "created 1000:1000 775 ok\n");
-        const errors: string[] = [];
-        const { body } = await browser.get("/shares");
-        const commands = [
-          ...body.matchAll(/docker exec (?:-it )?posh-samba posh-samba ([^<\n]+)/g),
-        ].map((match) => match[1] ?? "");
-        assert.equal(commands.length, 4);
-        // The page gives alice access.
-        for (const line of ["user add alice", ...commands]) {
-          const argv = (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replaceAll('"', ""));
-          const code = await run(argv, {
-            admin: new AdminStore(cli.dir, cli.lock),
-            service: cli,
-            readPassword: async () => "secret123",
-            stdout: () => {},
-            stderr: (text) => errors.push(text),
-          });
-          assert.equal(code, 0, `${line}: ${errors.join(" ")}`);
-        }
-      } finally {
-        await cli.cleanup();
-      }
     });
   });
 });
@@ -120,7 +86,6 @@ describe("dashboard", () => {
       assert.equal(page.status, 500);
       assert.match(page.body, /is not valid JSON/);
       assert.doesNotMatch(page.body, /\d+ shares/);
-      assert.equal((await browser.get("/shares")).status, 200);
     });
   });
 });

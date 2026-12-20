@@ -1,0 +1,3 @@
+<% /* A checkbox: name, label, hint and checked. It is only sent when it is checked. */ %>
+<label><input type="checkbox" id="<%= it.name %>" name="<%= it.name %>" aria-describedby="<%= it.name %>-hint"<% if (it.checked) { %> checked<% } %>> <%= it.label %></label>
+<small id="<%= it.name %>-hint"><%= it.hint %></small>

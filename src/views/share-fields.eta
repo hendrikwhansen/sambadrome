@@ -1,0 +1,4 @@
+<% /* What can be chosen for a new share and changed later. */ %>
+<%~ include("./field", { name: "comment", label: "Comment", type: "text", value: it.comment, autocomplete: "off", optional: true, hint: "Optional. Shown to the clients.", error: it.errors?.comment }) %>
+<%~ include("./checkbox", { name: "hidden", label: "Hidden", checked: it.hidden, hint: "Clients do not see the share in the list, but can still connect to it by name." }) %>
+<%~ include("./checkbox", { name: "readOnly", label: "Read-only", checked: it.readOnly, hint: "Nobody can write, also those with read/write access." }) %>

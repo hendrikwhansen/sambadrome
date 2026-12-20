@@ -6,7 +6,4 @@ export function dashboardRoutes(app: FastifyInstance, store: ConfigStore): void 
     const { shares, users } = await store.load();
     return reply.page("dashboard", { shares: shares.length, users: users.length });
   });
-
-  // A placeholder until task 04.5.
-  app.get("/shares", (_request, reply) => reply.page("shares"));
 }
