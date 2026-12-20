@@ -33,7 +33,7 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
   - Sessions in signed, encrypted cookies (`@fastify/secure-session`). The key is generated on first start and stored in `/data/config`.
   - Sessions expire after 1 hour of inactivity and after 12 hours in total. Both can be set with environment variables.
   - Logout.
-  - A session generation counter in `admin.json` is included in the cookie. Changing the password or resetting the admin increases it, which logs out all sessions.
+  - A random session ID in `admin.json` is included in the cookie. Every new password gets a new ID, which logs out all sessions. (A counter would start over when `reset-admin` deletes the file.)
 - **Protection:** a CSRF token on every POST (`@fastify/csrf-protection`), and rate limiting on login and on the wizard (`@fastify/rate-limit`).
 - **Change admin password**, which logs out all other sessions.
 - **`posh-samba reset-admin`** in the CLI from epic 02 (also run as `docker exec posh-samba reset-admin`): deletes `admin.json`, logs out all sessions and returns to setup mode.

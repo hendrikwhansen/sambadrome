@@ -33,6 +33,22 @@ describe("startup with empty volumes", () => {
     assert.equal(await stat("/run/posh-samba"), "64000:64000 750");
   });
 
+  it("locks down admin.json and session.key at every start", async () => {
+    const write = await stack.samba(
+      "sh",
+      "-c",
+      "cd /data/config && echo '{}' > admin.json && echo key > session.key && chmod 0644 admin.json session.key",
+    );
+    assert.equal(write.code, 0, write.stderr);
+    try {
+      await stack.restart();
+      assert.equal(await stat("/data/config/admin.json"), "64000:100 600");
+      assert.equal(await stat("/data/config/session.key"), "64000:100 600");
+    } finally {
+      await stack.samba("sh", "-c", "cd /data/config && unlink admin.json; unlink session.key");
+    }
+  });
+
   it("gives shareowner the configured IDs", async () => {
     assert.equal((await stack.samba("id", "-u", "shareowner")).stdout.trim(), "1234");
     assert.equal((await stack.samba("id", "-g", "shareowner")).stdout.trim(), "100");

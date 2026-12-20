@@ -40,6 +40,13 @@ if [ -f /data/config/config.json ] && [ ! -L /data/config/config.json ]; then
   chown -h "webui:$PGID" /data/config/config.json || true
   chmod 0640 /data/config/config.json || true
 fi
+# PGID must not read these two: with them, anyone could make a login for the web UI.
+for file in /data/config/admin.json /data/config/session.key; do
+  if [ -f "$file" ] && [ ! -L "$file" ]; then
+    chown -h "webui:$PGID" "$file" || true
+    chmod 0600 "$file" || true
+  fi
+done
 s6-setuidgid webui test -w /data/config ||
   fail "the user webui (UID 64000) cannot write to /data/config. Check the owner and permissions of the folder on the host"
 

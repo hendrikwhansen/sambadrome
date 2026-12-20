@@ -1,9 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { open, readFile, rename, unlink } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { writeFileAtomic } from "./atomic-file.ts";
 import { CONFIG_VERSION, type Config, configSchema, emptyConfig, formatIssues } from "./schema.ts";
 
-/** config.json exists but cannot be used, or cannot be read or written. */
+/** A file in /data/config exists but cannot be used, or cannot be read or written. */
 export class ConfigError extends Error {
   readonly file: string;
   readonly reason: string;
@@ -16,16 +16,14 @@ export class ConfigError extends Error {
   }
 }
 
-function errorCode(error: unknown): string | undefined {
+export function errorCode(error: unknown): string | undefined {
   return error instanceof Error && "code" in error ? String(error.code) : undefined;
 }
 
 export class ConfigStore {
   readonly file: string;
-  readonly #dir: string;
 
   constructor(dir: string) {
-    this.#dir = dir;
     this.file = join(dir, "config.json");
   }
 
@@ -51,23 +49,13 @@ export class ConfigStore {
     if (!result.success) {
       throw new ConfigError(this.file, `refusing to write: ${formatIssues(result.error)}`);
     }
-    const temporary = join(this.#dir, `.config.json.${randomUUID()}.tmp`);
     try {
-      const handle = await open(temporary, "wx", 0o640);
-      try {
-        await handle.writeFile(`${JSON.stringify(result.data, null, 2)}\n`);
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
-      await rename(temporary, this.file);
+      await writeFileAtomic(this.file, `${JSON.stringify(result.data, null, 2)}\n`, 0o640);
     } catch (error) {
-      await unlink(temporary).catch(() => {});
       throw new ConfigError(this.file, `cannot be written (${errorCode(error) ?? error})`, {
         cause: error,
       });
     }
-    await this.#syncDir();
   }
 
   async #read(): Promise<string | undefined> {
@@ -102,17 +90,5 @@ export class ConfigStore {
       throw new ConfigError(this.file, `has invalid content: ${formatIssues(result.error)}`);
     }
     return result.data;
-  }
-
-  /** Makes the rename survive a power cut. Windows cannot sync a folder, so errors are ignored. */
-  async #syncDir(): Promise<void> {
-    try {
-      const handle = await open(this.#dir, "r");
-      try {
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
-    } catch {}
   }
 }

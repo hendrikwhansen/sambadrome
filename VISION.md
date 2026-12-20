@@ -197,7 +197,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 - Share names and user names are unique without regard to case, because SMB treats them that way.
 - Unknown fields, users in `access` that do not exist, and a higher `version` make the file invalid. The container then stops with an error and leaves the file as it is.
 - **Passwords are never stored in `config.json`.** They exist only as hashes in Samba's `passdb.tdb`.
-- The admin login is stored separately in `/data/config/admin.json` as a scrypt hash.
+- The admin login is stored separately in `/data/config/admin.json`. It has a version, the scrypt hash and a random session ID that is new for every new password, and only `webui` can read it (mode 0600).
 
 ### From data model to smb.conf
 
