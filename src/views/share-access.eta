@@ -29,7 +29,7 @@ const action = `/shares/${it.share.name}/access`;
 <%~ include("./change", it) %>
 <input type="hidden" name="user" value="<%= user %>">
 <input type="hidden" name="level" value="<%= level === "rw" ? "r" : "rw" %>">
-<button type="submit" id="change-<%= user %>" class="secondary" aria-label="Change <%= user %> to <%= other %>">Change to <%= other %></button>
+<button type="submit" id="change-<%= user %>" class="secondary" aria-label="Change to <%= other %> for <%= user %>">Change to <%= other %></button>
 </form>
 </td>
 <td>

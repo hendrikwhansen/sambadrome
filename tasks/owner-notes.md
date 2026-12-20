@@ -21,7 +21,6 @@ Open items for the owner:
 
 - **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 04 is unticked.
 - **Not verified:** connecting from a Windows client, and checking the pages by hand in a real browser. The Windows item in epic 04 is unticked.
-- **Open low finding:** 04.7 F1, the aria-label of the access switch button does not contain its visible text "Change to ..." (`src/views/share-access.eta`).
 - `smbctl` and the sudoers rule were not changed in this epic.
 - Every task passed review in one round. No assumptions, disagreements or rulings were recorded.
 - Final state on 20ade91 as reported by 04.8: lint, typecheck, unit tests (438 passed, 1 skipped on Windows), image build, smoke test and integration tests (167 passed) pass.
@@ -133,6 +132,7 @@ Open items for the owner:
 | 04.6 | done | 6341f6e | 1 |
 | 04.7 | done | cb8c601 | 1 |
 | 04.8 | done | 20ade91 | 1 |
+| 04.9 | in progress | | |
 
 ## Orchestration
 
@@ -384,11 +384,16 @@ Open items for the owner:
 
 [note] Implemented as planned using the given code. Lint, typecheck, unit tests (439, 438 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass.
 [review] Review 1: lint, typecheck, unit tests (439, 438 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. One low finding (F1: aria-label of the switch button does not contain its visible text).
-[open low] F1: aria-label of the switch button does not contain its visible text "Change to ..." (src/views/share-access.eta)
+[closed, fixed in 04.9] F1: aria-label of the switch button does not contain its visible text "Change to ..." (src/views/share-access.eta)
 [note] Recorded, awaiting commit.
 - [note] 04.7: push failed, no git remote configured; commit cb8c601 is local.
 
 ## Task 04.8
 
 [review] Review 1: lint, typecheck, unit tests (439, 438 passed, 1 skipped on Windows), image build, smoke test and integration tests (167 passed, 12 in management.test.ts) pass; all acceptance criteria met, code and docs match the plan. No findings.
+[note] Recorded, awaiting commit.
+
+## Task 04.9
+
+[review] Review 1: lint, typecheck and unit tests (439, 438 passed, 1 skipped on Windows) pass; the new test fails with the old aria-label; all acceptance criteria met. No findings.
 [note] Recorded, awaiting commit.

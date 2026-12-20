@@ -398,6 +398,19 @@ describe("the access list", () => {
       assert.equal(button("change-alice"), "Change to read");
       assert.equal(button("change-tv"), "Change to read/write");
       assert.equal(button("remove-alice"), "Remove");
+      for (const [id, user] of [
+        ["change-alice", "alice"],
+        ["change-tv", "tv"],
+        ["remove-alice", "alice"],
+        ["remove-tv", "tv"],
+      ]) {
+        const label = new RegExp(`id="${id}"[^>]*aria-label="(.*?)"`).exec(body)?.[1] ?? "";
+        assert.ok(
+          label.startsWith(button(id) ?? "\0"),
+          `${id}: label "${label}" starts with the visible text`,
+        );
+        assert.ok(label.includes(user), `${id}: label "${label}" names the user`);
+      }
       const levels = [...body.matchAll(/name="user" value="(.*?)">\s*<input[^>]* value="(.*?)">/g)];
       assert.deepEqual(
         levels.map((match) => match.slice(1)),
