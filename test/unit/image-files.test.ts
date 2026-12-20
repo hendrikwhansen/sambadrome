@@ -128,6 +128,11 @@ test("posh-samba starts with the right interpreter and is made executable", () =
   assert.ok(dockerfile.includes("/usr/local/bin/posh-samba"));
 });
 
+test("reset-admin starts with the right interpreter and is made executable", () => {
+  assert.ok(read("rootfs/usr/local/bin/reset-admin").startsWith("#!/bin/sh\n"));
+  assert.ok(dockerfile.includes("/usr/local/bin/reset-admin"));
+});
+
 test("the webui service runs as webui and starts after init-samba", () => {
   const dir = "rootfs/etc/s6-overlay/s6-rc.d/webui";
   const run = read(`${dir}/run`);

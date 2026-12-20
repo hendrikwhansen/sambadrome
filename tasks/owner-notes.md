@@ -75,8 +75,8 @@ Open items for the owner:
 | 03.5 | done | 6e12099 | 2 |
 | 03.6 | done | 1413296 | 2 |
 | 03.7 | done | f7e6253 | 1 |
-| 03.8 | in progress | | |
-| 03.9 | pending | | |
+| 03.8 | done | 65a182d | 1 |
+| 03.9 | in progress | | |
 | 03.10 | pending | | |
 
 ## Orchestration
@@ -266,4 +266,10 @@ Open items for the owner:
 
 [note] Implemented as planned using the given code. Lint, typecheck, unit tests (326 passed, 1 skipped on Windows), image build and smoke test pass.
 [open low] F1: the name of the test "blocks the form after 10 wrong passwords, but not the browser or the limit for everyone" promises coverage of the limit for everyone that is not there (test/unit/routes/account.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 03.9
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (334 passed, 1 skipped on Windows), image build, smoke test and integration tests (146 passed) pass.
+[assumption] Line endings of edited files were kept as LF; `npm run format` fixed the wrapped `waitFor` signature.
 [note] Recorded, awaiting commit.

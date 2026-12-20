@@ -38,6 +38,7 @@ RUN chmod -R a=rX,u+w /app \
       /etc/s6-overlay/scripts/init-samba \
       /usr/local/bin/smbctl \
       /usr/local/bin/posh-samba \
+      /usr/local/bin/reset-admin \
  && chmod 0440 /etc/sudoers.d/webui
 
 # Stop the container if a service or init step fails to start.

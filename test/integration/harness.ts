@@ -22,7 +22,11 @@ function docker(args: readonly string[], stdin = ""): Promise<Result> {
   });
 }
 
-async function waitFor(what: string, check: () => Promise<boolean>, seconds = 60): Promise<void> {
+export async function waitFor(
+  what: string,
+  check: () => Promise<boolean>,
+  seconds = 60,
+): Promise<void> {
   const deadline = Date.now() + seconds * 1000;
   while (!(await check())) {
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);

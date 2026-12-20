@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
+import { AdminStore } from "../../../src/auth/admin-store.ts";
 import { run } from "../../../src/cli/run.ts";
 import type { Config } from "../../../src/config/schema.ts";
 import { ServiceError } from "../../../src/errors.ts";
@@ -35,12 +38,15 @@ async function cli(
   check: (outcome: Outcome) => Promise<void> | void,
   password: () => Promise<string> = async () => "secret123",
   start: Config = initial,
+  prepare: (ctx: TestContext) => Promise<void> = async () => {},
 ): Promise<void> {
   const ctx = await context(start);
   try {
     ctx.output("share-mkdir", "created 1000:1000 775 ok\n");
     const outcome = { stdout: [], stderr: [], passwordReads: 0, ctx } as unknown as Outcome;
+    await prepare(ctx);
     outcome.code = await run(argv, {
+      admin: new AdminStore(ctx.dir, ctx.lock),
       service: ctx,
       readPassword: () => {
         outcome.passwordReads++;
@@ -167,6 +173,7 @@ test("share add with a folder of another owner warns and returns 0", async () =>
     ctx.output("share-mkdir", "exists 0:0 755 no-access\n");
     const stderr: string[] = [];
     const code = await run(["share", "add", "Old", "--path=-rf"], {
+      admin: new AdminStore(ctx.dir, ctx.lock),
       service: ctx,
       readPassword: async () => "",
       stdout: () => {},
@@ -201,6 +208,7 @@ test("share edit with --visible and --writable reverses the switches", async () 
   });
   try {
     const code = await run(["share", "edit", "Data", "--visible", "--writable"], {
+      admin: new AdminStore(ctx.dir, ctx.lock),
       service: ctx,
       readPassword: async () => "",
       stdout: () => {},
@@ -333,4 +341,90 @@ test("the full help lists every command", () =>
     ]) {
       assert.ok(text.includes(`posh-samba ${name}`), name);
     }
+  }));
+
+const adminFile = (ctx: TestContext): string => join(ctx.dir, "admin.json");
+const exists = (path: string): Promise<boolean> =>
+  readFile(path).then(
+    () => true,
+    () => false,
+  );
+const withAdmin = async (ctx: TestContext): Promise<void> => {
+  await new AdminStore(ctx.dir, ctx.lock).create("secret123");
+};
+
+test("reset-admin deletes the admin password and touches nothing else", async () => {
+  let before = "";
+  await cli(
+    ["reset-admin"],
+    async ({ code, stdout, stderr, ctx }) => {
+      assert.equal(code, 0);
+      assert.equal(stdout.length, 1);
+      assert.match(stdout[0] ?? "", /^The admin password was deleted\./);
+      assert.deepEqual(stderr, []);
+      assert.equal(await exists(adminFile(ctx)), false);
+      assert.deepEqual(ctx.commands(), []);
+      assert.equal(await readFile(join(ctx.dir, "config.json"), "utf8"), before);
+    },
+    undefined,
+    initial,
+    async (ctx) => {
+      await withAdmin(ctx);
+      before = await readFile(join(ctx.dir, "config.json"), "utf8");
+    },
+  );
+});
+
+test("reset-admin without an admin password changes nothing and returns 0", () =>
+  cli(["reset-admin"], ({ code, stdout }) => {
+    assert.equal(code, 0);
+    assert.match(stdout[0] ?? "", /^There is no admin password\./);
+  }));
+
+test("reset-admin deletes a damaged admin.json", () =>
+  cli(
+    ["reset-admin"],
+    async ({ code, ctx }) => {
+      assert.equal(code, 0);
+      assert.equal(await exists(adminFile(ctx)), false);
+    },
+    undefined,
+    initial,
+    (ctx) => writeFile(adminFile(ctx), "{"),
+  ));
+
+for (const argv of [
+  ["reset-admin", "now"],
+  ["reset-admin", "--path", "x"],
+]) {
+  test(`${argv.join(" ")} is wrong usage and deletes nothing`, () =>
+    cli(
+      argv,
+      async ({ code, ctx }) => {
+        assert.equal(code, 2);
+        assert.equal(await exists(adminFile(ctx)), true);
+      },
+      undefined,
+      initial,
+      withAdmin,
+    ));
+}
+
+test("reset-admin --help prints the usage, returns 0 and deletes nothing", () =>
+  cli(
+    ["reset-admin", "--help"],
+    async ({ code, stdout, ctx }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /^Usage: posh-samba reset-admin\n/);
+      assert.equal(await exists(adminFile(ctx)), true);
+    },
+    undefined,
+    initial,
+    withAdmin,
+  ));
+
+test("--help lists reset-admin", () =>
+  cli(["--help"], ({ code, stdout }) => {
+    assert.equal(code, 0);
+    assert.match(stdout[0] ?? "", /posh-samba reset-admin\n/);
   }));

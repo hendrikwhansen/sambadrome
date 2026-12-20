@@ -163,6 +163,7 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 - `user list|add|passwd|enable|disable|del`
 - `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden` and `--read-only`; `share edit` changes only the comment, visible/hidden and read-only/writable.
 - `access grant|revoke`
+- `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). It is the only command of one word, and `docker exec posh-samba reset-admin` works as well.
 
 It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. Deleting does not ask for confirmation, so the commands work in scripts.
 
@@ -311,7 +312,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── etc/sudoers.d/webui
 │   └── usr/local/bin/
 │       ├── smbctl
-│       └── posh-samba           # starts src/cli.ts as webui
+│       ├── posh-samba           # starts src/cli.ts as webui
+│       └── reset-admin          # short for posh-samba reset-admin
 ├── src/
 │   ├── server.ts                # starts the web server
 │   ├── app.ts                   # builds the web server
@@ -370,7 +372,7 @@ The password can only be reset by someone with access to the server:
 docker exec posh-samba reset-admin
 ```
 
-The command deletes `admin.json`, logs out all sessions and puts posh-samba back into setup mode with a new setup token in the log. Shares, users and SMB passwords are not touched.
+The command deletes `admin.json`, logs out all sessions and puts posh-samba back into setup mode with a new setup token in the log. `docker exec posh-samba posh-samba reset-admin` does the same. It also helps when `admin.json` is damaged. Shares, users and SMB passwords are not touched, and connected SMB clients are not affected.
 
 ### TLS
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { Stack } from "./harness.ts";
+import { Stack, waitFor } from "./harness.ts";
 
 const stack = new Stack();
 
@@ -27,6 +27,7 @@ describe("posh-samba CLI", () => {
       "share del",
       "access grant",
       "access revoke",
+      "reset-admin",
     ]) {
       assert.ok(result.stdout.includes(`posh-samba ${name}`), name);
     }
@@ -88,5 +89,32 @@ describe("posh-samba CLI", () => {
     assert.match(result.stderr, /warning: .*sudo chown -R 1234:100 '\.\/rootdir'/s);
     const owner = await stack.samba("stat", "-c", "%u:%g", "/shares/rootdir");
     assert.equal(owner.stdout.trim(), "0:0");
+  });
+
+  it("reset-admin deletes a damaged admin.json and the setup token is logged again", async () => {
+    const damaged = await stack.samba(
+      "sh",
+      "-c",
+      "echo '{' > /data/config/admin.json && chown webui /data/config/admin.json",
+    );
+    assert.equal(damaged.code, 0, damaged.stderr);
+    await waitFor("the web UI to close", async () =>
+      (await stack.logs()).includes("the web UI is closed"),
+    );
+    const config = await stack.samba("cat", "/data/config/config.json");
+    const tokens = async () => (await stack.logs()).split("posh-samba: setup token:").length - 1;
+    const before = await tokens();
+
+    const reset = await stack.samba("reset-admin");
+    assert.equal(reset.code, 0, reset.stderr);
+    assert.match(reset.stdout, /^The admin password was deleted\./);
+    const gone = await stack.samba("test", "-e", "/data/config/admin.json");
+    assert.equal(gone.code, 1);
+    assert.equal((await stack.samba("cat", "/data/config/config.json")).stdout, config.stdout);
+    await waitFor("a new setup token", async () => (await tokens()) > before, 10);
+
+    const again = await stack.samba("posh-samba", "reset-admin");
+    assert.equal(again.code, 0, again.stderr);
+    assert.match(again.stdout, /^There is no admin password\./);
   });
 });

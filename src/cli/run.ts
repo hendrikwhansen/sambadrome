@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import type { AdminStore } from "../auth/admin-store.ts";
 import type { AccessLevel } from "../config/schema.ts";
 import { messageOf } from "../errors.ts";
 import type { Notice } from "../samba/notices.ts";
@@ -8,6 +9,7 @@ import { addUser, changePassword, deleteUser, setUserEnabled } from "../samba/us
 import { noticeText, shareTable, userTable } from "./output.ts";
 
 export interface CliContext {
+  admin: AdminStore;
   service: ServiceContext;
   readPassword: () => Promise<string>;
   stdout: (text: string) => void;
@@ -190,6 +192,18 @@ const COMMANDS: Record<string, Command> = {
         `User '${user}' has no access to '${share}'.`,
       ),
   },
+  "reset-admin": {
+    usage: "",
+    summary: "Delete the web UI's admin password, log out everyone and start the setup again",
+    arguments: 0,
+    options: [],
+    run: async (ctx) => {
+      const removed = await ctx.admin.remove();
+      ctx.stdout(
+        `${removed ? "The admin password was deleted." : "There is no admin password."} Open the web UI to set a new one. The setup token is in the container's log.`,
+      );
+    },
+  },
 };
 
 const usageLine = (name: string, command: Command): string =>
@@ -204,7 +218,9 @@ function help(group = ""): string {
 
 /** Runs one command and returns the exit code: 0 done, 1 failed, 2 wrong usage. */
 export async function run(argv: readonly string[], ctx: CliContext): Promise<number> {
-  const name = argv.slice(0, 2).join(" ");
+  // Every command is two words, except reset-admin.
+  const words = argv[0] === "reset-admin" ? 1 : 2;
+  const name = argv.slice(0, words).join(" ");
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (command === undefined) {
     const group = ["user", "share", "access"].find((candidate) => candidate === argv[0]);
@@ -214,7 +230,7 @@ export async function run(argv: readonly string[], ctx: CliContext): Promise<num
     return asked ? 0 : 2;
   }
   try {
-    const { values, positionals } = parse(argv.slice(2), command);
+    const { values, positionals } = parse(argv.slice(words), command);
     if (values.help) {
       ctx.stdout(`Usage: ${usageLine(name, command)}\n${command.summary}.`);
       return 0;
