@@ -2,6 +2,36 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { readSettings } from "../../src/settings.ts";
 
+describe("WEBUI_URL", () => {
+  it("accepts an origin and drops the last slash", () => {
+    for (const [given, stored] of [
+      ["http://192.168.1.10:8445", "http://192.168.1.10:8445"],
+      ["https://nas.example.com/", "https://nas.example.com"],
+      ["http://[fd00::1]:8445", "http://[fd00::1]:8445"],
+    ] as const) {
+      assert.equal(readSettings({ WEBUI_URL: given }).url, stored);
+    }
+  });
+
+  for (const bad of [
+    "http://:8445",
+    "nas",
+    "nas:8445",
+    "ftp://nas",
+    "http://nas/samba",
+    "http://nas/?a",
+    "http://nas/#a",
+    "http://user:secret@nas",
+  ]) {
+    it(`refuses '${bad}'`, () => {
+      assert.throws(
+        () => readSettings({ WEBUI_URL: bad }),
+        (error: Error) => /WEBUI_URL/.test(error.message) && !error.message.includes("secret"),
+      );
+    });
+  }
+});
+
 describe("readSettings", () => {
   it("uses the defaults without variables", () => {
     assert.deepEqual(readSettings({}), {
@@ -10,6 +40,7 @@ describe("readSettings", () => {
       sessionIdleMinutes: 60,
       sessionMaxMinutes: 720,
       trustedProxy: undefined,
+      url: undefined,
     });
   });
 
@@ -27,6 +58,7 @@ describe("readSettings", () => {
         sessionIdleMinutes: 60,
         sessionMaxMinutes: 720,
         trustedProxy: undefined,
+        url: undefined,
       },
     );
   });

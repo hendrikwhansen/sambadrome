@@ -11,6 +11,8 @@ export interface Settings {
   sessionMaxMinutes: number;
   /** The reverse proxy's address or network. Only its word is taken for who the visitor is. */
   trustedProxy: string | undefined;
+  /** Where the web UI is reached, such as "http://192.168.1.10:8445". Only used in the log. */
+  url: string | undefined;
 }
 
 const THIRTY_DAYS = 30 * 24 * 60;
@@ -51,6 +53,19 @@ function proxyNetwork(env: Environment): string | undefined {
   );
 }
 
+function webuiUrl(env: Environment): string | undefined {
+  const text = env.WEBUI_URL;
+  if (!text) return undefined;
+  const url = URL.canParse(text) ? new URL(text) : undefined;
+  // Nothing may follow the host and port, and no user name may come before them.
+  if (url && /^https?:$/.test(url.protocol) && [url.origin, `${url.origin}/`].includes(url.href)) {
+    return url.origin;
+  }
+  throw new Error(
+    "WEBUI_URL must be http:// or https:// with a host and an optional port, such as http://192.168.1.10:8445. Is LAN_IP set?",
+  );
+}
+
 /** Throws on the first value that cannot be used. An empty value means the default. */
 export function readSettings(env: Environment): Settings {
   return {
@@ -68,5 +83,6 @@ export function readSettings(env: Environment): Settings {
       standard: 12 * 60,
     }),
     trustedProxy: proxyNetwork(env),
+    url: webuiUrl(env),
   };
 }

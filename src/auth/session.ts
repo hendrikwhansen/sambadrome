@@ -1,9 +1,9 @@
 import csrfProtection from "@fastify/csrf-protection";
 import secureSession from "@fastify/secure-session";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { messageOf } from "../errors.ts";
 import type { Settings } from "../settings.ts";
-import type { Admin, AdminStore } from "./admin-store.ts";
+import type { Admin } from "./admin-store.ts";
+import type { SetupMode } from "./setup-mode.ts";
 
 declare module "@fastify/secure-session" {
   interface SessionData {
@@ -16,9 +16,10 @@ declare module "fastify" {
   interface FastifyContextConfig {
     /**
      * Who may use a route. Left out: only the logged-in administrator.
-     * "guest": only those who are not logged in. "public": everyone, without a session.
+     * "guest": only those who are not logged in. "setup": everyone, but
+     * only in setup mode. "public": everyone, without a session.
      */
-    access?: "guest" | "public";
+    access?: "guest" | "setup" | "public";
   }
   interface FastifyRequest {
     /** The content of admin.json when the request comes from the logged-in administrator. */
@@ -28,7 +29,7 @@ declare module "fastify" {
 
 interface SessionOptions {
   settings: Settings;
-  admin: AdminStore;
+  setup: SetupMode;
   key: Buffer;
 }
 
@@ -57,22 +58,24 @@ export async function addSessions(app: FastifyInstance, options: SessionOptions)
     request.session.options({ secure: request.protocol === "https" });
     let admin: Admin | undefined;
     try {
-      admin = await options.admin.load();
-    } catch (error) {
-      request.log.error(messageOf(error));
+      admin = await options.setup.check();
+    } catch {
       return reply.code(503).page("closed");
     }
-    if (admin === undefined) return reply.code(503).page("not-set-up");
-    if (isLoggedIn(request, admin)) {
+    if (admin === undefined) {
+      if (access !== "setup") return sendTo("/setup", request, reply);
+      request.session.touch();
+    } else if (isLoggedIn(request, admin)) {
       request.admin = admin;
       // Sends a new cookie, which starts the idle time over.
       request.session.touch();
       if (access === "guest") return reply.redirect("/", 303);
+      if (access === "setup") return reply.code(404).page("not-found");
     } else if (access === "guest") {
       // A visitor has a session too. It holds the CSRF secret of the form.
       request.session.touch();
     } else {
-      return toLogin(request, reply);
+      return sendTo("/login", request, reply);
     }
   });
 
@@ -88,8 +91,8 @@ export function logIn(request: FastifyRequest, admin: Admin): void {
   request.session.set("login", { id: admin.sessionId, at: Date.now() });
 }
 
-function toLogin(request: FastifyRequest, reply: FastifyReply): FastifyReply {
-  // htmx would put the login page into a part of the page it came from.
-  if (request.headers["hx-request"]) return reply.code(401).header("hx-redirect", "/login").send();
-  return reply.redirect("/login", 303);
+function sendTo(url: string, request: FastifyRequest, reply: FastifyReply): FastifyReply {
+  // htmx would put the new page into a part of the page it came from.
+  if (request.headers["hx-request"]) return reply.code(401).header("hx-redirect", url).send();
+  return reply.redirect(url, 303);
 }

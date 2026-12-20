@@ -2,7 +2,12 @@ import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 
 import type { AdminStore } from "./auth/admin-store.ts";
 import { createAttempts } from "./auth/attempts.ts";
 import { addSessions } from "./auth/session.ts";
+import type { SetupMode } from "./auth/setup-mode.ts";
+import { ConfigError } from "./config/store.ts";
+import { ServiceError } from "./errors.ts";
+import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
+import { setupRoutes } from "./routes/setup.ts";
 import { staticRoutes } from "./routes/static.ts";
 import type { Settings } from "./settings.ts";
 import { addViews } from "./views.ts";
@@ -16,6 +21,7 @@ declare module "fastify" {
 
 export interface AppOptions {
   settings: Settings;
+  setup: SetupMode;
   admin: AdminStore;
   /** Encrypts the session cookies. 32 bytes. */
   sessionKey: Buffer;
@@ -91,7 +97,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   addViews(app);
   await addSessions(app, {
     settings: options.settings,
-    admin: options.admin,
+    setup: options.setup,
     key: options.sessionKey,
   });
   const attempts = await createAttempts(app);
@@ -101,11 +107,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     // Only the CSRF check answers 403.
     if (status === 403) return reply.code(403).page("expired");
     if (status >= 400 && status < 500) return reply.code(status).page("refused", { status });
+    if (error instanceof ServiceError || error instanceof ConfigError) {
+      request.log.warn(error.message);
+      const conflict = error instanceof ServiceError && error.code === "conflict";
+      return reply.code(conflict ? 409 : 500).page("failed", { reason: sentence(error.message) });
+    }
     request.log.error({ err: error }, "the request failed");
     return reply.code(500).page("failed");
   });
 
   staticRoutes(app);
+  setupRoutes(app, { setup: options.setup, attempts });
   loginRoutes(app, { admin: options.admin, attempts });
   app.get("/", (_request, reply) => reply.page("home"));
   return app;

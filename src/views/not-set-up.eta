@@ -1,2 +1,0 @@
-<% layout("./layout", { title: "Not set up" }) %>
-<p>The web UI has no admin password yet.</p>

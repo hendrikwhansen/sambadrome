@@ -1,0 +1,10 @@
+<% layout("./layout", { title: "Set up posh-samba", narrow: true, error: it.error }) %>
+<p>Choose the password for the administrator. The setup token shows that you have access to the server. It is in the container's log:</p>
+<pre><code>docker logs posh-samba</code></pre>
+<form method="post" action="/setup">
+<%~ include("./csrf", it) %>
+<%~ include("./field", { name: "token", label: "Setup token", type: "text", value: it.token, autocomplete: "off", error: it.errors?.token }) %>
+<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true }) %>
+<%~ include("./new-password", it) %>
+<button type="submit">Set the password</button>
+</form>

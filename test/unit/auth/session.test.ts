@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, it, mock } from "node:test";
 import { buildApp } from "../../../src/app.ts";
 import { loadSessionKey } from "../../../src/auth/session-key.ts";
+import { SetupMode } from "../../../src/auth/setup-mode.ts";
 import { readSettings } from "../../../src/settings.ts";
 import { Browser, PASSWORD, withWeb } from "../web.ts";
 
@@ -210,7 +211,12 @@ describe("restart and password change", () => {
       const browser = new Browser(app);
       await browser.logIn();
       const build = async (key: Buffer) =>
-        buildApp({ settings: readSettings({}), admin, sessionKey: key });
+        buildApp({
+          settings: readSettings({}),
+          setup: new SetupMode({ admin, log: () => {} }),
+          admin,
+          sessionKey: key,
+        });
       const same = await build(await loadSessionKey(dir));
       const other = await build(Buffer.alloc(32, 1));
       try {
@@ -245,8 +251,8 @@ describe("restart and password change", () => {
       await browser.logIn();
       await admin.remove();
       const page = await browser.get("/");
-      assert.equal(page.status, 503);
-      assert.match(page.body, /no admin password yet/);
+      assert.equal(page.status, 303);
+      assert.equal(page.location, "/setup");
     });
   });
 });
@@ -267,12 +273,12 @@ describe("admin.json that cannot be used", () => {
     });
   });
 
-  it("answers 503 without an admin.json", async () => {
+  it("redirects to /setup without an admin.json", async () => {
     await withWeb(
       async ({ app }) => {
         const page = await new Browser(app).get("/");
-        assert.equal(page.status, 503);
-        assert.match(page.body, /no admin password yet/);
+        assert.equal(page.status, 303);
+        assert.equal(page.location, "/setup");
       },
       { password: null },
     );

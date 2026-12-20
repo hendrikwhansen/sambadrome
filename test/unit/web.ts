@@ -5,6 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app.ts";
 import { AdminStore } from "../../src/auth/admin-store.ts";
 import { loadSessionKey } from "../../src/auth/session-key.ts";
+import { SetupMode } from "../../src/auth/setup-mode.ts";
 import { FileLock } from "../../src/config/lock.ts";
 import { readSettings } from "../../src/settings.ts";
 
@@ -26,10 +27,17 @@ export async function withWeb(
   const dir = await mkdtemp(join(tmpdir(), "posh-samba-web-"));
   try {
     const lines: string[] = [];
+    const settings = readSettings(options.env ?? {});
     const admin = new AdminStore(dir, new FileLock(dir));
     if (options.password !== null) await admin.create(options.password ?? PASSWORD);
+    const setup = new SetupMode({
+      admin,
+      log: (line) => lines.push(`${line}\n`),
+      url: settings.url,
+    });
     const app = await buildApp({
-      settings: readSettings(options.env ?? {}),
+      setup,
+      settings,
       admin,
       sessionKey: await loadSessionKey(dir),
       log: { write: (line) => lines.push(line) },

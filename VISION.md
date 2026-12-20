@@ -348,11 +348,11 @@ Every page and action in the web UI requires login, except the login page itself
 There is no default password and no admin password in environment variables or Docker secrets. The admin password is set in a wizard the first time the web UI is opened:
 
 1. When the container starts and `admin.json` does not exist, posh-samba is in **setup mode**. Every page redirects to `/setup`.
-2. The container generates a random **setup token** and writes it to its log together with the setup URL. The administrator reads it with `docker logs posh-samba`.
+2. The container generates a random **setup token** and writes it to its log together with the setup URL. The administrator reads it with `docker logs posh-samba`. The environment variable `WEBUI_URL` (optional, such as `http://192.168.1.10:8445`) is only used for this: the log then shows a clickable link, and otherwise a general text.
 3. The wizard asks for the setup token and the new admin password (twice, at least 12 characters).
 4. When the wizard completes, the password is saved as a scrypt hash in `admin.json`, the token stops working and the administrator is logged in.
 
-The setup token makes sure that only someone with access to the server's Docker log can claim a new installation. Without it, anyone on the network who opened the URL first could set the admin password. A new token is generated on each restart until setup is completed, and attempts are rate limited like the login.
+The setup token makes sure that only someone with access to the server's Docker log can claim a new installation. Without it, anyone on the network who opened the URL first could set the admin password. A new token is generated on each restart until setup is completed, and also after `reset-admin`, which the web process notices within about a second. An `admin.json` that exists but cannot be read never starts the setup again: the web UI is closed with a message and the problem is logged, while Samba keeps running. Attempts are rate limited like the login.
 
 ### Sessions
 

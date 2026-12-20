@@ -100,4 +100,13 @@ webui_user="$(docker exec "$container" sh -c 'stat -c %U /proc/$(pgrep -f "[s]rc
 [ "$webui_user" = "webui" ] || fail "the web UI runs as '$webui_user', expected webui"
 echo "ok: the web UI answers and runs as webui"
 
+# 9. a new installation is in setup mode, with the token in the log
+location="$(docker exec "$container" node -e 'fetch("http://127.0.0.1:8080/", { redirect: "manual" }).then(
+  (response) => console.log(response.headers.get("location")),
+)' 2>&1)" || fail "could not ask the web UI: $location"
+[ "$location" = "/setup" ] || fail "the web UI redirects to '$location', expected /setup"
+docker logs "$container" 2>&1 | grep -E '^posh-samba: setup token: [0-9a-f]{32}$' >/dev/null ||
+  fail "the setup token is not in the log"
+echo "ok: the web UI is in setup mode"
+
 echo "Smoke test passed: $image"

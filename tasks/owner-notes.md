@@ -72,8 +72,8 @@ Open items for the owner:
 | 03.2 | done | ff6a43b | 1 |
 | 03.3 | done | 837d7c0 | 2 |
 | 03.4 | done | dc2c3de | 1 |
-| 03.5 | in progress | | |
-| 03.6 | pending | | |
+| 03.5 | done | 6e12099 | 2 |
+| 03.6 | in progress | | |
 | 03.7 | pending | | |
 | 03.8 | pending | | |
 | 03.9 | pending | | |
@@ -90,6 +90,7 @@ Open items for the owner:
 - [note] The empty folder `rootfs/usr/local/bin/smbctl;S`, created during task 02.6, was removed after the run.
 
 - [note] Epic 03 run: there is still no git remote, so commits stay local and pushing is left to the owner.
+- [note] The integration tests were not run in tasks 03.2 and 03.5. The orchestrator built the image from 6e12099 and ran them: 145 passed.
 
 ## Task 01.1
 
@@ -241,4 +242,13 @@ Open items for the owner:
 [assumption] In the tests the `retry-after` header is compared as the string "900", as inject returns headers as strings.
 [review] Review 1: lint, typecheck, unit tests (286 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; the code does what the task asks. Two medium findings in the tests: F1, a login test needs a fast machine and fails with 2 CPUs; F2, no test notices when two of the three refunds of attempts are removed.
 [review] Review 2: lint, typecheck, unit tests (286 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. F1 and F2 are fixed: the login test also passes with 0.5 CPU, and removing any of the three refunds now makes a test fail. No open findings.
+[note] Recorded, awaiting commit.
+
+## Task 03.6
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (312 passed, 1 skipped on Windows), image build, smoke test (check 9) and integration tests (145 passed) pass.
+[assumption] The existing test in session.test.ts that builds extra apps now also passes a `SetupMode`.
+[review] Review 1: lint, typecheck, unit tests (312 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met, also tried against the built image. One medium finding: F1, the test of a claim and checks at the same time also passes without the protection it is meant to test. Three low ones (F2-F4).
+[review] Review 2: lint, typecheck, unit tests (312 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. F1, F3 and F4 are fixed: the test of a claim and a check at the same time now fails without the protection. One low finding is open: F2, no test notices when the wizard no longer gives attempts back.
+[open low] F2: no test notices when the wizard no longer gives attempts back (src/routes/setup.ts)
 [note] Recorded, awaiting commit.

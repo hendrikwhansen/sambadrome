@@ -26,7 +26,7 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
 - **Security headers:** CSP, `X-Content-Type-Options`, `Referrer-Policy` and `frame-ancestors 'none'`.
 - **Setup mode and the first-run wizard**, as in "First-run wizard" in VISION.md:
   - If `admin.json` does not exist, every page redirects to `/setup`.
-  - A random setup token is written to the log together with the setup URL. A new token is generated on each restart until setup is completed.
+  - A random setup token is written to the log together with the setup URL (from the optional `WEBUI_URL`). A new token is generated on each restart until setup is completed.
   - The wizard asks for the token and the password twice (at least 12 characters).
   - The password is saved as a scrypt hash in `admin.json`, the token stops working and the administrator is logged in.
 - **Login and sessions:**
