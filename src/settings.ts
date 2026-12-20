@@ -9,6 +9,8 @@ export interface Settings {
   sessionIdleMinutes: number;
   /** A session ends this long after the login, also when it is in use. */
   sessionMaxMinutes: number;
+  /** The reverse proxy's address or network. Only its word is taken for who the visitor is. */
+  trustedProxy: string | undefined;
 }
 
 const THIRTY_DAYS = 30 * 24 * 60;
@@ -34,6 +36,21 @@ function listenAddress(env: Environment): string {
   throw new Error(`WEBUI_ADDRESS must be an IP address, not '${address}'`);
 }
 
+function proxyNetwork(env: Environment): string | undefined {
+  const text = env.TRUSTED_PROXY;
+  if (!text) return undefined;
+  const [address = "", prefix, ...rest] = text.split("/");
+  const bits = isIP(address) === 4 ? 32 : 128;
+  // A prefix of 0 would trust everyone.
+  const validPrefix =
+    prefix === undefined || (/^[1-9]\d{0,2}$/.test(prefix) && Number(prefix) <= bits);
+  if (isIP(address) !== 0 && !address.includes("%") && validPrefix && rest.length === 0)
+    return text;
+  throw new Error(
+    `TRUSTED_PROXY must be one IP address or network, such as 172.20.0.0/16, not '${text}'`,
+  );
+}
+
 /** Throws on the first value that cannot be used. An empty value means the default. */
 export function readSettings(env: Environment): Settings {
   return {
@@ -50,5 +67,6 @@ export function readSettings(env: Environment): Settings {
       max: THIRTY_DAYS,
       standard: 12 * 60,
     }),
+    trustedProxy: proxyNetwork(env),
   };
 }

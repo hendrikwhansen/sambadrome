@@ -54,6 +54,7 @@ export async function addSessions(app: FastifyInstance, options: SessionOptions)
   app.addHook("onRequest", async (request, reply) => {
     const { access } = request.routeOptions.config ?? {};
     if (access === "public") return;
+    request.session.options({ secure: request.protocol === "https" });
     let admin: Admin | undefined;
     try {
       admin = await options.admin.load();

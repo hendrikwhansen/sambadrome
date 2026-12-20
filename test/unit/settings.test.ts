@@ -9,6 +9,7 @@ describe("readSettings", () => {
       port: 8080,
       sessionIdleMinutes: 60,
       sessionMaxMinutes: 720,
+      trustedProxy: undefined,
     });
   });
 
@@ -20,7 +21,13 @@ describe("readSettings", () => {
         SESSION_IDLE_MINUTES: "",
         SESSION_MAX_MINUTES: "",
       }),
-      { address: "0.0.0.0", port: 8080, sessionIdleMinutes: 60, sessionMaxMinutes: 720 },
+      {
+        address: "0.0.0.0",
+        port: 8080,
+        sessionIdleMinutes: 60,
+        sessionMaxMinutes: 720,
+        trustedProxy: undefined,
+      },
     );
   });
 
@@ -53,5 +60,30 @@ describe("readSettings", () => {
         assert.throws(() => readSettings({ [name]: value }), new RegExp(name));
       });
     }
+  }
+});
+
+describe("TRUSTED_PROXY", () => {
+  for (const value of ["172.20.0.5", "172.20.0.0/16", "fd00::/8", "::1"]) {
+    it(`accepts '${value}'`, () => {
+      assert.equal(readSettings({ TRUSTED_PROXY: value }).trustedProxy, value);
+    });
+  }
+
+  for (const value of [
+    "caddy",
+    "loopback",
+    "true",
+    "0.0.0.0/0",
+    "::/0",
+    "172.20.0.0/33",
+    "172.20.0.0/",
+    "172.20.0.0/255.255.0.0",
+    "1.2.3.4,1.2.3.5",
+    "fe80::1%eth0",
+  ]) {
+    it(`refuses '${value}'`, () => {
+      assert.throws(() => readSettings({ TRUSTED_PROXY: value }), /TRUSTED_PROXY/);
+    });
   }
 });

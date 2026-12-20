@@ -71,8 +71,8 @@ Open items for the owner:
 | 03.1 | done | 623a52e | 1 |
 | 03.2 | done | ff6a43b | 1 |
 | 03.3 | done | 837d7c0 | 2 |
-| 03.4 | in progress | | |
-| 03.5 | pending | | |
+| 03.4 | done | dc2c3de | 1 |
+| 03.5 | in progress | | |
 | 03.6 | pending | | |
 | 03.7 | pending | | |
 | 03.8 | pending | | |
@@ -233,4 +233,12 @@ Open items for the owner:
 [assumption] The tests in app.test.ts and views.test.ts check the log via `web.log()` instead of a line array.
 [review] Review 1: lint, typecheck, unit tests (261 passed, 1 skipped on Windows), image build and smoke test on amd64 and arm64, and integration tests (145 passed) pass. The session, CSRF and login checks were each removed in a copy, and the tests failed every time. One low finding: the idle test does not show the renewal its name promises.
 [open low] F1: the test "ends after the idle time and renews on use" passes without the renewal, because both cookies have expired when it checks them (test/unit/auth/session.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 03.5
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (286 passed, 1 skipped on Windows), image build and smoke test pass.
+[assumption] In the tests the `retry-after` header is compared as the string "900", as inject returns headers as strings.
+[review] Review 1: lint, typecheck, unit tests (286 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; the code does what the task asks. Two medium findings in the tests: F1, a login test needs a fast machine and fails with 2 CPUs; F2, no test notices when two of the three refunds of attempts are removed.
+[review] Review 2: lint, typecheck, unit tests (286 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. F1 and F2 are fixed: the login test also passes with 0.5 CPU, and removing any of the three refunds now makes a test fail. No open findings.
 [note] Recorded, awaiting commit.

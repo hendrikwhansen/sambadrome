@@ -28,6 +28,7 @@
 </header>
 <main class="container<%= it.narrow ? " narrow" : "" %>">
 <h1><%= it.title %></h1>
+<% if (it.error) { %><p role="alert"><strong><%= it.error %></strong></p><% } %>
 <%~ it.body %>
 </main>
 </body>

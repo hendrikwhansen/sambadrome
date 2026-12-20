@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "Log in", narrow: true }) %>
+<% layout("./layout", { title: "Log in", narrow: true, error: it.error }) %>
 <form method="post" action="/login">
 <%~ include("./csrf", it) %>
 <%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true }) %>

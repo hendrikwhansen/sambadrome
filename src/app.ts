@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, LogController } from "fastify";
 import type { AdminStore } from "./auth/admin-store.ts";
+import { createAttempts } from "./auth/attempts.ts";
 import { addSessions } from "./auth/session.ts";
 import { loginRoutes } from "./routes/login.ts";
 import { staticRoutes } from "./routes/static.ts";
@@ -52,6 +53,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         }
       : false,
     logController: new LogController({ disableRequestLogging: true }),
+    trustProxy: options.settings.trustedProxy ?? false,
     bodyLimit: 16 * 1024,
     // A URL that cannot be decoded reaches neither the hooks nor the error handler below.
     frameworkErrors: (_error, _request, reply: FastifyReply) =>
@@ -92,6 +94,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     admin: options.admin,
     key: options.sessionKey,
   });
+  const attempts = await createAttempts(app);
   app.setNotFoundHandler((_request, reply) => reply.code(404).page("not-found"));
   app.setErrorHandler<Error & { statusCode?: number }>((error, request, reply) => {
     const status = error.statusCode ?? 500;
@@ -103,7 +106,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   staticRoutes(app);
-  loginRoutes(app, options.admin);
+  loginRoutes(app, { admin: options.admin, attempts });
   app.get("/", (_request, reply) => reply.page("home"));
   return app;
 }

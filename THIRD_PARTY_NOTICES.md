@@ -11,7 +11,7 @@ The project's own code is MIT licensed (see `LICENSE`). The Docker image also co
 | sudo | ISC, with parts under other permissive licenses | Alpine package |
 | zod | MIT | npm package, in `/app/node_modules` |
 | Fastify and the npm packages it uses | MIT, ISC and BSD-3-Clause | npm packages, in `/app/node_modules` |
-| @fastify/secure-session, @fastify/csrf-protection and the npm packages they use | MIT, BSD-3-Clause, ISC and Apache-2.0 | npm packages, in `/app/node_modules` |
+| @fastify/secure-session, @fastify/csrf-protection, @fastify/rate-limit and the npm packages they use | MIT, BSD-3-Clause, ISC and Apache-2.0 | npm packages, in `/app/node_modules` |
 | sodium-native, with libsodium | MIT, libsodium ISC | npm package, in `/app/node_modules` |
 | Eta | MIT | npm package, in `/app/node_modules` |
 | Pico CSS | MIT | `/app/public` |

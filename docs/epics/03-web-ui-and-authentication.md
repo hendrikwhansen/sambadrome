@@ -18,6 +18,7 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
   - Fastify as the s6 service `webui`, running as the user `webui`.
   - Listen address and port are set by environment variables (default `0.0.0.0:8080` inside the container).
   - Structured logs to stdout, without secrets.
+  - `TRUSTED_PROXY` (optional, one IP address or network such as `172.20.0.0/16`): only requests from there are believed for the visitor address and HTTPS. Left out, nothing is trusted.
 - **Layout:**
   - Eta templates for the page layout, navigation and form fields with error messages.
   - Pico CSS and htmx are vendored into `public/` and served by the web server.
@@ -63,7 +64,7 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
 
 - UI language: settled, English only. The texts are written directly in the page templates in `src/views/`. Only short messages about a form that was just sent, and the error messages that the command line shows too, come from the code.
 - Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port? (Open question in VISION.md. Affects the defaults in `compose.example.yaml`.)
-- Should the rate limit lock out per IP address, globally, or both?
+- Rate limit: settled (D3). 10 failed attempts in 15 minutes from one address block that address, and 100 in total block new logins for everyone until the 15 minutes are over. Logged-in sessions are not affected and a restart clears the block. It applies to login, the wizard and changing the admin password.
 
 ## References
 
