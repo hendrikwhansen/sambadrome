@@ -4,7 +4,7 @@ A Docker image that runs Samba together with a small web UI for creating and man
 
 ## Status
 
-Work in progress. The web UI has setup, login and a dashboard. Shares and users are still managed on the command line, and their pages come next, see the [roadmap](VISION.md#roadmap).
+Work in progress. Users, shares and access are managed in the web UI or on the command line. Status and an audit log come next, see the [roadmap](VISION.md#roadmap).
 
 ## Documentation
 
@@ -62,15 +62,23 @@ docker compose up -d
 
 `docker compose` refuses to start without `LAN_IP`. Then run `docker logs posh-samba`, open the address it shows (`http://<LAN_IP>:8445/setup`), and set the admin password with the setup token from the log. See [The web UI](#the-web-ui).
 
-Shares and users are managed with the `posh-samba` command until their pages are in the web UI. Create a user, a share and access:
+Then, in the web UI:
+
+1. **Users**, "New user": create the user `alice` with a password.
+2. **Shares**, "New share": create the share `Data` with the folder `data`.
+3. On the page of the share that opens, give `alice` read/write access.
+
+Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/Data` on macOS and Linux (use your own `LAN_IP`). The files are in `./shares/data`. Every change takes effect at once, without a restart.
+
+### The command line
+
+The `posh-samba` command does the same as the web UI, for example in scripts:
 
 ```sh
 docker exec -it posh-samba posh-samba user add alice
 docker exec posh-samba posh-samba share add Data --path data --comment "Shared files"
 docker exec posh-samba posh-samba access grant Data alice rw
 ```
-
-Then connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/Data` on macOS and Linux (use your own `LAN_IP`). The files are in `./shares/data`.
 
 With `-it`, the command asks for the password twice. In a script, use `-i` and give the password as the first line on stdin, never as an argument:
 
@@ -84,6 +92,8 @@ printf '%s\n' "$PASSWORD" | docker exec -i posh-samba posh-samba user add alice
 
 The user name is `admin`. The password is set the first time the web UI is opened, with the setup token that the container writes to its log. A new token is written each time the container starts, until the password is set.
 
+- **Changed in the meantime:** if shares or users have been changed since a page was opened, in another tab or on the command line, the page refuses to save and asks you to load it again. Nothing is overwritten.
+- **Deleting a share** never deletes its folder or files. Delete them on the server if you do not need them.
 - **Forgotten password:** run `docker exec posh-samba reset-admin`. It deletes the admin password, logs everyone out and returns to setup mode with a new token in the log. Shares, users and connected clients are not touched.
 - **Limits:** 10 wrong passwords in 15 minutes from one address block that address, and 100 in total block new logins for everyone until the 15 minutes are over. Those who are already logged in are not affected, and restarting the container clears the block.
 - **A damaged `admin.json`:** the web UI is closed with a message, and Samba keeps running. Restore the file from a backup, or run `reset-admin`.
@@ -165,7 +175,7 @@ nas.example.com {
 
 ## Good to know
 
-- `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the command warns, and you fix it yourself with `sudo chown -R <PUID>:<PGID> shares/<folder>`.
+- `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the web UI and the command warn, and you fix it yourself with `sudo chown -R <PUID>:<PGID> shares/<folder>`.
 - When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, all connections to it are closed. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Clients normally reconnect by themselves.
 - A share's name and folder cannot be changed. Delete the share and create it again: the files stay, and access must be granted again.
 - `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart posh-samba` after you have edited it by hand. Do not edit `smb.conf`.

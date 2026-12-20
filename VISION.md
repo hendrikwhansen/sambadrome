@@ -53,7 +53,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 | Area | Feature |
 |---|---|
-| Shares | Create, edit (comment, visible/hidden, read-only), delete. Deleting removes only the definition, never data. |
+| Shares | Create, edit (comment, visible/hidden, read-only), delete. Deleting removes only the definition, never data: that is always done by hand on the server. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
 | Status | Is `smbd` running? Active connections and open files (via `smbstatus --json`). |
@@ -147,6 +147,13 @@ Samba keeps the old access on an open connection, so posh-samba closes it. Clien
 6. If step 5 fails, `config.json` is rolled back (with a new revision) and the error is shown in the UI. A folder created in step 2 stays.
 7. The action is written to the audit log.
 
+### Pages for users and shares
+
+- `/users` and `/shares` are lists with a button to create a new one. Each user and each share has a page of its own with its details and actions.
+- Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. Everything works without JavaScript.
+- Access is changed on the page of the share, one user at a time, and each click takes effect at once. htmx replaces only that part of the page.
+- An error that belongs to a field is shown next to it. Errors from `smbctl` and `testparm` are shown at the top of the page, and what was typed is kept, except passwords.
+
 ### At startup
 
 1. `init-samba` creates `shareowner` with `PUID`/`PGID` (default 1000) and the folders Samba needs, and sets the owner of `/data/config`.
@@ -158,7 +165,7 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 
 ### Command line
 
-`posh-samba` is a command inside the image that manages users, shares and access before (and next to) the web UI: `docker exec -it posh-samba posh-samba <command>`.
+`posh-samba` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it posh-samba posh-samba <command>`.
 
 - `user list|add|passwd|enable|disable|del`
 - `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden` and `--read-only`; `share edit` changes only the comment, visible/hidden and read-only/writable.
@@ -329,7 +336,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── samba/                   # service layer: users and shares, smb.conf, calls to smbctl
 │   ├── views.ts                 # renders the Eta templates
 │   ├── auth/                    # admin.json, password hashes, sessions, setup mode and login attempts
-│   ├── routes/                  # setup, login, dashboard, account and static files
+│   ├── routes/                  # setup, login, dashboard, users, shares, account and static files
 │   └── views/                   # Eta templates
 ├── public/                      # pico-<version>.min.css, htmx-<version>.min.js and app.css
 ├── test/
@@ -462,7 +469,6 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 ## Open questions
 
 - Should the image be able to serve TLS itself (for example with a self-signed certificate), or always rely on a reverse proxy?
-- Should deleting a share be able to delete its data, or should that always be done by hand?
 - Should the image also be mirrored to Docker Hub from v1.0, or only later?
 - For discovery: host networking or macvlan as the documented setup? Macvlan gives the container its own LAN address, but the host itself cannot reach it without extra setup.
 - If SFTP is added: how should SSH passwords be stored alongside Samba's, and should users get SSH keys instead?

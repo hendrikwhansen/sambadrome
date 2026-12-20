@@ -202,6 +202,7 @@ export class Browser {
   readonly #stack: Stack;
   readonly #jar = `/tmp/${randomUUID()}.jar`;
   #csrf = "";
+  #revision = "";
 
   constructor(stack: Stack) {
     this.#stack = stack;
@@ -211,9 +212,13 @@ export class Browser {
     return this.#curl(path);
   }
 
-  /** Sends a form with the CSRF token of the last page, unless `_csrf` is given. */
+  /** Sends a form with the CSRF token and the revision of the last page, unless they are given. */
   post(path: string, fields: Record<string, string> = {}): Promise<Page> {
-    const body = new URLSearchParams({ _csrf: this.#csrf, ...fields }).toString();
+    const body = new URLSearchParams({
+      _csrf: this.#csrf,
+      revision: this.#revision,
+      ...fields,
+    }).toString();
     return this.#curl(path, "--data-raw", body);
   }
 
@@ -227,6 +232,7 @@ export class Browser {
     const body = result.stdout.slice(end + 4);
     const header = (name: string) => new RegExp(`^${name}: (.*?)\r?$`, "im").exec(head)?.[1] ?? "";
     this.#csrf = /name="_csrf" value="([^"]+)"/.exec(body)?.[1] ?? this.#csrf;
+    this.#revision = /name="revision" value="([^"]*)"/.exec(body)?.[1] ?? this.#revision;
     return {
       status: Number(head.split(" ", 2)[1]),
       location: header("location"),

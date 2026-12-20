@@ -34,22 +34,25 @@ Let the administrator manage everything in the browser: users, shares and who ha
 
 ## Out of scope
 
-- Deleting a share's data from the UI. The data folder is always kept (see the open question below).
+- Deleting a share's data from the UI. The data folder is always kept.
 - Status and audit log (epic 05).
 - Several administrators.
 
 ## Done when
 
-- [ ] All actions above work in the browser and take effect without restarting the container.
-- [ ] A share and a user created in the UI can be used with `smbclient` and from a Windows client, and the Windows check is done by hand.
-- [ ] Invalid names, reserved names and paths with `..` are rejected with a clear message, both in the UI and in the service layer.
-- [ ] A change that `testparm` rejects is rolled back, and the UI says why.
-- [ ] A form loaded before another change is refused with a message to reload, instead of overwriting the other change.
-- [ ] Route tests and integration tests pass in CI.
+- [x] All actions above work in the browser and take effect without restarting the container. (Tested over HTTP. The access list with htmx was tried by hand in one browser during planning.)
+- [ ] A share and a user created in the UI can be used with `smbclient` and from a Windows client, and the Windows check is done by hand. (Checked with `smbclient`. The Windows check remains.)
+- [x] Invalid names, reserved names and paths with `..` are rejected with a clear message, both in the UI and in the service layer.
+- [x] A change that `testparm` rejects is rolled back, and the UI says why.
+- [x] A form loaded before another change is refused with a message to reload, instead of overwriting the other change.
+- [ ] Route tests and integration tests pass in CI. (Passes locally. CI has not run yet.)
 
 ## Questions to settle when planning
 
-- Should deleting a share be able to delete its data, or should that always be done by hand? (Open question in VISION.md. Recommendation: always by hand in v1.)
+- Deleting a share's data: settled, never from posh-samba in v1. It is always done by hand on the server.
+- Pages: settled, a list plus a page for each user and share.
+- Confirming a deletion: settled, a confirmation page that works without JavaScript. The name does not have to be typed.
+- Changing access: settled, one user at a time, and each click takes effect at once.
 - Changing a share's name or folder after creation: settled in epic 02, neither can be changed.
 
 ## References
