@@ -23,13 +23,8 @@ Open items for the owner:
 
 - **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 03 is therefore unticked.
 - **Not verified:** the pages have not been checked by hand in real browsers, and the reverse proxy example was only checked with `docker compose config`, not started.
-- **Open low finding in behaviour:** 03.1 F1, requests rejected before routing (malformed request line, too large headers, missing Host) are answered without the security headers.
-- **Open low findings in tests:**
-  - 03.1 F2: the log test sends no cookie, so it does not show that cookies stay out of the log.
-  - 03.4 F1: the idle test passes without the session renewal its name promises.
-  - 03.6 F2: no test notices when the wizard no longer gives attempts back.
-  - 03.7 F1: the test of the commands on the dashboard does not compare with the CLI.
-  - 03.8 F1: a test name promises coverage of the limit for everyone that is not there.
+- **Low finding in behaviour, fixed after the run:** 03.1 F1, requests rejected before routing (malformed request line, too large headers, missing Host) now get the security headers too, as does the 503 while the server closes (`src/security-headers.ts`). The second acceptance criterion of 03.1 is therefore met.
+- **Low findings in tests, fixed after the run:** 03.1 F2, 03.4 F1, 03.6 F2, 03.7 F1 and 03.8 F1. Each test was checked by putting the fault back in the code. For 03.4 F1 the fix proposed in the task file was not enough: the first page after a login renews the cookie anyway, so the test now loads a page first.
 - **Assumptions:** 03.10 (redirects use status 303, and the README gives `TZ` the default "none"). The others only concern test setup.
 - `smbctl` and the sudoers rule were not changed in this epic.
 - No disagreements or rulings.
@@ -238,8 +233,8 @@ Open items for the owner:
 
 ## Task 03.1
 
-[open low] F1: requests rejected before routing (malformed request line, too large headers, missing Host) are answered without the security headers (src/app.ts)
-[open low] F2: the log test sends no cookie, so it does not show that cookies stay out of the log (test/unit/app.test.ts)
+[closed, fixed after the run] F1: requests rejected before routing (malformed request line, too large headers, missing Host) are answered without the security headers (src/app.ts)
+[closed, fixed after the run] F2: the log test sends no cookie, so it does not show that cookies stay out of the log (test/unit/app.test.ts)
 [note] Recorded, awaiting commit.
 - [note] 03.1: git push failed, no remote configured; commit 623a52e is local.
 
@@ -264,7 +259,7 @@ Open items for the owner:
 [assumption] `AdminStore.changePassword` takes the current `Admin`, so the test loads it first.
 [assumption] The tests in app.test.ts and views.test.ts check the log via `web.log()` instead of a line array.
 [review] Review 1: lint, typecheck, unit tests (261 passed, 1 skipped on Windows), image build and smoke test on amd64 and arm64, and integration tests (145 passed) pass. The session, CSRF and login checks were each removed in a copy, and the tests failed every time. One low finding: the idle test does not show the renewal its name promises.
-[open low] F1: the test "ends after the idle time and renews on use" passes without the renewal, because both cookies have expired when it checks them (test/unit/auth/session.test.ts)
+[closed, fixed after the run] F1: the test "ends after the idle time and renews on use" passes without the renewal, because both cookies have expired when it checks them (test/unit/auth/session.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 03.5
@@ -281,7 +276,7 @@ Open items for the owner:
 [assumption] The existing test in session.test.ts that builds extra apps now also passes a `SetupMode`.
 [review] Review 1: lint, typecheck, unit tests (312 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met, also tried against the built image. One medium finding: F1, the test of a claim and checks at the same time also passes without the protection it is meant to test. Three low ones (F2-F4).
 [review] Review 2: lint, typecheck, unit tests (312 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. F1, F3 and F4 are fixed: the test of a claim and a check at the same time now fails without the protection. One low finding is open: F2, no test notices when the wizard no longer gives attempts back.
-[open low] F2: no test notices when the wizard no longer gives attempts back (src/routes/setup.ts)
+[closed, fixed after the run] F2: no test notices when the wizard no longer gives attempts back (src/routes/setup.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 03.7
@@ -289,13 +284,13 @@ Open items for the owner:
 [note] Implemented as planned using the given code. Lint, typecheck, unit tests (320 passed, 1 skipped on Windows), image build and smoke test pass.
 [assumption] The session.test.ts test that builds extra apps now also passes `store` from withWeb.
 [review] Review 1: lint, typecheck, unit tests (320 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass; all acceptance criteria met. One low finding is open: F1, the test "shows commands that exist in the CLI" does not compare with the CLI.
-[open low] F1: the test "shows commands that exist in the CLI" does not compare with the CLI (test/unit/routes/dashboard.test.ts)
+[closed, fixed after the run] F1: the test "shows commands that exist in the CLI" does not compare with the CLI (test/unit/routes/dashboard.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 03.8
 
 [note] Implemented as planned using the given code. Lint, typecheck, unit tests (326 passed, 1 skipped on Windows), image build and smoke test pass.
-[open low] F1: the name of the test "blocks the form after 10 wrong passwords, but not the browser or the limit for everyone" promises coverage of the limit for everyone that is not there (test/unit/routes/account.test.ts)
+[closed, fixed after the run] F1: the name of the test "blocks the form after 10 wrong passwords, but not the browser or the limit for everyone" promises coverage of the limit for everyone that is not there (test/unit/routes/account.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 03.9

@@ -11,6 +11,12 @@ import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
 import { setupRoutes } from "./routes/setup.ts";
 import { staticRoutes } from "./routes/static.ts";
+import {
+  PLAIN_TEXT,
+  refuseUnreadable,
+  SECURITY_HEADERS,
+  SecureResponse,
+} from "./security-headers.ts";
 import type { Settings } from "./settings.ts";
 import { addViews } from "./views.ts";
 
@@ -32,24 +38,6 @@ export interface AppOptions {
   log?: { write(line: string): void };
 }
 
-const PLAIN_TEXT = "text/plain; charset=utf-8";
-
-const SECURITY_HEADERS = {
-  "content-security-policy": [
-    "default-src 'none'",
-    "script-src 'self'",
-    "style-src 'self'",
-    "img-src 'self' data:",
-    "connect-src 'self'",
-    "form-action 'self'",
-    "base-uri 'none'",
-    "frame-ancestors 'none'",
-  ].join("; "),
-  "x-content-type-options": "nosniff",
-  "referrer-policy": "same-origin",
-  "cache-control": "no-store",
-};
-
 /** Builds the web UI without listening, so that tests can send requests with inject(). */
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app: FastifyInstance = Fastify({
@@ -64,6 +52,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     logController: new LogController({ disableRequestLogging: true }),
     trustProxy: options.settings.trustedProxy ?? false,
     bodyLimit: 16 * 1024,
+    // Requests that are refused before the hooks run need the security headers too.
+    http: { ServerResponse: SecureResponse },
+    clientErrorHandler: refuseUnreadable,
     // A URL that cannot be decoded reaches neither the hooks nor the error handler below.
     frameworkErrors: (_error, _request, reply: FastifyReply) =>
       reply.code(400).headers(SECURITY_HEADERS).type(PLAIN_TEXT).send("Bad request.\n"),

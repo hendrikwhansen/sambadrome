@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { Browser, PASSWORD, withWeb } from "../web.ts";
 
@@ -67,7 +69,7 @@ describe("change password", () => {
     });
   });
 
-  it("blocks the form after 10 wrong passwords, but not the browser or the limit for everyone", async () => {
+  it("blocks the address after 10 wrong passwords, but not the logged-in browser", async () => {
     await withWeb(async ({ app }) => {
       const browser = new Browser(app);
       await browser.logIn();
@@ -83,6 +85,32 @@ describe("change password", () => {
       const other = new Browser(app);
       await other.get("/login");
       assert.equal((await other.post("/login", { password: PASSWORD })).status, 429);
+    });
+  });
+
+  it("works when the limit for everyone is reached", async () => {
+    await withWeb(async ({ app, admin, dir }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      await browser.get("/account");
+      // Wrong setup tokens count too, and are much faster to check than 100 wrong passwords.
+      const file = join(dir, "admin.json");
+      const saved = await readFile(file);
+      await admin.remove();
+      for (let i = 0; i < 10; i++) {
+        const guesser = new Browser(app, `192.168.2.${i + 1}`);
+        await guesser.get("/setup");
+        for (let j = 0; j < 10; j++) {
+          const page = await guesser.post("/setup", { ...form(), token: "wrong" });
+          assert.equal(page.status, 401);
+        }
+      }
+      await writeFile(file, saved);
+
+      assert.equal((await new Browser(app, "192.168.1.51").logIn()).status, 429);
+      const changed = await browser.post("/account", form());
+      assert.equal(changed.status, 303);
+      assert.equal(changed.location, "/account");
     });
   });
 

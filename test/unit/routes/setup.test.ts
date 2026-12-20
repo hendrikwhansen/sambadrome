@@ -135,6 +135,28 @@ describe("setup mode", () => {
     }, options);
   });
 
+  it("does not count setups with the right token as attempts, also not a refused one", async () => {
+    await withWeb(async ({ app, log }) => {
+      const browser = new Browser(app);
+      await browser.get("/setup");
+      for (let i = 0; i < 8; i++) {
+        assert.equal((await browser.post("/setup", form("0".repeat(32)))).status, 401);
+      }
+      const token = tokenIn(log());
+      const pages = await Promise.all([
+        browser.post("/setup", form(token)),
+        browser.post("/setup", form(token)),
+      ]);
+      assert.deepEqual(pages.map((page) => page.status).sort(), [303, 409]);
+
+      // Two of the ten attempts are left.
+      const other = new Browser(app);
+      assert.equal((await other.logIn("wrong")).status, 401);
+      assert.equal((await other.logIn("wrong")).status, 401);
+      assert.equal((await other.logIn("wrong")).status, 429);
+    }, options);
+  });
+
   it("goes back to setup mode after remove, with a new token", async () => {
     await withWeb(async ({ app, admin, log }) => {
       const browser = new Browser(app);

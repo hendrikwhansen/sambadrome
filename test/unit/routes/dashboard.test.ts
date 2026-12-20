@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { AdminStore } from "../../../src/auth/admin-store.ts";
+import { run } from "../../../src/cli/run.ts";
 import { emptyConfig } from "../../../src/config/schema.ts";
+import { context } from "../samba/context.ts";
 import { Browser, withWeb } from "../web.ts";
 
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -43,12 +46,39 @@ describe("navigation", () => {
     });
   });
 
-  it("shows commands that exist in the CLI", async () => {
+  it("shows commands that work in the CLI", async () => {
     await withWeb(async ({ app }) => {
       const browser = new Browser(app);
       await browser.logIn();
-      assert.match((await browser.get("/shares")).body, /posh-samba share list/);
-      assert.match((await browser.get("/users")).body, /posh-samba user list/);
+      const cli = await context();
+      try {
+        cli.output("share-mkdir", "created 1000:1000 775 ok\n");
+        const errors: string[] = [];
+        // The users first, as the shares page gives alice access.
+        for (const [url, count] of [
+          ["/users", 3],
+          ["/shares", 4],
+        ] as const) {
+          const { body } = await browser.get(url);
+          const commands = [
+            ...body.matchAll(/docker exec (?:-it )?posh-samba posh-samba ([^<\n]+)/g),
+          ];
+          assert.equal(commands.length, count, url);
+          for (const [, line = ""] of commands) {
+            const argv = (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replaceAll('"', ""));
+            const code = await run(argv, {
+              admin: new AdminStore(cli.dir, cli.lock),
+              service: cli,
+              readPassword: async () => "secret123",
+              stdout: () => {},
+              stderr: (text) => errors.push(text),
+            });
+            assert.equal(code, 0, `${line}: ${errors.join(" ")}`);
+          }
+        }
+      } finally {
+        await cli.cleanup();
+      }
     });
   });
 });

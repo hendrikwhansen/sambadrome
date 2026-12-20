@@ -133,14 +133,17 @@ describe("expiry", () => {
     await withWeb(async ({ app }) => {
       const browser = new Browser(app);
       await browser.logIn();
+      // The first page sets a new cookie anyway, as it puts the CSRF secret in the session.
+      await browser.get("/");
       mock.timers.tick(59 * MINUTE);
-      const renewed = browser.cookie;
+      const old = new Browser(app);
+      old.cookie = browser.cookie;
       assert.equal((await browser.get("/")).status, 200);
-      const stale = new Browser(app);
-      stale.cookie = renewed;
+      mock.timers.tick(2 * MINUTE);
+      assert.equal((await old.get("/")).status, 303, "not renewed");
+      assert.equal((await browser.get("/")).status, 200, "renewed");
       mock.timers.tick(61 * MINUTE);
-      assert.equal((await stale.get("/")).status, 303);
-      assert.equal((await browser.get("/")).status, 303);
+      assert.equal((await browser.get("/")).status, 303, "idle");
     });
   });
 

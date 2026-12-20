@@ -317,6 +317,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── src/
 │   ├── server.ts                # starts the web server
 │   ├── app.ts                   # builds the web server
+│   ├── security-headers.ts      # the headers every response gets
 │   ├── settings.ts              # environment variables of the web UI
 │   ├── cli.ts                   # the posh-samba command
 │   ├── cli/                     # argument parsing, password input and text output
