@@ -1,0 +1,18 @@
+<% layout("./layout", { title: `Share ${it.share.name}` }) %>
+<p><a href="/shares">Back to shares</a></p>
+<div class="overflow-auto">
+<table>
+<tbody>
+<tr><th scope="row">Folder</th><td>/shares/<%= it.share.path %></td></tr>
+<tr><th scope="row">Comment</th><td><%= it.share.comment || "None" %></td></tr>
+<tr><th scope="row">Hidden</th><td><%= it.share.browseable ? "No" : "Yes" %></td></tr>
+<tr><th scope="row">Read-only</th><td><%= it.share.readOnly ? "Yes" : "No" %></td></tr>
+</tbody>
+</table>
+</div>
+<p><a href="/shares/<%= it.share.name %>/edit" role="button">Edit the share</a></p>
+<%~ include("./share-access", it) %>
+<section>
+<h2>Delete</h2>
+<p><a href="/shares/<%= it.share.name %>/delete">Delete the share</a></p>
+</section>

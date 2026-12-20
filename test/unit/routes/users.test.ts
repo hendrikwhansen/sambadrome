@@ -243,14 +243,11 @@ describe("the page of a user", () => {
       assert.match(alice.body, /<h1>User alice<\/h1>/);
       assert.match(alice.body, /action="\/users\/alice\/disable"/);
       assert.doesNotMatch(alice.body, /action="\/users\/alice\/enable"/);
-      assert.match(alice.body, /<th scope="row">Data<\/th><td>Read\/write<\/td>/);
-      assert.match(
-        alice.body,
-        /<th scope="row">Media<\/th><td>Read\/write, but the share is read-only<\/td>/,
-      );
+      assert.match(alice.body, /Data<\/a><\/th><td>Read\/write<\/td>/);
+      assert.match(alice.body, /Media<\/a><\/th><td>Read\/write, but the share is read-only<\/td>/);
       const tv = await browser.get("/users/tv");
       assert.match(tv.body, /action="\/users\/tv\/enable"/);
-      assert.match(tv.body, /<th scope="row">Data<\/th><td>Read<\/td>/);
+      assert.match(tv.body, /Data<\/a><\/th><td>Read<\/td>/);
       assert.doesNotMatch(tv.body, /Media/);
     });
   });

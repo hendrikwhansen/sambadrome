@@ -7,7 +7,7 @@
 <thead><tr><th scope="col">Name</th><th scope="col">Folder</th><th scope="col">Read-only</th><th scope="col">Users</th></tr></thead>
 <tbody>
 <% for (const share of it.shares) { %>
-<tr><th scope="row"><%= share.name %></th><td>/shares/<%= share.path %></td><td><%= share.readOnly ? "Yes" : "No" %></td><td><%= share.access.length %></td></tr>
+<tr><th scope="row"><a href="/shares/<%= share.name %>"><%= share.name %></a></th><td>/shares/<%= share.path %></td><td><%= share.readOnly ? "Yes" : "No" %></td><td><%= share.access.length %></td></tr>
 <% } %>
 </tbody>
 </table>

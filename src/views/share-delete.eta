@@ -1,0 +1,8 @@
+<% layout("./layout", { title: `Delete share ${it.share.name}?`, narrow: true }) %>
+<p>The share and its access list are deleted, and all connections to it are closed at once. This cannot be undone.</p>
+<p><strong>The folder /shares/<%= it.share.path %> and the files in it are kept.</strong> To remove them too, delete the folder on the server yourself.</p>
+<form method="post" action="/shares/<%= it.share.name %>/delete">
+<%~ include("./change", it) %>
+<button type="submit">Delete the share</button>
+</form>
+<p><a href="/shares/<%= it.share.name %>">Go back without deleting</a></p>

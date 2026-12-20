@@ -1,0 +1,23 @@
+<section id="access">
+<h2>Access</h2>
+<% if (it.share.access.length === 0) { %>
+<p>Nobody has access to this share yet.</p>
+<% } else { %>
+<% if (it.share.readOnly) { %>
+<p>The share is read-only, so nobody can write to it now.</p>
+<% } %>
+<div class="overflow-auto">
+<table>
+<thead><tr><th scope="col">User</th><th scope="col">Access</th></tr></thead>
+<tbody>
+<% for (const { user, level, enabled } of it.access) { %>
+<tr>
+<th scope="row"><a href="/users/<%= user %>"><%= user %></a><%= enabled ? "" : " (disabled)" %></th>
+<td><%= level === "rw" ? "Read/write" : "Read" %></td>
+</tr>
+<% } %>
+</tbody>
+</table>
+</div>
+<% } %>
+</section>

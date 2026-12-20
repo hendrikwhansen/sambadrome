@@ -64,7 +64,7 @@ describe("the list of shares", () => {
       assert.equal(status, 200);
       const rows = [
         ...body.matchAll(
-          /<th scope="row">(.*?)<\/th><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td>/g,
+          /<th scope="row"><a[^>]*>(.*?)<\/a><\/th><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td>/g,
         ),
       ];
       assert.deepEqual(
@@ -113,6 +113,7 @@ describe("a new share", () => {
         readOnly: "on",
       });
       assert.equal(created.status, 303);
+      assert.equal(created.location, "/shares/Films");
       assert.deepEqual(web.service.commands(), ["share-mkdir", "apply"]);
       assert.deepEqual(await share(web, "Films"), {
         name: "Films",
@@ -124,6 +125,7 @@ describe("a new share", () => {
       });
       const { body } = await browser.get(created.location ?? "");
       assert.match(body, /Share &#39;Films&#39; was created\./);
+      assert.match(body, /Nobody has access to this share yet\./);
       assert.doesNotMatch(body, /Warning/);
       assert.match(web.log(), /Share 'Films' was created\./);
     });
@@ -208,6 +210,178 @@ describe("a new share", () => {
       assert.deepEqual(content(await store.load()), content(config));
       service.succeed("apply");
       assert.equal((await browser.post("/shares", { name: "New" })).status, 303);
+    });
+  });
+});
+
+describe("the page of a share", () => {
+  it("is linked from the list, and shows the details and who has access", async () => {
+    await start(async (browser) => {
+      assert.match((await browser.get("/shares")).body, /<a href="\/shares\/Data">Data<\/a>/);
+      const { status, body } = await browser.get("/shares/Data");
+      assert.equal(status, 200);
+      assert.match(body, /<h1>Share Data<\/h1>/);
+      assert.match(body, /Folder<\/th><td>\/shares\/files\/data<\/td>/);
+      assert.match(body, /Comment<\/th><td>Shared files<\/td>/);
+      assert.match(body, /Hidden<\/th><td>No<\/td>/);
+      assert.match(body, /Read-only<\/th><td>No<\/td>/);
+      assert.match(body, /alice<\/a><\/th>\s*<td>Read\/write<\/td>/);
+      assert.match(body, /tv<\/a> \(disabled\)<\/th>\s*<td>Read<\/td>/);
+      assert.doesNotMatch(body, /nobody can write to it now/);
+    });
+  });
+
+  it("says when nobody has access, and when nobody can write", async () => {
+    await start(async (browser) => {
+      const empty = await browser.get("/shares/Media");
+      assert.match(empty.body, /Nobody has access to this share yet\./);
+      assert.match(empty.body, /Comment<\/th><td>None<\/td>/);
+      assert.match(empty.body, /Hidden<\/th><td>Yes<\/td>/);
+    });
+    const readOnly = { ...config, shares: [{ ...data, readOnly: true }] };
+    await start(async (browser) => {
+      assert.match((await browser.get("/shares/Data")).body, /nobody can write to it now\./);
+    }, readOnly);
+  });
+
+  it("is found in any case, and gives 404 for an unknown share", async () => {
+    await start(async (browser) => {
+      assert.match((await browser.get("/shares/data")).body, /<h1>Share Data<\/h1>/);
+      for (const url of ["/shares/Nope", "/shares/Nope/edit", "/shares/Nope/delete"]) {
+        assert.equal((await browser.get(url)).status, 404, url);
+      }
+    });
+  });
+
+  it("is linked from the page of a user with access", async () => {
+    await start(async (browser) => {
+      assert.match((await browser.get("/users/alice")).body, /<a href="\/shares\/Data">Data<\/a>/);
+    });
+  });
+});
+
+describe("editing a share", () => {
+  it("shows what is there, and not the name or folder as fields", async () => {
+    await start(async (browser) => {
+      const open = await browser.get("/shares/Data/edit");
+      assert.equal(open.status, 200);
+      assert.match(open.body, /name="comment" type="text" value="Shared files"/);
+      assert.doesNotMatch(open.body, / checked>/);
+      assert.doesNotMatch(open.body, /name="(name|path)"/);
+      const { body } = await browser.get("/shares/Media/edit");
+      assert.match(body, /name="hidden"[^>]* checked>/);
+      assert.match(body, /name="readOnly"[^>]* checked>/);
+    });
+  });
+
+  it("changes the comment, hidden and read-only", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/Data/edit");
+      const changed = await browser.post("/shares/Data/edit", {
+        comment: "",
+        hidden: "on",
+        readOnly: "on",
+      });
+      assert.equal(changed.status, 303);
+      assert.equal(changed.location, "/shares/Data");
+      assert.deepEqual(web.service.commands(), ["apply", "share-disconnect"]);
+      assert.deepEqual(await share(web, "Data"), {
+        ...data,
+        comment: "",
+        browseable: false,
+        readOnly: true,
+      });
+      const page = await browser.get("/shares/Data");
+      assert.match(page.body, /Share &#39;Data&#39; was changed\./);
+
+      // Boxes that are not checked are not sent.
+      await browser.get("/shares/Data/edit");
+      assert.equal((await browser.post("/shares/Data/edit", { comment: "" })).status, 303);
+      assert.deepEqual(await share(web, "Data"), { ...data, comment: "" });
+      const { body } = await browser.get("/shares/Data");
+      assert.match(body, /Note: clients that are already connected to &#39;Data&#39; can write/);
+    });
+  });
+
+  it("refuses a bad comment next to the field, and keeps what was chosen", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Data/edit");
+      const page = await browser.post("/shares/Data/edit", { comment: 'a"b', hidden: "on" });
+      assert.equal(page.status, 422);
+      assert.match(page.body, /<small id="comment-error">The comment must not contain any of/);
+      assert.match(page.body, /value="a&quot;b"/);
+      assert.match(page.body, /name="hidden"[^>]* checked>/);
+      assert.deepEqual(service.calls, []);
+      assert.deepEqual(await store.load(), config);
+    });
+  });
+
+  it("is rolled back when testparm refuses it, and says why", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Data/edit");
+      service.fail("apply", 1, "testparm rejected smb.conf: bad line");
+      const page = await browser.post("/shares/Data/edit", { comment: "New" });
+      assert.equal(page.status, 500);
+      assert.match(page.body, /<h1>Edit share Data<\/h1>/);
+      assert.match(page.body, /Testparm rejected smb\.conf: bad line\./);
+      assert.match(page.body, /value="New"/);
+      assert.deepEqual(content(await store.load()), content(config));
+    });
+  });
+});
+
+describe("deleting a share", () => {
+  it("asks first, and says that the folder is kept", async () => {
+    await start(async (browser, { store }) => {
+      assert.match((await browser.get("/shares/Data")).body, /<a href="\/shares\/Data\/delete">/);
+      const { status, body } = await browser.get("/shares/Data/delete");
+      assert.equal(status, 200);
+      assert.match(body, /<h1>Delete share Data\?<\/h1>/);
+      assert.match(body, /The folder \/shares\/files\/data and the files in it are kept\./);
+      assert.match(body, /<a href="\/shares\/Data">Go back without deleting<\/a>/);
+      assert.deepEqual(await store.load(), config);
+    });
+  });
+
+  it("deletes the share and touches no folder", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Data/delete");
+      const deleted = await browser.post("/shares/Data/delete");
+      assert.equal(deleted.status, 303);
+      assert.equal(deleted.location, "/shares");
+      assert.deepEqual(service.commands(), ["apply", "share-disconnect"]);
+      assert.deepEqual((await store.load()).shares, [media]);
+      const { body } = await browser.get("/shares");
+      assert.match(body, /Share &#39;Data&#39; was deleted\. Its files are kept\./);
+    });
+  });
+
+  it("keeps the share when smbctl refuses the new configuration", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Data/delete");
+      service.fail("apply", 1, "testparm rejected smb.conf: bad line");
+      const page = await browser.post("/shares/Data/delete");
+      assert.equal(page.status, 500);
+      assert.match(page.body, /<h1>Delete share Data\?<\/h1>/);
+      assert.deepEqual(content(await store.load()), content(config));
+    });
+  });
+});
+
+describe("an old page of a share", () => {
+  it("can neither edit nor delete", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Data");
+      await addUser(service, { name: "eve", password: "secret123" });
+      service.calls.length = 0;
+      const before = await store.load();
+      for (const url of ["/shares/Data/edit", "/shares/Data/delete"]) {
+        const page = await browser.post(url, { comment: "New", revision: "4" });
+        assert.equal(page.status, 409, url);
+        assert.ok(page.body.includes(`<a href="${url}">Reload the page</a>`), url);
+      }
+      assert.deepEqual(service.calls, []);
+      assert.deepEqual(await store.load(), before);
     });
   });
 });

@@ -1,8 +1,23 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { addShare } from "../samba/shares.ts";
-import type { ServiceContext } from "../samba/transaction.ts";
+import type { Config } from "../config/schema.ts";
+import { addShare, deleteShare, editShare } from "../samba/shares.ts";
+import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { makeChange } from "./changes.ts";
 import { formValue } from "./forms.ts";
+
+interface NameParams {
+  Params: { name: string };
+}
+
+/** What the pages of a share show. Throws "not-found" when the share does not exist. */
+function shareData(config: Config, name: string) {
+  const share = getShare(config, name);
+  const access = share.access.map((entry) => ({
+    ...entry,
+    enabled: getUser(config, entry.user).enabled,
+  }));
+  return { share, access };
+}
 
 /** The fields of share-fields.eta. A checkbox is only sent when it is checked. */
 function shareFields(request: FastifyRequest) {
@@ -41,11 +56,62 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
           revision,
         }),
       done: `Share '${name}' was created.`,
-      next: "/shares",
+      next: `/shares/${name}`,
       form: {
         url: "/shares/_new",
         view: "share-new",
         data: () => ({ name, path, comment, hidden, readOnly }),
+      },
+    });
+  });
+
+  app.get<NameParams>("/shares/:name", async (request, reply) => {
+    const config = await service.store.load();
+    const data = shareData(config, request.params.name);
+    return reply.page("share", { ...data, revision: config.revision });
+  });
+
+  app.get<NameParams>("/shares/:name/edit", async (request, reply) => {
+    const config = await service.store.load();
+    const share = getShare(config, request.params.name);
+    const { comment, browseable, readOnly } = share;
+    const fields = { comment, hidden: !browseable, readOnly };
+    return reply.page("share-edit", { share, ...fields, revision: config.revision });
+  });
+
+  app.post<NameParams>("/shares/:name/edit", (request, reply) => {
+    const { name } = request.params;
+    const fields = shareFields(request);
+    const { comment, hidden, readOnly } = fields;
+    return makeChange(request, reply, service, {
+      run: (revision) =>
+        editShare(service, { name, comment, browseable: !hidden, readOnly, revision }),
+      done: `Share '${name}' was changed.`,
+      next: `/shares/${name}`,
+      form: {
+        url: `/shares/${name}/edit`,
+        view: "share-edit",
+        data: (config) => ({ share: getShare(config, name), ...fields }),
+      },
+    });
+  });
+
+  app.get<NameParams>("/shares/:name/delete", async (request, reply) => {
+    const config = await service.store.load();
+    const share = getShare(config, request.params.name);
+    return reply.page("share-delete", { share, revision: config.revision });
+  });
+
+  app.post<NameParams>("/shares/:name/delete", (request, reply) => {
+    const { name } = request.params;
+    return makeChange(request, reply, service, {
+      run: (revision) => deleteShare(service, { name, revision }),
+      done: `Share '${name}' was deleted. Its files are kept.`,
+      next: "/shares",
+      form: {
+        url: `/shares/${name}/delete`,
+        view: "share-delete",
+        data: (config) => ({ share: getShare(config, name) }),
       },
     });
   });
