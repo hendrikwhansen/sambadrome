@@ -8,9 +8,16 @@ export function formValue(request: FastifyRequest, name: string): string {
   return Object.hasOwn(body, name) ? (body[name] ?? "") : "";
 }
 
-/** Turns the message of a ServiceError into a sentence. */
+/** Turns the message of an error into a sentence. */
 export function sentence(message: string): string {
-  return `${message.charAt(0).toUpperCase()}${message.slice(1)}.`;
+  return `${message.charAt(0).toUpperCase()}${message.slice(1)}${/[.!?]$/.test(message) ? "" : "."}`;
+}
+
+/** The password from smb-password.eta. The service layer checks the password itself. */
+export function repeatedPassword(request: FastifyRequest): string {
+  const password = formValue(request, "password");
+  if (formValue(request, "repeat") === password) return password;
+  throw new ServiceError("invalid", "the passwords do not match", { field: "repeat" });
 }
 
 /** Checks the fields of new-password.eta. Returns undefined when they can be used. */

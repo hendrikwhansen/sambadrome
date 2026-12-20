@@ -1,5 +1,5 @@
 <%
-/* One form field: name, label, type, and optionally value, autocomplete, hint, error and readonly. */
+/* One form field: name, label, type, and optionally value, autocomplete, hint, error, readonly and optional. */
 const described = [it.error && `${it.name}-error`, it.hint && `${it.name}-hint`].filter(Boolean).join(" ");
 %>
 <label for="<%= it.name %>"><%= it.label %></label>
@@ -7,6 +7,6 @@ const described = [it.error && `${it.name}-error`, it.hint && `${it.name}-hint`]
 <% if (it.autocomplete) { %> autocomplete="<%= it.autocomplete %>"<% } %>
 <% if (described) { %> aria-describedby="<%= described %>"<% } %>
 <% if (it.error) { %> aria-invalid="true"<% } %>
-<% if (it.readonly) { %> readonly<% } else { %> required<% } %>>
+<% if (it.readonly) { %> readonly<% } else if (!it.optional) { %> required<% } %>>
 <% if (it.error) { %><small id="<%= it.name %>-error"><%= it.error %></small><% } %>
 <% if (it.hint) { %><small id="<%= it.name %>-hint"><%= it.hint %></small><% } %>

@@ -1,0 +1,9 @@
+<% layout("./layout", { title: "New user", narrow: true }) %>
+<p>The user can connect to the shares that you give access to. The user cannot log in here.</p>
+<form method="post" action="/users">
+<%~ include("./change", it) %>
+<%~ include("./field", { name: "name", label: "User name", type: "text", value: it.name, autocomplete: "off", hint: "1 to 32 letters (A-Z), digits, - or _. It cannot be changed later.", error: it.errors?.name }) %>
+<%~ include("./smb-password", it) %>
+<button type="submit">Create the user</button>
+</form>
+<p><a href="/users">Back to users</a></p>

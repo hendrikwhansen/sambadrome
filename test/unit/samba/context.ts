@@ -21,6 +21,8 @@ export interface TestContext extends ServiceContext {
   commands(): string[];
   /** Makes the next calls of a command fail with this exit code. */
   fail(command: string, exitCode: number, message?: string): void;
+  /** Lets a command work again after fail(). */
+  succeed(command: string): void;
   /** Sets what a command writes to stdout. */
   output(command: string, stdout: string): void;
   cleanup(): Promise<void>;
@@ -56,6 +58,9 @@ export async function context(initial: Config = emptyConfig()): Promise<TestCont
     commands: () => calls.map((call) => call.command),
     fail: (command, exitCode, message = `${command} failed`) => {
       failures.set(command, { exitCode, message });
+    },
+    succeed: (command) => {
+      failures.delete(command);
     },
     output: (command, stdout) => {
       outputs.set(command, stdout);

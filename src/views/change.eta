@@ -1,0 +1,3 @@
+<% /* First in every form that changes the configuration. The revision is the one the page was made from. */ %>
+<%~ include("./csrf", it) %>
+<input type="hidden" name="revision" value="<%= it.revision %>">

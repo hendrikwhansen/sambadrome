@@ -40,6 +40,8 @@ describe("navigation", () => {
         const query = await browser.get(`${url}?x=1`);
         assert.match(query.body, new RegExp(`<a href="${url}" aria-current="page">`));
       }
+      const below = await browser.get("/users/_new");
+      assert.match(below.body, /<a href="\/users" aria-current="true">/);
       const home = await browser.get("/");
       assert.doesNotMatch(home.body, /aria-current/);
       assert.match(home.body, /Log out/);
@@ -54,27 +56,22 @@ describe("navigation", () => {
       try {
         cli.output("share-mkdir", "created 1000:1000 775 ok\n");
         const errors: string[] = [];
-        // The users first, as the shares page gives alice access.
-        for (const [url, count] of [
-          ["/users", 3],
-          ["/shares", 4],
-        ] as const) {
-          const { body } = await browser.get(url);
-          const commands = [
-            ...body.matchAll(/docker exec (?:-it )?posh-samba posh-samba ([^<\n]+)/g),
-          ];
-          assert.equal(commands.length, count, url);
-          for (const [, line = ""] of commands) {
-            const argv = (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replaceAll('"', ""));
-            const code = await run(argv, {
-              admin: new AdminStore(cli.dir, cli.lock),
-              service: cli,
-              readPassword: async () => "secret123",
-              stdout: () => {},
-              stderr: (text) => errors.push(text),
-            });
-            assert.equal(code, 0, `${line}: ${errors.join(" ")}`);
-          }
+        const { body } = await browser.get("/shares");
+        const commands = [
+          ...body.matchAll(/docker exec (?:-it )?posh-samba posh-samba ([^<\n]+)/g),
+        ].map((match) => match[1] ?? "");
+        assert.equal(commands.length, 4);
+        // The page gives alice access.
+        for (const line of ["user add alice", ...commands]) {
+          const argv = (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replaceAll('"', ""));
+          const code = await run(argv, {
+            admin: new AdminStore(cli.dir, cli.lock),
+            service: cli,
+            readPassword: async () => "secret123",
+            stdout: () => {},
+            stderr: (text) => errors.push(text),
+          });
+          assert.equal(code, 0, `${line}: ${errors.join(" ")}`);
         }
       } finally {
         await cli.cleanup();

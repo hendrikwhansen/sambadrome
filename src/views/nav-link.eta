@@ -1,1 +1,3 @@
-<li><a href="<%= it.url %>"<% if (it.path === it.url) { %> aria-current="page"<% } %>><%= it.text %></a></li>
+<% /* "page" on the page itself, and "true" on the pages below it. */ %>
+<% const current = it.path === it.url ? "page" : it.path.startsWith(`${it.url}/`) ? "true" : undefined; %>
+<li><a href="<%= it.url %>"<% if (current) { %> aria-current="<%= current %>"<% } %>><%= it.text %></a></li>

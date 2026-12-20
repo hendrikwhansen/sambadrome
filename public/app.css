@@ -7,3 +7,15 @@ nav form,
 nav button {
   margin-bottom: 0;
 }
+
+/* Pico CSS only knows a hint that comes right after its field. */
+small + small {
+  display: block;
+  margin-bottom: var(--pico-spacing);
+  color: var(--pico-muted-color);
+}
+
+/* Samba's own error messages can have several lines. */
+[role="alert"] {
+  white-space: pre-line;
+}

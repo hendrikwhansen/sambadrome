@@ -7,7 +7,6 @@ export function dashboardRoutes(app: FastifyInstance, store: ConfigStore): void 
     return reply.page("dashboard", { shares: shares.length, users: users.length });
   });
 
-  // Placeholders until epic 04.
+  // A placeholder until task 04.5.
   app.get("/shares", (_request, reply) => reply.page("shares"));
-  app.get("/users", (_request, reply) => reply.page("users"));
 }

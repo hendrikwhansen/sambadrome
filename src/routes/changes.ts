@@ -1,0 +1,83 @@
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { Config } from "../config/schema.ts";
+import { ConfigError } from "../config/store.ts";
+import { messageOf, ServiceError } from "../errors.ts";
+import type { Notice } from "../samba/notices.ts";
+import { SmbctlError } from "../samba/smbctl.ts";
+import type { ServiceContext } from "../samba/transaction.ts";
+import { formValue, sentence } from "./forms.ts";
+
+export interface Change {
+  /** Calls the service layer. Must pass the revision on, so that an old form is refused. */
+  run: (revision: number) => Promise<Notice[]>;
+  /** Said on the next page and in the log, such as "User 'alice' was created." Never a password. */
+  done: string;
+  /** The page to show when the change was made. */
+  next: string;
+  /** The page with the form, which is shown again when the change was refused. */
+  form: {
+    /** Its address, for the link that loads it again. */
+    url: string;
+    view: string;
+    /** What the page shows, with the text that was typed, but never a password. */
+    data: (config: Config) => object;
+  };
+}
+
+/** The revision in the form. NaN, which is refused, when there is none. */
+function sentRevision(request: FastifyRequest): number {
+  const text = formValue(request, "revision");
+  return /^\d{1,15}$/.test(text) ? Number(text) : Number.NaN;
+}
+
+/** The status of the answer, or undefined for an error that the administrator cannot act on. */
+function statusOf(error: unknown): number | undefined {
+  if (error instanceof SmbctlError || error instanceof ConfigError) return 500;
+  if (!(error instanceof ServiceError)) return undefined;
+  const statuses = { invalid: 422, conflict: 409, stale: 409, busy: 503, failed: 500 };
+  // Nothing to fill in again: the error handler shows that the page does not exist.
+  return error.code === "not-found" ? undefined : statuses[error.code];
+}
+
+/** Makes the change a form asks for, and shows what was done on the next page or why it was not. */
+export async function makeChange(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  service: ServiceContext,
+  { run, done, next, form }: Change,
+): Promise<FastifyReply> {
+  const revision = sentRevision(request);
+  try {
+    const notices = await run(revision);
+    request.session.set("notice", done);
+    request.session.set("notices", notices);
+    request.log.info(done);
+    return reply.redirect(next, 303);
+  } catch (error) {
+    const status = statusOf(error);
+    if (status === undefined) throw error;
+    if (status >= 500) request.log.warn(messageOf(error));
+    const reason = sentence(messageOf(error));
+    // smbctl only says what is wrong. The service layer has undone the change.
+    const message = error instanceof SmbctlError ? `The change was not made. ${reason}` : reason;
+    const field = error instanceof ServiceError ? error.field : undefined;
+    const stale = error instanceof ServiceError && error.code === "stale";
+    const why = field === undefined ? { error: message } : { errors: { [field]: message } };
+    let data: object;
+    try {
+      const config = await service.store.load();
+      data = {
+        ...form.data(config),
+        // The old revision, so that a change made elsewhere is still noticed the next time. A
+        // change that was undone has given the configuration a new one, which is not such a change.
+        revision: status === 500 ? config.revision : revision,
+      };
+    } catch {
+      // For example because somebody else has deleted the user the page is about.
+      return reply.code(status).page("failed", { reason: message });
+    }
+    return reply
+      .code(status)
+      .page(form.view, { ...data, ...why, reload: stale ? form.url : undefined });
+  }
+}

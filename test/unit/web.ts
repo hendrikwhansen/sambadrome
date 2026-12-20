@@ -64,12 +64,14 @@ export interface Page {
   body: string;
 }
 
-/** Sends requests like a browser: it keeps cookies, and sends the CSRF token of the last page. */
+/** Sends requests like a browser: it keeps cookies, and sends the hidden fields of the last page. */
 export class Browser {
   readonly #app: FastifyInstance;
   readonly #address: string;
   cookie = "";
   csrf = "";
+  /** The revision of config.json that the last page with a form for a change was made from. */
+  revision = "";
 
   constructor(app: FastifyInstance, address = "192.168.1.50") {
     this.#app = app;
@@ -80,9 +82,13 @@ export class Browser {
     return this.#send("GET", url, headers);
   }
 
-  /** Sends a form. Give `_csrf` to send another token than the one from the last page. */
+  /** Sends a form. Give `_csrf` or `revision` to send another one than that of the last page. */
   post(url: string, fields: Record<string, string> = {}, headers = {}): Promise<Page> {
-    const payload = new URLSearchParams({ _csrf: this.csrf, ...fields }).toString();
+    const payload = new URLSearchParams({
+      _csrf: this.csrf,
+      revision: this.revision,
+      ...fields,
+    }).toString();
     const type = { "content-type": "application/x-www-form-urlencoded" };
     return this.#send("POST", url, { ...type, ...headers }, payload);
   }
@@ -105,6 +111,7 @@ export class Browser {
       this.cookie = cookie.value ? `${cookie.name}=${encodeURIComponent(cookie.value)}` : "";
     const csrf = /name="_csrf" value="([^"]+)"/.exec(response.body)?.[1];
     if (csrf) this.csrf = csrf;
+    this.revision = /name="revision" value="([^"]*)"/.exec(response.body)?.[1] ?? this.revision;
     return {
       status: response.statusCode,
       location: response.headers.location,

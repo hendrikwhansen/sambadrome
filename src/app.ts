@@ -11,6 +11,7 @@ import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
 import { setupRoutes } from "./routes/setup.ts";
 import { staticRoutes } from "./routes/static.ts";
+import { userRoutes } from "./routes/users.ts";
 import type { ServiceContext } from "./samba/transaction.ts";
 import {
   PLAIN_TEXT,
@@ -103,6 +104,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     // Only the CSRF check answers 403.
     if (status === 403) return reply.code(403).page("expired");
     if (status >= 400 && status < 500) return reply.code(status).page("refused", { status });
+    if (error instanceof ServiceError && error.code === "not-found") {
+      return reply.code(404).page("not-found");
+    }
     if (error instanceof ServiceError || error instanceof ConfigError) {
       request.log.warn(error.message);
       const conflict = error instanceof ServiceError && error.code === "conflict";
@@ -117,5 +121,6 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   loginRoutes(app, { admin: options.admin, attempts });
   accountRoutes(app, { admin: options.admin, attempts });
   dashboardRoutes(app, options.service.store);
+  userRoutes(app, options.service);
   return app;
 }

@@ -1,5 +1,16 @@
 <% layout("./layout", { title: "Users" }) %>
-<p>Users cannot be managed here yet. Use the command line on the server:</p>
-<pre><code>docker exec posh-samba posh-samba user list
-docker exec -it posh-samba posh-samba user add alice</code></pre>
-<p><code>docker exec posh-samba posh-samba user --help</code> lists every command.</p>
+<% if (it.users.length === 0) { %>
+<p>There are no users yet.</p>
+<% } else { %>
+<div class="overflow-auto">
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Shares</th></tr></thead>
+<tbody>
+<% for (const user of it.users) { %>
+<tr><th scope="row"><%= user.name %></th><td><%= user.enabled ? "Enabled" : "Disabled" %></td><td><%= user.shares %></td></tr>
+<% } %>
+</tbody>
+</table>
+</div>
+<% } %>
+<p><a href="/users/_new" role="button">New user</a></p>
