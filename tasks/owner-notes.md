@@ -4,6 +4,28 @@ Scope (current run): 04.* in tasks/, in support of the epic docs/epics/04-user-a
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md) and 03.* (docs/epics/03-web-ui-and-authentication.md), all done.
 Branch: main
 
+## Summary (epic 04)
+
+All eight tasks of epic 04 are done. Commits are local only.
+
+- 04.1 Config revision: done, a8fad86
+- 04.2 Service layer in the web UI: done, fdfdcdf
+- 04.3 User list and create: done, ebdc1e6
+- 04.4 User page: done, da3145f
+- 04.5 Share list and create: done, 4cbe268
+- 04.6 Share page: done, 6341f6e
+- 04.7 Share access: done, cb8c601
+- 04.8 End-to-end tests and docs: done, 20ade91
+
+Open items for the owner:
+
+- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 04 is unticked.
+- **Not verified:** connecting from a Windows client, and checking the pages by hand in a real browser. The Windows item in epic 04 is unticked.
+- **Open low finding:** 04.7 F1, the aria-label of the access switch button does not contain its visible text "Change to ..." (`src/views/share-access.eta`).
+- `smbctl` and the sudoers rule were not changed in this epic.
+- Every task passed review in one round. No assumptions, disagreements or rulings were recorded.
+- Final state on 20ade91 as reported by 04.8: lint, typecheck, unit tests (438 passed, 1 skipped on Windows), image build, smoke test and integration tests (167 passed) pass.
+
 ## Summary (epic 03)
 
 All ten tasks of epic 03 are done. Commits are local only.
@@ -110,7 +132,7 @@ Open items for the owner:
 | 04.5 | done | 4cbe268 | 1 |
 | 04.6 | done | 6341f6e | 1 |
 | 04.7 | done | cb8c601 | 1 |
-| 04.8 | in progress | | |
+| 04.8 | done | 20ade91 | 1 |
 
 ## Orchestration
 
