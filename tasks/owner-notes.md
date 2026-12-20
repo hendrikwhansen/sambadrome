@@ -4,6 +4,36 @@ Scope (current run): 03.* in tasks/, in support of the epic docs/epics/03-web-ui
 Earlier runs: 01.* (docs/epics/01-foundation.md) and 02.* (docs/epics/02-samba-engine-and-cli.md), both done.
 Branch: main
 
+## Summary (epic 03)
+
+All ten tasks of epic 03 are done. Commits are local only.
+
+- 03.1 Web server: done, 623a52e
+- 03.2 Page layout: done, ff6a43b
+- 03.3 Admin store: done, 837d7c0
+- 03.4 Login and sessions: done, dc2c3de
+- 03.5 Rate limiting: done, 6e12099
+- 03.6 Setup wizard: done, 1413296
+- 03.7 Dashboard: done, f7e6253
+- 03.8 Change password: done, 65a182d
+- 03.9 Reset admin: done, 3d20e73
+- 03.10 End-to-end tests and docs: done, 1adee64
+
+Open items for the owner:
+
+- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 03 is therefore unticked.
+- **Not verified:** the pages have not been checked by hand in real browsers, and the reverse proxy example was only checked with `docker compose config`, not started.
+- **Open low finding in behaviour:** 03.1 F1, requests rejected before routing (malformed request line, too large headers, missing Host) are answered without the security headers.
+- **Open low findings in tests:**
+  - 03.1 F2: the log test sends no cookie, so it does not show that cookies stay out of the log.
+  - 03.4 F1: the idle test passes without the session renewal its name promises.
+  - 03.6 F2: no test notices when the wizard no longer gives attempts back.
+  - 03.7 F1: the test of the commands on the dashboard does not compare with the CLI.
+  - 03.8 F1: a test name promises coverage of the limit for everyone that is not there.
+- **Assumptions:** 03.10 (redirects use status 303, and the README gives `TZ` the default "none"). The others only concern test setup.
+- `smbctl` and the sudoers rule were not changed in this epic.
+- No disagreements or rulings.
+
 ## Summary (epic 02)
 
 All ten tasks of epic 02 are done. Commits are local only.
@@ -77,7 +107,7 @@ Open items for the owner:
 | 03.7 | done | f7e6253 | 1 |
 | 03.8 | done | 65a182d | 1 |
 | 03.9 | done | 3d20e73 | 1 |
-| 03.10 | in progress | | |
+| 03.10 | done | 1adee64 | 2 |
 
 ## Orchestration
 
@@ -90,8 +120,8 @@ Open items for the owner:
 - [note] The empty folder `rootfs/usr/local/bin/smbctl;S`, created during task 02.6, was removed after the run.
 
 - [note] Epic 03 run: there is still no git remote, so commits stay local and pushing is left to the owner.
-- [note] The integration tests were not run in tasks 03.2 and 03.5. The orchestrator built the image from 6e12099 and ran them: 145 passed.
-- [note] The integration tests were not run in task 03.7 either. The orchestrator built the image from f7e6253 and ran them: 145 passed.
+- [note] The orchestrator also built the image and ran the integration tests between tasks, from 6e12099 (after 03.5) and f7e6253 (after 03.7): 145 passed both times.
+- [note] Final check by the orchestrator on 1adee64: lint, typecheck, unit tests (334 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass.
 
 ## Task 01.1
 
