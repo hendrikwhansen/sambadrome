@@ -6,9 +6,10 @@ services:
       PUID: "1000"
       PGID: "1000"
       TZ: "Europe/Copenhagen"
+      WEBUI_URL: "http://${LAN_IP}:8445"   # shown in the log, together with the setup token
     ports:
-      - "${LAN_IP}:445:445"
-      - "${LAN_IP}:8445:8080"   # or leave out and reach it through a reverse proxy on a Docker network
+      - "${LAN_IP:?Set LAN_IP in .env to the host's LAN address}:445:445"
+      - "${LAN_IP}:8445:8080"   # the web UI, unencrypted. See the README for a reverse proxy with TLS
     volumes:
       - ./config:/data/config
       - ./samba-state:/var/lib/samba

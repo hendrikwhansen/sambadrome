@@ -17,7 +17,7 @@ Show the administrator what is going on, and what has been changed. After this e
 - **Status on the dashboard:**
   - Whether `smbd` is running, and the Samba version.
   - Active connections (user, client address, protocol version, share) and open files, from `smbctl status` (`smbstatus --json`).
-  - The status is refreshed with htmx every 10 seconds while the page is open.
+  - The status is refreshed with htmx every 10 seconds while the page is open. These requests must not call `session.touch()`. Otherwise the idle limit never applies while the page is open.
 - **Audit log:**
   - JSON Lines in `/data/config/audit.log`, one line per action: time, actor, action, target, result and an error message if any. Never passwords.
   - Every action from the web UI, the CLI and `reset-admin` is logged, together with logins, failed logins and completed setup.
@@ -39,7 +39,7 @@ Show the administrator what is going on, and what has been changed. After this e
 
 - [ ] The dashboard shows `smbd` status, version, connections and open files, and refreshes them.
 - [ ] Every change from the UI, the CLI and `reset-admin`, and every login attempt, produces exactly one audit entry.
-- [ ] No audit entry or log line contains a password or a setup token, which tests confirm.
+- [ ] No audit entry or log line contains a password or a setup token (except the line that announces the setup token), which tests confirm.
 - [ ] The audit log is rotated when it reaches its limit.
 - [ ] The audit log can be read and filtered in the UI.
 - [ ] Tests pass in CI.

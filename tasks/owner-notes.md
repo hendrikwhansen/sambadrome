@@ -76,8 +76,8 @@ Open items for the owner:
 | 03.6 | done | 1413296 | 2 |
 | 03.7 | done | f7e6253 | 1 |
 | 03.8 | done | 65a182d | 1 |
-| 03.9 | in progress | | |
-| 03.10 | pending | | |
+| 03.9 | done | 3d20e73 | 1 |
+| 03.10 | in progress | | |
 
 ## Orchestration
 
@@ -272,4 +272,14 @@ Open items for the owner:
 
 [note] Implemented as planned using the given code. Lint, typecheck, unit tests (334 passed, 1 skipped on Windows), image build, smoke test and integration tests (146 passed) pass.
 [assumption] Line endings of edited files were kept as LF; `npm run format` fixed the wrapped `waitFor` signature.
+[note] Recorded, awaiting commit.
+
+## Task 03.10
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (334 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass. Both compose examples pass `docker compose config --quiet` and fail without `LAN_IP`.
+[assumption] The web UI redirects with status 303, not 302, so the integration test expects 303.
+[assumption] The README table gives `TZ` the default "none" (the image has no default for it).
+[note] The proxy example was only checked with `docker compose config`, as planned.
+[review] Review 1: build and all tests pass (155 integration tests). F1 (medium): the "same password" case after `reset-admin` is not tested. F2 and F3 (low) are open.
+[review] Review 2: build and all tests pass (155 integration tests). F1, F2 and F3 are fixed (F1 verified with a faulty image). No open findings.
 [note] Recorded, awaiting commit.

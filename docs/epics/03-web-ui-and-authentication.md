@@ -52,18 +52,18 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
 
 ## Done when
 
-- [ ] A fresh container is in setup mode, and the setup token appears in `docker logs`.
-- [ ] Without the correct token, the admin password cannot be set.
-- [ ] After the wizard, every page except `/login` requires login, and `/setup` is no longer reachable.
-- [ ] Login, logout, session expiry and change password work as described in VISION.md.
-- [ ] `reset-admin` returns to setup mode with a new token without touching shares, users or SMB passwords.
-- [ ] Every POST without a valid CSRF token is rejected, and repeated failed logins are rate limited.
-- [ ] Route tests and integration tests pass in CI.
+- [x] A fresh container is in setup mode, and the setup token appears in `docker logs`.
+- [x] Without the correct token, the admin password cannot be set.
+- [x] After the wizard, every page except `/login` requires login, and `/setup` is no longer reachable.
+- [x] Login, logout, session expiry and change password work as described in VISION.md.
+- [x] `reset-admin` returns to setup mode with a new token without touching shares, users or SMB passwords.
+- [x] Every POST without a valid CSRF token is rejected, and repeated failed logins are rate limited.
+- [ ] Route tests and integration tests pass in CI. (Passes locally. CI has not run yet.)
 
 ## Questions to settle when planning
 
 - UI language: settled, English only. The texts are written directly in the page templates in `src/views/`. Only short messages about a form that was just sent, and the error messages that the command line shows too, come from the code.
-- Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port? (Open question in VISION.md. Affects the defaults in `compose.example.yaml`.)
+- LAN port: settled (D2). `compose.example.yaml` keeps publishing the web UI on `${LAN_IP}:8445`, and the README explains that the password is then unencrypted and shows a reverse proxy with TLS. `compose.example.yaml` refuses to start without `LAN_IP`.
 - Rate limit: settled (D3). 10 failed attempts in 15 minutes from one address block that address, and 100 in total block new logins for everyone until the 15 minutes are over. Logged-in sessions are not affected and a restart clears the block. It applies to login, the wizard and changing the admin password.
 
 ## References

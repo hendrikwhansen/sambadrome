@@ -6,6 +6,7 @@ services:
     environment:
       PUID: "1234"
       PGID: "100" # an ID that Alpine already uses
+      WEBUI_URL: "http://samba:8080"
     # nocopy: start with empty folders, as with bind mounts on a new host.
     volumes:
       - { type: volume, source: config, target: /data/config, volume: { nocopy: true } }
@@ -14,7 +15,7 @@ services:
   client:
     image: alpine:3.25
     init: true
-    command: sh -c "apk add --no-cache samba-client && exec sleep infinity"
+    command: sh -c "apk add --no-cache samba-client curl && exec sleep infinity"
     volumes:
       - shares:/shares
 volumes:

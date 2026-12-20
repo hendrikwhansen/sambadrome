@@ -79,6 +79,10 @@ export class Stack {
         async () => (await this.client("smbclient", "--version")).code === 0,
         120,
       );
+      await waitFor(
+        "the web UI",
+        async () => (await this.client("curl", "-s", "http://samba:8080/login")).code === 0,
+      );
     } catch (error) {
       throw new Error(`${(error as Error).message}\n${await this.logs()}`);
     }
@@ -183,6 +187,52 @@ export class OpenClient {
 
   close(): void {
     this.#child.kill();
+  }
+}
+
+export interface Page {
+  status: number;
+  location: string;
+  cookie: string;
+  body: string;
+}
+
+/** Uses the web UI with curl in the client container, with a cookie jar of its own. */
+export class Browser {
+  readonly #stack: Stack;
+  readonly #jar = `/tmp/${randomUUID()}.jar`;
+  #csrf = "";
+
+  constructor(stack: Stack) {
+    this.#stack = stack;
+  }
+
+  get(path: string): Promise<Page> {
+    return this.#curl(path);
+  }
+
+  /** Sends a form with the CSRF token of the last page, unless `_csrf` is given. */
+  post(path: string, fields: Record<string, string> = {}): Promise<Page> {
+    const body = new URLSearchParams({ _csrf: this.#csrf, ...fields }).toString();
+    return this.#curl(path, "--data-raw", body);
+  }
+
+  async #curl(path: string, ...options: string[]): Promise<Page> {
+    const url = `http://samba:8080${path}`;
+    const jar = ["-b", this.#jar, "-c", this.#jar];
+    const result = await this.#stack.client("curl", "-s", "-i", ...jar, ...options, url);
+    if (result.code !== 0) throw new Error(`curl ${path}: ${result.code} ${result.stderr}`);
+    const end = result.stdout.indexOf("\r\n\r\n");
+    const head = result.stdout.slice(0, end);
+    const body = result.stdout.slice(end + 4);
+    const header = (name: string) => new RegExp(`^${name}: (.*?)\r?$`, "im").exec(head)?.[1] ?? "";
+    this.#csrf = /name="_csrf" value="([^"]+)"/.exec(body)?.[1] ?? this.#csrf;
+    return {
+      status: Number(head.split(" ", 2)[1]),
+      location: header("location"),
+      cookie: header("set-cookie"),
+      body,
+    };
   }
 }
 

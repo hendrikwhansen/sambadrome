@@ -4,7 +4,7 @@ A Docker image that runs Samba together with a small web UI for creating and man
 
 ## Status
 
-Work in progress. The image runs Samba with shares and users that are managed on the command line. The web UI comes next, see the [roadmap](VISION.md#roadmap).
+Work in progress. The web UI has setup, login and a dashboard. Shares and users are still managed on the command line, and their pages come next, see the [roadmap](VISION.md#roadmap).
 
 ## Documentation
 
@@ -60,7 +60,9 @@ Copy `compose.example.yaml` to `compose.yaml` and `.env.example` to `.env`, set 
 docker compose up -d
 ```
 
-The web UI is not there yet, so the port line for it in `compose.example.yaml` has no effect. Create a user, a share and access with the `posh-samba` command:
+`docker compose` refuses to start without `LAN_IP`. Then run `docker logs posh-samba`, open the address it shows (`http://<LAN_IP>:8445/setup`), and set the admin password with the setup token from the log. See [The web UI](#the-web-ui).
+
+Shares and users are managed with the `posh-samba` command until their pages are in the web UI. Create a user, a share and access:
 
 ```sh
 docker exec -it posh-samba posh-samba user add alice
@@ -78,12 +80,95 @@ printf '%s\n' "$PASSWORD" | docker exec -i posh-samba posh-samba user add alice
 
 `docker exec posh-samba posh-samba --help` lists every command: `user list|add|passwd|enable|disable|del`, `share list|add|edit|del` and `access grant|revoke`. Warnings and notes go to stderr, and the exit code is 0 when the command is done.
 
-### Good to know
+## The web UI
+
+The user name is `admin`. The password is set the first time the web UI is opened, with the setup token that the container writes to its log. A new token is written each time the container starts, until the password is set.
+
+- **Forgotten password:** run `docker exec posh-samba reset-admin`. It deletes the admin password, logs everyone out and returns to setup mode with a new token in the log. Shares, users and connected clients are not touched.
+- **Limits:** 10 wrong passwords in 15 minutes from one address block that address, and 100 in total block new logins for everyone until the 15 minutes are over. Those who are already logged in are not affected, and restarting the container clears the block.
+- **A damaged `admin.json`:** the web UI is closed with a message, and Samba keeps running. Restore the file from a backup, or run `reset-admin`.
+
+### Settings
+
+Set these in `environment:` in `compose.yaml`. An invalid value stops the container with an error in the log.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PUID`, `PGID` | `1000` | Owner of the files that clients write. |
+| `TZ` | none | Time zone, such as `Europe/Copenhagen`. |
+| `WEBUI_URL` | none | Where the web UI is reached, such as `http://192.168.1.10:8445`. Only used to show a link in the log. |
+| `TRUSTED_PROXY` | none | The address or network of the reverse proxy, such as `172.30.0.2`. Only requests from there are believed for the visitor's address and HTTPS. Left out, nothing is trusted. |
+| `SESSION_IDLE_MINUTES` | `60` | A login ends after this long without use. |
+| `SESSION_MAX_MINUTES` | `720` | A login ends this long after it began. |
+| `WEBUI_ADDRESS` | `0.0.0.0` | The address the web UI listens on inside the container. |
+| `WEBUI_PORT` | `8080` | The port the web UI listens on inside the container. |
+
+### Reverse proxy with TLS
+
+On the LAN port, the admin password is sent unencrypted on the local network. To avoid that, put a reverse proxy with TLS in front of the web UI and leave out the web UI's port. This is an example with Caddy, which was checked with `docker compose config` but not started, so treat it as a starting point. `compose.yaml`:
+
+```yaml
+services:
+  posh-samba:
+    image: ghcr.io/hendrikwhansen/posh-samba:edge
+    container_name: posh-samba
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "Europe/Copenhagen"
+      WEBUI_URL: "https://nas.example.com"
+      TRUSTED_PROXY: "172.30.0.2"   # the address of caddy below
+    ports:
+      - "${LAN_IP:?Set LAN_IP in .env to the host's LAN address}:445:445"   # no port for the web UI
+    volumes:
+      - ./config:/data/config
+      - ./samba-state:/var/lib/samba
+      - ./shares:/shares
+    networks:
+      - web
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "${LAN_IP}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/data
+    networks:
+      web:
+        ipv4_address: 172.30.0.2
+    restart: unless-stopped
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24       # choose one that is not in use
+          ip_range: 172.30.0.128/25   # other containers get addresses from here
+```
+
+`Caddyfile`:
+
+```
+nas.example.com {
+    tls internal
+    reverse_proxy posh-samba:8080
+}
+```
+
+- `nas.example.com` must point to the server's LAN address in your local DNS.
+- `tls internal` makes a certificate that browsers warn about until Caddy's root certificate is installed on the device.
+- Caddy sends the visitor's address and HTTPS to posh-samba by itself.
+- `TRUSTED_PROXY` is the proxy's address. Without it, all visitors look like the proxy, so one of them can block the login for all, and the cookie is not marked `Secure`. Do not set it to a network where others than the proxy can connect.
+- The web UI must be at the root of its address, not under a path.
+
+## Good to know
 
 - `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the command warns, and you fix it yourself with `sudo chown -R <PUID>:<PGID> shares/<folder>`.
 - When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, all connections to it are closed. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Clients normally reconnect by themselves.
 - A share's name and folder cannot be changed. Delete the share and create it again: the files stay, and access must be granted again.
-- `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. `config.json` is the source of truth, and it is read when the container starts: run `docker restart posh-samba` after you have edited it by hand. Do not edit `smb.conf`.
+- `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart posh-samba` after you have edited it by hand. Do not edit `smb.conf`.
 - If `config.json` cannot be used, the container stops and says why in `docker logs posh-samba`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
 

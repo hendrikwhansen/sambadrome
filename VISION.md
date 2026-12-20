@@ -324,8 +324,9 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── errors.ts                # errors shown to the administrator
 │   ├── config/                  # zod schemas, read/write and lock config.json
 │   ├── samba/                   # service layer: users and shares, smb.conf, calls to smbctl
-│   ├── auth/
-│   ├── routes/
+│   ├── views.ts                 # renders the Eta templates
+│   ├── auth/                    # admin.json, password hashes, sessions, setup mode and login attempts
+│   ├── routes/                  # setup, login, dashboard, account and static files
 │   └── views/                   # Eta templates
 ├── public/                      # pico-<version>.min.css, htmx-<version>.min.js and app.css
 ├── test/
@@ -376,7 +377,7 @@ The command deletes `admin.json`, logs out all sessions and puts posh-samba back
 
 ### TLS
 
-posh-samba serves plain HTTP. Passwords are then sent unencrypted on the LAN, so it is recommended to put the web UI behind a reverse proxy with TLS. Whether the image should be able to serve TLS itself is an open question.
+posh-samba serves plain HTTP. The LAN port in `compose.example.yaml` is the default, so passwords are sent unencrypted on the LAN. The [README](README.md#reverse-proxy-with-tls) shows how to put the web UI behind a reverse proxy with TLS instead, which is recommended. Whether the image should be able to serve TLS itself is an open question.
 
 `TRUSTED_PROXY` is an optional environment variable with the reverse proxy's address or network, such as `172.20.0.0/16` (one IPv4 or IPv6 address or network, no host names or lists). Only requests from there are believed when they say who the visitor is (`X-Forwarded-For`) and whether the browser uses HTTPS (`X-Forwarded-Proto`). The session cookie is then marked `Secure` behind HTTPS. Without `TRUSTED_PROXY`, nothing is trusted and those headers are ignored. Behind a proxy that is not trusted, all visitors share the proxy's address, so one of them can block the login for all.
 
@@ -404,9 +405,10 @@ services:
       PUID: "1000"
       PGID: "1000"
       TZ: "Europe/Copenhagen"
+      WEBUI_URL: "http://${LAN_IP}:8445"   # shown in the log, together with the setup token
     ports:
-      - "${LAN_IP}:445:445"
-      - "${LAN_IP}:8445:8080"   # or leave out and reach it through a reverse proxy on a Docker network
+      - "${LAN_IP:?Set LAN_IP in .env to the host's LAN address}:445:445"
+      - "${LAN_IP}:8445:8080"   # the web UI, unencrypted. See the README for a reverse proxy with TLS
     volumes:
       - ./config:/data/config
       - ./samba-state:/var/lib/samba
@@ -416,7 +418,7 @@ services:
 
 Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge` tag, which follows `main`. It switches to `:1` with the v1.0 release (epic 08).
 
-`LAN_IP` is set in `.env` to the host's LAN address, for example `192.168.1.10`. After the first `docker compose up -d`, open the web UI and complete the wizard with the setup token from `docker logs posh-samba`.
+`LAN_IP` is set in `.env` to the host's LAN address, for example `192.168.1.10`. After the first `docker compose up -d`, open the web UI and complete the wizard with the setup token from `docker logs posh-samba`. `docker compose` refuses to start without `LAN_IP`, so that the ports are never published on every address of the host. With a reverse proxy and TLS, the web UI has no port of its own and `TRUSTED_PROXY` names the proxy: the [README](README.md#reverse-proxy-with-tls) has an example with Caddy.
 
 | Volume | Contents | Back up? |
 |---|---|---|
@@ -456,7 +458,6 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 
 ## Open questions
 
-- Should the web UI only be reachable through a reverse proxy, or also directly on a LAN port?
 - Should the image be able to serve TLS itself (for example with a self-signed certificate), or always rely on a reverse proxy?
 - Should deleting a share be able to delete its data, or should that always be done by hand?
 - Should the image also be mirrored to Docker Hub from v1.0, or only later?
