@@ -31,7 +31,7 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
 - **Login and sessions:**
   - Login with the fixed username `admin`.
   - Sessions in signed, encrypted cookies (`@fastify/secure-session`). The key is generated on first start and stored in `/data/config`.
-  - Sessions expire after 1 hour of inactivity and after 12 hours in total. Both can be set with environment variables.
+  - Sessions expire after 1 hour of inactivity and after 12 hours in total. Both can be set with `SESSION_IDLE_MINUTES` and `SESSION_MAX_MINUTES`.
   - Logout.
   - A random session ID in `admin.json` is included in the cookie. Every new password gets a new ID, which logs out all sessions. (A counter would start over when `reset-admin` deletes the file.)
 - **Protection:** a CSRF token on every POST (`@fastify/csrf-protection`), and rate limiting on login and on the wizard (`@fastify/rate-limit`).

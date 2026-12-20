@@ -70,8 +70,8 @@ Open items for the owner:
 | 02.10 | done | fa344ac | 1 |
 | 03.1 | done | 623a52e | 1 |
 | 03.2 | done | ff6a43b | 1 |
-| 03.3 | in progress | | |
-| 03.4 | pending | | |
+| 03.3 | done | 837d7c0 | 2 |
+| 03.4 | in progress | | |
 | 03.5 | pending | | |
 | 03.6 | pending | | |
 | 03.7 | pending | | |
@@ -224,4 +224,13 @@ Open items for the owner:
 [assumption] In the unit tests the lock file `config.lock` is ignored when checking that no temporary files are left.
 [review] Review 1: lint, typecheck, unit tests, image build, smoke test and integration tests (145 passed) pass; the auth and config unit tests also pass on Linux in the image. One medium finding: no test covers an admin.json that exists but cannot be read. Two low findings.
 [review] Review 2: F1, F2 and F3 are fixed; the new tests fail when each fix is undone. Lint, typecheck, unit tests (226 passed, 1 skipped on Windows), image build, smoke test and integration tests (145 passed) pass. No open findings.
+[note] Recorded, awaiting commit.
+
+## Task 03.4
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (261 passed, 1 skipped on Windows), image build (amd64 and arm64), smoke tests on both and 145 integration tests pass. In a running container `session.key` has 32 bytes, mode 0600, owner 64000; only `-musl` prebuilds remain.
+[assumption] `AdminStore.changePassword` takes the current `Admin`, so the test loads it first.
+[assumption] The tests in app.test.ts and views.test.ts check the log via `web.log()` instead of a line array.
+[review] Review 1: lint, typecheck, unit tests (261 passed, 1 skipped on Windows), image build and smoke test on amd64 and arm64, and integration tests (145 passed) pass. The session, CSRF and login checks were each removed in a copy, and the tests failed every time. One low finding: the idle test does not show the renewal its name promises.
+[open low] F1: the test "ends after the idle time and renews on use" passes without the renewal, because both cookies have expired when it checks them (test/unit/auth/session.test.ts)
 [note] Recorded, awaiting commit.

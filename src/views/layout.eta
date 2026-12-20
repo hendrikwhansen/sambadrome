@@ -14,6 +14,16 @@
 <header class="container">
 <nav aria-label="Main">
 <ul><li><a href="/"><strong>posh-samba</strong></a></li></ul>
+<% if (it.loggedIn) { %>
+<ul>
+<li>
+<form method="post" action="/logout">
+<%~ include("./csrf", it) %>
+<button type="submit" class="secondary outline">Log out</button>
+</form>
+</li>
+</ul>
+<% } %>
 </nav>
 </header>
 <main class="container<%= it.narrow ? " narrow" : "" %>">

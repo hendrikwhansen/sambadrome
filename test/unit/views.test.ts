@@ -2,20 +2,25 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../src/app.ts";
+import { Browser, type TestWeb, withWeb } from "./web.ts";
 
 const VIEWS = join(import.meta.dirname, "..", "..", "src", "views");
-const FORM = { "content-type": "application/x-www-form-urlencoded" };
 
-async function start(): Promise<{ app: FastifyInstance; lines: string[] }> {
-  const lines: string[] = [];
-  const app = await buildApp({ log: { write: (line) => lines.push(line) } });
-  app.get("/boom", () => {
-    throw new Error("secret detail");
+/** Runs a test with a logged-in browser and the routes /boom, /form and /field. */
+async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Promise<void> {
+  await withWeb(async (web) => {
+    web.app.get("/boom", () => {
+      throw new Error("secret detail");
+    });
+    web.app.post("/form", (_request, reply) => reply.send("ok"));
+    web.app.get("/field", (request, reply) =>
+      reply.page("field", JSON.parse(String((request.query as { data: string }).data))),
+    );
+    const browser = new Browser(web.app);
+    await browser.logIn();
+    await browser.get("/");
+    await run(browser, web);
   });
-  app.post("/form", (_request, reply) => reply.send("ok"));
-  return { app, lines };
 }
 
 function title(body: string): string {
@@ -24,100 +29,112 @@ function title(body: string): string {
 
 describe("pages", () => {
   it("shows / as an HTML page", async () => {
-    const { app } = await start();
-    const response = await app.inject({ url: "/" });
-    assert.equal(response.statusCode, 200);
-    assert.match(String(response.headers["content-type"]), /^text\/html/);
-    assert.equal(title(response.body), "Home - posh-samba");
-    assert.equal(response.headers["cache-control"], "no-store");
+    await start(async (browser) => {
+      const response = await browser.get("/");
+      assert.equal(response.status, 200);
+      assert.match(String(response.headers["content-type"]), /^text\/html/);
+      assert.equal(title(response.body), "Home - posh-samba");
+      assert.equal(response.headers["cache-control"], "no-store");
+    });
   });
 
   it("shows an unknown page as an HTML page with 404", async () => {
-    const { app } = await start();
-    const response = await app.inject({ url: "/nothing" });
-    assert.equal(response.statusCode, 404);
-    assert.match(String(response.headers["content-type"]), /^text\/html/);
-    assert.equal(title(response.body), "Page not found - posh-samba");
+    await start(async (browser) => {
+      const response = await browser.get("/nothing");
+      assert.equal(response.status, 404);
+      assert.match(String(response.headers["content-type"]), /^text\/html/);
+      assert.equal(title(response.body), "Page not found - posh-samba");
+    });
   });
 
   it("shows a failing route as an HTML page with 500, without the error text", async () => {
-    const { app, lines } = await start();
-    const response = await app.inject({ url: "/boom" });
-    assert.equal(response.statusCode, 500);
-    assert.equal(title(response.body), "Something went wrong - posh-samba");
-    assert.ok(!response.body.includes("secret detail"));
-    assert.ok(lines.some((line) => line.includes("secret detail")));
+    await start(async (browser, web) => {
+      const response = await browser.get("/boom");
+      assert.equal(response.status, 500);
+      assert.equal(title(response.body), "Something went wrong - posh-samba");
+      assert.ok(!response.body.includes("secret detail"));
+      assert.ok(web.log().includes("secret detail"));
+    });
   });
 
   it("refuses a form over 16 kB with 413", async () => {
-    const { app } = await start();
-    const response = await app.inject({
-      method: "POST",
-      url: "/form",
-      headers: FORM,
-      payload: `a=${"x".repeat(17 * 1024)}`,
+    await start(async (browser) => {
+      const response = await browser.post("/form", { a: "x".repeat(17 * 1024) });
+      assert.equal(response.status, 413);
+      assert.equal(title(response.body), "The request was refused - posh-samba");
+      assert.match(response.body, /The form is too large\./);
     });
-    assert.equal(response.statusCode, 413);
-    assert.equal(title(response.body), "The request was refused - posh-samba");
-    assert.match(response.body, /The form is too large\./);
   });
 
   it("refuses JSON with 415", async () => {
-    const { app } = await start();
-    const response = await app.inject({
-      method: "POST",
-      url: "/form",
-      headers: { "content-type": "application/json" },
-      payload: "{}",
+    await start(async (browser) => {
+      const response = await browser.post("/form", {}, { "content-type": "application/json" });
+      assert.equal(response.status, 415);
+      assert.match(response.body, /The request could not be understood\./);
     });
-    assert.equal(response.statusCode, 415);
-    assert.match(response.body, /The request could not be understood\./);
+  });
+
+  it("shows the log out button only when logged in", async () => {
+    await start(async (browser, web) => {
+      assert.match((await browser.get("/")).body, /action="\/logout"/);
+      const guest = await new Browser(web.app).get("/login");
+      assert.equal(title(guest.body), "Log in - posh-samba");
+      assert.ok(!guest.body.includes("/logout"));
+    });
   });
 });
 
 describe("static files", () => {
   it("serves every file that the layout links to", async () => {
-    const { app } = await start();
-    const page = await app.inject({ url: "/" });
-    const paths = [...page.body.matchAll(/(?:href|src)="(\/public\/[^"]+)"/g)].map((m) => m[1]);
-    assert.equal(paths.length, 3);
-    for (const path of paths) {
-      const response = await app.inject({ url: path as string });
-      assert.equal(response.statusCode, 200, path);
-      const expected = path?.endsWith(".js") ? /^text\/javascript/ : /^text\/css/;
-      assert.match(String(response.headers["content-type"]), expected, path);
-      const cache = String(response.headers["cache-control"]);
-      if (path?.endsWith("app.css")) assert.equal(cache, "no-cache");
-      else assert.match(cache, /immutable/);
-    }
+    await start(async (browser, web) => {
+      const page = await browser.get("/");
+      const paths = [...page.body.matchAll(/(?:href|src)="(\/public\/[^"]+)"/g)].map((m) => m[1]);
+      assert.equal(paths.length, 3);
+      for (const path of paths) {
+        const response = await web.app.inject({ url: path as string });
+        assert.equal(response.statusCode, 200, path);
+        const expected = path?.endsWith(".js") ? /^text\/javascript/ : /^text\/css/;
+        assert.match(String(response.headers["content-type"]), expected, path);
+        const cache = String(response.headers["cache-control"]);
+        if (path?.endsWith("app.css")) assert.equal(cache, "no-cache");
+        else assert.match(cache, /immutable/);
+      }
+    });
   });
 
   it("loads nothing from other servers", async () => {
-    const { app } = await start();
-    const page = await app.inject({ url: "/" });
-    assert.ok(!/(?:href|src)="(?:https?:)?\/\//.test(page.body));
+    await start(async (browser) => {
+      const page = await browser.get("/");
+      assert.ok(!/(?:href|src)="(?:https?:)?\/\//.test(page.body));
+    });
   });
 
   it("serves nothing else", async () => {
-    const { app } = await start();
-    for (const url of ["/public/", "/public/../package.json", "/public/app.css.map"]) {
-      const response = await app.inject({ url });
-      assert.equal(response.statusCode, 404, url);
-    }
+    await start(async (browser) => {
+      for (const url of ["/public/", "/public/../package.json", "/public/app.css.map"]) {
+        const response = await browser.get(url);
+        assert.equal(response.status, 404, url);
+      }
+    });
   });
 
   it("does not log a request for a static file", async () => {
-    const { app, lines } = await start();
-    await app.inject({ url: "/public/app.css" });
-    assert.equal(lines.filter((line) => line.includes('"msg":"request"')).length, 0);
+    await start(async (_browser, web) => {
+      const count = () => web.log().split("/public/app.css").length - 1;
+      const before = count();
+      await web.app.inject({ url: "/public/app.css" });
+      assert.equal(count(), before);
+    });
   });
 });
 
 describe("the form field", () => {
   async function field(data: object): Promise<string> {
-    const { app } = await start();
-    app.get("/field", (_request, reply) => reply.page("field", data));
-    return (await app.inject({ url: "/field" })).body;
+    let body = "";
+    await start(async (browser) => {
+      body = (await browser.get(`/field?data=${encodeURIComponent(JSON.stringify(data))}`)).body;
+    });
+    return body;
   }
 
   it("escapes label, value and error", async () => {

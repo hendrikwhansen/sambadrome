@@ -1,0 +1,7 @@
+<% layout("./layout", { title: "Log in", narrow: true }) %>
+<form method="post" action="/login">
+<%~ include("./csrf", it) %>
+<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true }) %>
+<%~ include("./field", { name: "password", label: "Password", type: "password", autocomplete: "current-password", error: it.errors?.password }) %>
+<button type="submit">Log in</button>
+</form>

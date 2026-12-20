@@ -240,7 +240,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | HTML | Server-rendered with Eta templates and htmx for small dynamic parts | No SPA and no frontend build. The UI is in English only, with the texts written in the templates. Only short messages about a form that was just sent, and the error messages that the command line shows too, come from the code. |
 | CSS | Pico CSS (vendored into the repo) | A clean starting point without custom classes or a build. |
 | Validation | zod | One schema is used for both forms and `config.json`. |
-| Login | scrypt from `node:crypto`, `@fastify/secure-session`, `@fastify/csrf-protection`, `@fastify/rate-limit` | No native dependencies. Protects against CSRF and brute force. |
+| Login | scrypt from `node:crypto`, `@fastify/secure-session`, `@fastify/csrf-protection`, `@fastify/rate-limit` | `@fastify/secure-session` is the only dependency with native code (libsodium, with finished builds for Alpine on both architectures). Protects against CSRF and brute force. |
 | Storage | JSON files with atomic writes | One administrator and few objects, so a database is unnecessary. |
 | Root operations | `sudo` with a sudoers rule that only allows `/usr/local/bin/smbctl` | The web process runs without root. The interface is small and easy to review. |
 | Running commands | `execFile` with argument lists, passwords via stdin | No shell, so no injection. Passwords never appear in the process list. |
@@ -357,8 +357,8 @@ The setup token makes sure that only someone with access to the server's Docker 
 ### Sessions
 
 - Login creates a session cookie (`HttpOnly`, `SameSite=Strict`, `Secure` behind TLS).
-- A session expires after 1 hour of inactivity and after at most 12 hours in total. Both limits can be changed with environment variables.
-- The UI has a "Log out" button. Changing the admin password logs out all other sessions.
+- A session expires after 1 hour of inactivity and after at most 12 hours in total. Both limits can be changed with the environment variables `SESSION_IDLE_MINUTES` (default 60) and `SESSION_MAX_MINUTES` (default 720), from 1 minute to 30 days.
+- The UI has a "Log out" button. Changing the admin password logs out all other sessions, because the cookie holds the session ID from `admin.json`.
 - Every POST requires a CSRF token, and login attempts are rate limited.
 
 ### Forgotten admin password
@@ -415,7 +415,7 @@ Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge`
 
 | Volume | Contents | Back up? |
 |---|---|---|
-| `./config` | `config.json`, `admin.json`, audit log. Owned by user ID 64000 (`webui`) and group `PGID`, with no access for others. | Yes |
+| `./config` | `config.json`, `admin.json`, `session.key`, audit log. Owned by user ID 64000 (`webui`) and group `PGID`, with no access for others. | Yes |
 | `./samba-state` | Samba's `passdb.tdb` and related files | Yes |
 | `./shares` | The data itself, one subfolder per share | Yes |
 

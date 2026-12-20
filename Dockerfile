@@ -1,9 +1,12 @@
-# Production dependencies. They are plain JavaScript, so they are the same for every architecture.
+# Production dependencies, the same for every architecture. All are plain JavaScript except
+# sodium-native (from @fastify/secure-session), which has finished builds for many systems. The
+# -musl ones are for Alpine on amd64 and arm64. The others are deleted.
 FROM --platform=$BUILDPLATFORM alpine:3.25 AS deps
 RUN apk add --no-cache nodejs npm
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts \
+ && find node_modules -path '*/prebuilds/*' -prune ! -name '*-musl' -exec rm -rf {} +
 
 FROM alpine:3.25
 

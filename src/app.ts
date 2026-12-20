@@ -1,5 +1,9 @@
 import Fastify, { type FastifyInstance, type FastifyReply, LogController } from "fastify";
+import type { AdminStore } from "./auth/admin-store.ts";
+import { addSessions } from "./auth/session.ts";
+import { loginRoutes } from "./routes/login.ts";
 import { staticRoutes } from "./routes/static.ts";
+import type { Settings } from "./settings.ts";
 import { addViews } from "./views.ts";
 
 declare module "fastify" {
@@ -10,6 +14,10 @@ declare module "fastify" {
 }
 
 export interface AppOptions {
+  settings: Settings;
+  admin: AdminStore;
+  /** Encrypts the session cookies. 32 bytes. */
+  sessionKey: Buffer;
   /** Receives the log, one JSON object per line. Left out, nothing is logged. */
   log?: { write(line: string): void };
 }
@@ -79,15 +87,23 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   );
 
   addViews(app);
+  await addSessions(app, {
+    settings: options.settings,
+    admin: options.admin,
+    key: options.sessionKey,
+  });
   app.setNotFoundHandler((_request, reply) => reply.code(404).page("not-found"));
   app.setErrorHandler<Error & { statusCode?: number }>((error, request, reply) => {
     const status = error.statusCode ?? 500;
+    // Only the CSRF check answers 403.
+    if (status === 403) return reply.code(403).page("expired");
     if (status >= 400 && status < 500) return reply.code(status).page("refused", { status });
     request.log.error({ err: error }, "the request failed");
     return reply.code(500).page("failed");
   });
 
   staticRoutes(app);
+  loginRoutes(app, options.admin);
   app.get("/", (_request, reply) => reply.page("home"));
   return app;
 }

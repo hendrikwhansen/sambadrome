@@ -15,7 +15,7 @@ const FILES = [
 export function staticRoutes(app: FastifyInstance): void {
   for (const { name, type, cache } of FILES) {
     const content = readFileSync(join(FOLDER, name));
-    app.get(`/public/${name}`, (_request, reply) =>
+    app.get(`/public/${name}`, { config: { access: "public" } }, (_request, reply) =>
       reply.type(type).header("cache-control", cache).send(content),
     );
   }

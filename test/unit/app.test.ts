@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../src/app.ts";
+import { Browser, type TestWeb, withWeb } from "./web.ts";
 
-async function start(): Promise<{ app: FastifyInstance; lines: string[] }> {
-  const lines: string[] = [];
-  const app = await buildApp({ log: { write: (line) => lines.push(line) } });
-  app.get("/boom", () => {
-    throw new Error("secret detail");
+/** Runs a test with a logged-in browser and the routes /boom and /form. */
+async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Promise<void> {
+  await withWeb(async (web) => {
+    web.app.get("/boom", () => {
+      throw new Error("secret detail");
+    });
+    web.app.post("/form", (request, reply) => reply.send(JSON.stringify(request.body)));
+    const browser = new Browser(web.app);
+    await browser.logIn();
+    await browser.get("/");
+    await run(browser, web);
   });
-  app.post("/form", (request, reply) => reply.send(JSON.stringify(request.body)));
-  return { app, lines };
 }
 
 function assertHeaders(headers: Record<string, unknown>): void {
@@ -19,88 +22,85 @@ function assertHeaders(headers: Record<string, unknown>): void {
   assert.equal(headers["referrer-policy"], "same-origin");
 }
 
-const FORM = { "content-type": "application/x-www-form-urlencoded" };
-
 describe("the web server", () => {
   it("answers / with 200", async () => {
-    const { app } = await start();
-    const response = await app.inject({ url: "/" });
-    assert.equal(response.statusCode, 200);
-    assertHeaders(response.headers);
+    await start(async (browser) => {
+      const response = await browser.get("/");
+      assert.equal(response.status, 200);
+      assertHeaders(response.headers);
+    });
   });
 
   it("answers an unknown page with 404", async () => {
-    const { app } = await start();
-    const response = await app.inject({ url: "/nothing" });
-    assert.equal(response.statusCode, 404);
-    assert.match(String(response.headers["content-type"]), /^text\/html/);
-    assertHeaders(response.headers);
+    await start(async (browser) => {
+      const response = await browser.get("/nothing");
+      assert.equal(response.status, 404);
+      assert.match(String(response.headers["content-type"]), /^text\/html/);
+      assertHeaders(response.headers);
+    });
   });
 
   it("answers an address that cannot be decoded with 400", async () => {
-    const { app } = await start();
-    const response = await app.inject({ url: "/%ff" });
-    assert.equal(response.statusCode, 400);
-    assert.match(String(response.headers["content-type"]), /^text\/plain/);
-    assertHeaders(response.headers);
+    await start(async (browser) => {
+      const response = await browser.get("/%ff");
+      assert.equal(response.status, 400);
+      assert.match(String(response.headers["content-type"]), /^text\/plain/);
+      assertHeaders(response.headers);
+    });
   });
 
   it("hides the text of an error", async () => {
-    const { app, lines } = await start();
-    const response = await app.inject({ url: "/boom" });
-    assert.equal(response.statusCode, 500);
-    assertHeaders(response.headers);
-    assert.ok(!response.body.includes("secret detail"));
-    assert.ok(lines.some((line) => line.includes("secret detail")));
+    await start(async (browser, web) => {
+      const response = await browser.get("/boom");
+      assert.equal(response.status, 500);
+      assertHeaders(response.headers);
+      assert.ok(!response.body.includes("secret detail"));
+      assert.ok(web.log().includes("secret detail"));
+    });
   });
 
   it("refuses JSON with 415", async () => {
-    const { app } = await start();
-    const response = await app.inject({
-      method: "POST",
-      url: "/form",
-      headers: { "content-type": "application/json" },
-      payload: "{}",
+    await start(async (browser) => {
+      const response = await browser.post("/form", {}, { "content-type": "application/json" });
+      assert.equal(response.status, 415);
+      assertHeaders(response.headers);
     });
-    assert.equal(response.statusCode, 415);
-    assertHeaders(response.headers);
   });
 
   it("reads a form", async () => {
-    const { app } = await start();
-    const response = await app.inject({
-      method: "POST",
-      url: "/form",
-      headers: FORM,
-      payload: "a=b+c",
+    await start(async (browser) => {
+      const response = await browser.post("/form", { a: "b c" });
+      assert.equal(response.status, 200);
+      assert.equal(JSON.parse(response.body).a, "b c");
+      assertHeaders(response.headers);
     });
-    assert.equal(response.statusCode, 200);
-    assert.deepEqual(JSON.parse(response.body), { a: "b c" });
-    assertHeaders(response.headers);
   });
 
   it("refuses a form over 16 kB with 413", async () => {
-    const { app } = await start();
-    const response = await app.inject({
-      method: "POST",
-      url: "/form",
-      headers: FORM,
-      payload: `a=${"x".repeat(17 * 1024)}`,
+    await start(async (browser) => {
+      const response = await browser.post("/form", { a: "x".repeat(17 * 1024) });
+      assert.equal(response.status, 413);
+      assertHeaders(response.headers);
     });
-    assert.equal(response.statusCode, 413);
-    assertHeaders(response.headers);
   });
 
   it("logs one line per request, without query string and form contents", async () => {
-    const { app, lines } = await start();
-    await app.inject({ url: "/?token=hunter2" });
-    await app.inject({ method: "POST", url: "/form", headers: FORM, payload: "password=hunter3" });
-    const requests = lines.filter((line) => line.includes('"msg":"request"'));
-    assert.equal(requests.length, 2);
-    const log = lines.join("");
-    assert.ok(!log.includes("hunter2"));
-    assert.ok(!log.includes("hunter3"));
-    assert.ok(!log.includes("token="));
-    assert.equal(JSON.parse(requests[0] as string).path, "/");
+    await start(async (browser, web) => {
+      const before = web
+        .log()
+        .split("\n")
+        .filter((l) => l.includes('"msg":"request"')).length;
+      await browser.get("/?token=hunter2");
+      await browser.post("/form", { password: "hunter3" });
+      const requests = web
+        .log()
+        .split("\n")
+        .filter((l) => l.includes('"msg":"request"'));
+      assert.equal(requests.length - before, 2);
+      assert.ok(!web.log().includes("hunter2"));
+      assert.ok(!web.log().includes("hunter3"));
+      assert.ok(!web.log().includes("token="));
+      assert.equal(JSON.parse(requests[before] as string).path, "/");
+    });
   });
 });

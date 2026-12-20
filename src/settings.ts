@@ -5,7 +5,13 @@ export interface Settings {
   /** The address inside the container that the web UI listens on. */
   address: string;
   port: number;
+  /** A session ends after this long without a request. */
+  sessionIdleMinutes: number;
+  /** A session ends this long after the login, also when it is in use. */
+  sessionMaxMinutes: number;
 }
+
+const THIRTY_DAYS = 30 * 24 * 60;
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -34,5 +40,15 @@ export function readSettings(env: Environment): Settings {
     address: listenAddress(env),
     // Ports below 1024 may need root, which the web UI does not have.
     port: wholeNumber(env, "WEBUI_PORT", { min: 1024, max: 65535, standard: 8080 }),
+    sessionIdleMinutes: wholeNumber(env, "SESSION_IDLE_MINUTES", {
+      min: 1,
+      max: THIRTY_DAYS,
+      standard: 60,
+    }),
+    sessionMaxMinutes: wholeNumber(env, "SESSION_MAX_MINUTES", {
+      min: 1,
+      max: THIRTY_DAYS,
+      standard: 12 * 60,
+    }),
   };
 }

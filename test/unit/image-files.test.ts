@@ -137,3 +137,10 @@ test("the webui service runs as webui and starts after init-samba", () => {
   assert.equal(read(`${dir}/dependencies.d/init-samba`), "");
   assert.equal(read("rootfs/etc/s6-overlay/user-bundles.d/user/contents.d/webui"), "");
 });
+
+test("the Dockerfile deletes the sodium-native builds that are not for Alpine", () => {
+  assert.match(
+    dockerfile,
+    /npm ci --omit=dev --ignore-scripts[^\n]*\\\n\s*&& find node_modules -path '\*\/prebuilds\/\*' -prune ! -name '\*-musl' -exec rm -rf \{\} \+/,
+  );
+});

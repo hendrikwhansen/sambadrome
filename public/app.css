@@ -2,3 +2,8 @@
 .narrow {
   max-width: 32rem;
 }
+
+nav form,
+nav button {
+  margin-bottom: 0;
+}
