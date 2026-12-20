@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import type { Config, Share } from "../../../src/config/schema.ts";
+import { deleteShare } from "../../../src/samba/shares.ts";
 import { addUser } from "../../../src/samba/users.ts";
 import { content } from "../samba/context.ts";
 import { Browser, type TestWeb, withWeb } from "../web.ts";
@@ -382,6 +383,185 @@ describe("an old page of a share", () => {
       }
       assert.deepEqual(service.calls, []);
       assert.deepEqual(await store.load(), before);
+    });
+  });
+});
+
+/** The headers htmx sends with a click in the access list. */
+const htmx = { "hx-request": "true", "hx-target": "access" };
+
+describe("the access list", () => {
+  it("has a button to switch and to remove for each user, and a form for the others", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/Data");
+      const button = (id: string) => new RegExp(`id="${id}"[^>]*>(.*?)</button>`).exec(body)?.[1];
+      assert.equal(button("change-alice"), "Change to read");
+      assert.equal(button("change-tv"), "Change to read/write");
+      assert.equal(button("remove-alice"), "Remove");
+      const levels = [...body.matchAll(/name="user" value="(.*?)">\s*<input[^>]* value="(.*?)">/g)];
+      assert.deepEqual(
+        levels.map((match) => match.slice(1)),
+        [
+          ["alice", "r"],
+          ["tv", "rw"],
+        ],
+      );
+      const options = [...body.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map((match) => match[1]);
+      assert.deepEqual(options, ["bob", "Read", "Read/write"]);
+    });
+  });
+
+  it("is replaced by htmx, which also works with JavaScript turned off", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/Data");
+      const section = /<section id="access"[\s\S]*?<\/section>/.exec(body)?.[0] ?? "";
+      for (const attribute of [
+        'hx-target="#access"',
+        'hx-select="#access"',
+        'hx-swap="outerHTML"',
+        'hx-select-oob="#messages:innerHTML"',
+        'hx-sync="this:drop"',
+      ]) {
+        assert.ok(section.includes(attribute), attribute);
+      }
+      const forms = [...section.matchAll(/<form[^>]* action="(.*?)" hx-post="(.*?)">/g)];
+      assert.equal(forms.length, 5);
+      for (const [, action, post] of forms) assert.equal(action, post);
+      // Nothing outside the section may send the revision, as it is not replaced.
+      assert.equal(section.split('name="revision"').length, body.split('name="revision"').length);
+    });
+  });
+
+  it("says when there is nobody to give access to", async () => {
+    const everyone = [...data.access, { user: "bob", level: "r" as const }];
+    await start(
+      async (browser) => {
+        const { body } = await browser.get("/shares/Data");
+        assert.match(body, /All users have access to this share\./);
+        assert.doesNotMatch(body, /<select/);
+      },
+      { ...config, shares: [{ ...data, access: everyone }] },
+    );
+    await start(
+      async (browser) => {
+        const { body } = await browser.get("/shares/Media");
+        assert.match(body, /There are no users yet\./);
+        assert.match(body, /href="\/users\/_new"/);
+      },
+      { ...config, shares: [media], users: [] },
+    );
+  });
+
+  it("gives, raises, lowers and removes access, each at once", async () => {
+    await start(async (browser, web) => {
+      const steps = [
+        ["", { user: "bob", level: "r" }, "User 'bob' has read access to 'Data'.", ["apply"]],
+        ["", { user: "bob", level: "rw" }, "read/write access to 'Data'.", ["apply"]],
+        ["", { user: "bob", level: "r" }, "has read access", ["apply", "user-disconnect"]],
+        ["/remove", { user: "bob" }, "has no access to 'Data'.", ["apply", "user-disconnect"]],
+      ] as const;
+      await browser.get("/shares/Data");
+      for (const [path, fields, message, commands] of steps) {
+        web.service.calls.length = 0;
+        const changed = await browser.post(`/shares/Data/access${path}`, fields, htmx);
+        assert.equal(changed.status, 303);
+        assert.equal(changed.location, "/shares/Data");
+        assert.deepEqual(web.service.commands(), commands);
+        const level = "level" in fields ? fields.level : undefined;
+        const { access = [] } = (await share(web, "Data")) ?? {};
+        assert.equal(access.find((entry) => entry.user === "bob")?.level, level);
+        // The browser follows the redirect with the headers of htmx.
+        const page = await browser.get("/shares/Data", htmx);
+        assert.ok(page.body.replaceAll("&#39;", "'").includes(message), message);
+        assert.equal(page.headers["hx-retarget"], undefined);
+        // Only a note or a warning makes the page scroll up to the messages.
+        const raised = fields === steps[1][1];
+        assert.equal(page.body.includes("Note: clients that are already connected"), raised);
+        assert.equal(page.headers["hx-reswap"], raised ? "outerHTML show:window:top" : undefined);
+      }
+    });
+  });
+
+  it("refuses an old page, and keeps its revision", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/Data");
+      await addUser(web.service, { name: "eve", password: "secret123" });
+      for (const path of ["access", "access/remove"]) {
+        const page = await browser.post(
+          `/shares/Data/${path}`,
+          { user: "alice", level: "r" },
+          htmx,
+        );
+        assert.equal(page.status, 409);
+        assert.match(page.body, /<a href="\/shares\/Data">Reload the page<\/a>/);
+        assert.equal(page.headers["hx-reswap"], "outerHTML show:window:top");
+        assert.equal(page.headers["hx-retarget"], undefined);
+        assert.equal(browser.revision, "4");
+      }
+      assert.deepEqual((await share(web, "Data"))?.access, data.access);
+    });
+  });
+
+  it("is rolled back when testparm refuses it, and can be tried again", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Data");
+      service.fail("apply", 1, "testparm rejected smb.conf: bad line");
+      const fields = { user: "bob", level: "r" };
+      const page = await browser.post("/shares/Data/access", fields, htmx);
+      assert.equal(page.status, 500);
+      assert.match(page.body, /The change was not made\. Testparm rejected smb\.conf: bad line\./);
+      assert.deepEqual(content(await store.load()), content(config));
+      service.succeed("apply");
+      assert.equal((await browser.post("/shares/Data/access", fields, htmx)).status, 303);
+    });
+  });
+
+  it("refuses another level and an unknown user or share", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Data");
+      const level = await browser.post("/shares/Data/access", { user: "bob", level: "admin" });
+      assert.equal(level.status, 422);
+      assert.match(level.body, /<small id="level-error">The access level must be r or rw\./);
+      const fields = { user: "nobody", level: "r" };
+      const user = await browser.post("/shares/Data/access", fields, htmx);
+      assert.equal(user.status, 404);
+      assert.equal((await browser.post("/shares/Nope/access", fields)).status, 404);
+      assert.deepEqual(service.calls, []);
+      assert.deepEqual(await store.load(), config);
+    });
+  });
+
+  it("replaces the whole page with an error page, which has no access list", async () => {
+    await start(async (browser, { service }) => {
+      const assertWhole = (headers: Record<string, unknown>) => {
+        assert.equal(headers["hx-retarget"], "main");
+        assert.equal(headers["hx-reselect"], "main");
+        assert.equal(headers["hx-reswap"], "outerHTML show:window:top");
+      };
+      await browser.get("/shares/Data");
+      const expired = await browser.post("/shares/Data/access", { _csrf: "" }, htmx);
+      assert.equal(expired.status, 403);
+      assertWhole(expired.headers);
+      await browser.get("/shares/Data");
+      await deleteShare(service, { name: "Data" });
+      const gone = await browser.post("/shares/Data/access/remove", { user: "tv" }, htmx);
+      assert.equal(gone.status, 409);
+      assert.match(gone.body, /have been changed since this page was opened/);
+      assertWhole(gone.headers);
+    });
+  });
+});
+
+describe("htmx", () => {
+  it("is told to show the answers that refuse a change", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/");
+      const text = /<meta name="htmx-config" content='(.*?)'>/.exec(body)?.[1] ?? "";
+      assert.deepEqual(JSON.parse(text).responseHandling, [
+        { code: "204", swap: false },
+        { code: "[23]..", swap: true },
+        { code: "[45]..", swap: true, error: true },
+      ]);
     });
   });
 });

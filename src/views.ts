@@ -25,8 +25,18 @@ export function addViews(app: FastifyInstance): void {
       loggedIn: this.request.admin !== null,
       path: this.request.url.split("?", 1)[0],
     };
-    return this.type("text/html; charset=utf-8").send(
-      eta.render(`./${view}`, { ...common, ...data }),
-    );
+    const html = eta.render(`./${view}`, { ...common, ...data });
+    const target = this.request.headers["hx-target"];
+    if (target !== undefined) {
+      // The messages are at the top, and the administrator has scrolled down to what was clicked.
+      if (this.statusCode >= 400 || notices.length > 0) {
+        this.header("hx-reswap", "outerHTML show:window:top");
+      }
+      // htmx would look for a part that this page does not have, such as on an error page.
+      if (!html.includes(`id="${target}"`)) {
+        this.headers({ "hx-retarget": "main", "hx-reselect": "main" });
+      }
+    }
+    return this.type("text/html; charset=utf-8").send(html);
   });
 }

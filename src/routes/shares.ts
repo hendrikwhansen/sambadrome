@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { Config } from "../config/schema.ts";
-import { addShare, deleteShare, editShare } from "../samba/shares.ts";
+import type { AccessLevel, Config } from "../config/schema.ts";
+import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../samba/shares.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { makeChange } from "./changes.ts";
 import { formValue } from "./forms.ts";
@@ -16,7 +16,10 @@ function shareData(config: Config, name: string) {
     ...entry,
     enabled: getUser(config, entry.user).enabled,
   }));
-  return { share, access };
+  const others = config.users
+    .map((user) => user.name)
+    .filter((user) => !share.access.some((entry) => entry.user === user));
+  return { share, access, others };
 }
 
 /** The fields of share-fields.eta. A checkbox is only sent when it is checked. */
@@ -69,6 +72,39 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const config = await service.store.load();
     const data = shareData(config, request.params.name);
     return reply.page("share", { ...data, revision: config.revision });
+  });
+
+  /** The access list comes back to the page of the share. */
+  const sharePage = (name: string) => ({
+    next: `/shares/${name}`,
+    form: {
+      url: `/shares/${name}`,
+      view: "share",
+      data: (config: Config) => shareData(config, name),
+    },
+  });
+
+  // Gives a user access, and also changes the level of one who has it.
+  app.post<NameParams>("/shares/:name/access", (request, reply) => {
+    const share = request.params.name;
+    const user = formValue(request, "user");
+    // The service layer refuses everything but "r" and "rw".
+    const level = formValue(request, "level") as AccessLevel;
+    return makeChange(request, reply, service, {
+      run: (revision) => grantAccess(service, { share, user, level, revision }),
+      done: `User '${user}' has ${level === "rw" ? "read/write" : "read"} access to '${share}'.`,
+      ...sharePage(share),
+    });
+  });
+
+  app.post<NameParams>("/shares/:name/access/remove", (request, reply) => {
+    const share = request.params.name;
+    const user = formValue(request, "user");
+    return makeChange(request, reply, service, {
+      run: (revision) => revokeAccess(service, { share, user, revision }),
+      done: `User '${user}' has no access to '${share}'.`,
+      ...sharePage(share),
+    });
   });
 
   app.get<NameParams>("/shares/:name/edit", async (request, reply) => {

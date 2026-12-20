@@ -1,23 +1,71 @@
-<section id="access">
+<%
+/*
+ * Who has access to a share. With htmx, every form here replaces only this section and the messages
+ * at the top, so the next click always has the newest revision. Without JavaScript they work too.
+ * The answer is a whole page in both cases. The IDs of the buttons let htmx keep the focus.
+ */
+const action = `/shares/${it.share.name}/access`;
+%>
+<section id="access" hx-target="#access" hx-select="#access" hx-swap="outerHTML" hx-select-oob="#messages:innerHTML" hx-sync="this:drop">
 <h2>Access</h2>
-<% if (it.share.access.length === 0) { %>
+<% if (it.access.length === 0) { %>
 <p>Nobody has access to this share yet.</p>
 <% } else { %>
+<p>Every change takes effect at once. A user whose access is removed or reduced to read is disconnected and can connect again with the access that is left.</p>
 <% if (it.share.readOnly) { %>
 <p>The share is read-only, so nobody can write to it now.</p>
 <% } %>
 <div class="overflow-auto">
 <table>
-<thead><tr><th scope="col">User</th><th scope="col">Access</th></tr></thead>
+<thead><tr><th scope="col">User</th><th scope="col">Access</th><th scope="col">Change</th><th scope="col">Remove</th></tr></thead>
 <tbody>
 <% for (const { user, level, enabled } of it.access) { %>
+<% const other = level === "rw" ? "read" : "read/write"; %>
 <tr>
 <th scope="row"><a href="/users/<%= user %>"><%= user %></a><%= enabled ? "" : " (disabled)" %></th>
 <td><%= level === "rw" ? "Read/write" : "Read" %></td>
+<td>
+<form method="post" action="<%= action %>" hx-post="<%= action %>">
+<%~ include("./change", it) %>
+<input type="hidden" name="user" value="<%= user %>">
+<input type="hidden" name="level" value="<%= level === "rw" ? "r" : "rw" %>">
+<button type="submit" id="change-<%= user %>" class="secondary" aria-label="Change <%= user %> to <%= other %>">Change to <%= other %></button>
+</form>
+</td>
+<td>
+<form method="post" action="<%= action %>/remove" hx-post="<%= action %>/remove">
+<%~ include("./change", it) %>
+<input type="hidden" name="user" value="<%= user %>">
+<button type="submit" id="remove-<%= user %>" class="secondary outline" aria-label="Remove <%= user %>">Remove</button>
+</form>
+</td>
 </tr>
 <% } %>
 </tbody>
 </table>
 </div>
+<% } %>
+<h3>Give a user access</h3>
+<% if (it.others.length > 0) { %>
+<form class="narrow" method="post" action="<%= action %>" hx-post="<%= action %>">
+<%~ include("./change", it) %>
+<label for="user">User</label>
+<select id="user" name="user">
+<% for (const user of it.others) { %>
+<option><%= user %></option>
+<% } %>
+</select>
+<label for="level">Access</label>
+<select id="level" name="level"<% if (it.errors?.level) { %> aria-invalid="true" aria-describedby="level-error"<% } %>>
+<option value="r">Read</option>
+<option value="rw">Read/write</option>
+</select>
+<% if (it.errors?.level) { %><small id="level-error"><%= it.errors.level %></small><% } %>
+<button type="submit" id="give">Give access</button>
+</form>
+<% } else if (it.access.length > 0) { %>
+<p>All users have access to this share.</p>
+<% } else { %>
+<p>There are no users yet. <a href="/users/_new">Create a user</a> first.</p>
 <% } %>
 </section>

@@ -108,8 +108,8 @@ Open items for the owner:
 | 04.3 | done | ebdc1e6 | 1 |
 | 04.4 | done | da3145f | 1 |
 | 04.5 | done | 4cbe268 | 1 |
-| 04.6 | in progress | | |
-| 04.7 | pending | | |
+| 04.6 | done | 6341f6e | 1 |
+| 04.7 | in progress | | |
 | 04.8 | pending | | |
 
 ## Orchestration
@@ -356,4 +356,11 @@ Open items for the owner:
 
 [note] Implemented as planned using the given code. Lint, typecheck, unit tests (430, 429 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass.
 [review] Review 1: lint, typecheck, unit tests (430, 429 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. No findings.
+[note] Recorded, awaiting commit.
+
+## Task 04.7
+
+[note] Implemented as planned using the given code. Lint, typecheck, unit tests (439, 438 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass.
+[review] Review 1: lint, typecheck, unit tests (439, 438 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass; all acceptance criteria met, code matches the plan. One low finding (F1: aria-label of the switch button does not contain its visible text).
+[open low] F1: aria-label of the switch button does not contain its visible text "Change to ..." (src/views/share-access.eta)
 [note] Recorded, awaiting commit.

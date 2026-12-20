@@ -4,7 +4,9 @@
 }
 
 nav form,
-nav button {
+nav [type="submit"],
+td form,
+td [type="submit"] {
   margin-bottom: 0;
 }
 
