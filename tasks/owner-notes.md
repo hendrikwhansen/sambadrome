@@ -140,8 +140,8 @@ Open items for the owner:
 | 05.4 | done | 47530ef | 2 |
 | 05.5 | done | d5de0e4 | 1 |
 | 05.6 | done | bd7fcd7 | 2 |
-| 05.7 | in progress | | |
-| 05.8 | pending | | |
+| 05.7 | done | f0fe773 | 1 |
+| 05.8 | in progress | | |
 
 ## Orchestration
 
@@ -452,4 +452,8 @@ Open items for the owner:
 
 [note] Implemented as planned. Lint, typecheck, unit tests (565, 564 passed, 1 skipped on Windows), image build, smoke test and integration tests (170 passed) pass.
 [open low] F1: with a single page of entries, the page navigation is rendered as a landmark with an empty list (src/views/audit.eta)
+[note] Recorded, awaiting commit.
+
+## Task 05.8
+
 [note] Recorded, awaiting commit.

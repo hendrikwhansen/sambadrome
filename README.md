@@ -4,7 +4,7 @@ A Docker image that runs Samba together with a small web UI for creating and man
 
 ## Status
 
-Work in progress. Users, shares and access are managed in the web UI or on the command line. Status and an audit log come next, see the [roadmap](VISION.md#roadmap).
+Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`posh-samba status`). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. The next step is in the [roadmap](VISION.md#roadmap).
 
 ## Documentation
 
@@ -86,12 +86,29 @@ With `-it`, the command asks for the password twice. In a script, use `-i` and g
 printf '%s\n' "$PASSWORD" | docker exec -i posh-samba posh-samba user add alice
 ```
 
-`docker exec posh-samba posh-samba --help` lists every command: `user list|add|passwd|enable|disable|del`, `share list|add|edit|del` and `access grant|revoke`. Warnings and notes go to stderr, and the exit code is 0 when the command is done.
+`docker exec posh-samba posh-samba --help` lists every command: `user list|add|passwd|enable|disable|del`, `share list|add|edit|del` and `access grant|revoke`, plus `status` and `reset-admin`. Warnings and notes go to stderr, and the exit code is 0 when the command is done.
+
+`posh-samba status` shows whether `smbd` runs, the Samba version, who is connected and which files are open, for example:
+
+```text
+smbd is running (Samba 4.21.0).
+
+Connections:
+USER   ADDRESS       PROTOCOL  ENCRYPTION  SHARE  SINCE
+alice  192.168.1.20  SMB3_11   off         Data   2026-12-21 14:03:05
+
+Open files: none
+```
+
+It exits with 1 when `smbd` is not running or its status cannot be read. A failed command prints `error: …` on stderr and, for a known Samba error, `detail: …` with Samba's own text.
 
 ## The web UI
 
 The user name is `admin`. The password is set the first time the web UI is opened, with the setup token that the container writes to its log. A new token is written each time the container starts, until the password is set.
 
+- **Dashboard:** shows whether `smbd` runs, the Samba version, the connections and the open files. The status refreshes every 10 seconds and does not keep your login alive. When `smbd` is not running, the dashboard says so and the rest of the page still works.
+- **Audit log:** every change to users, shares and access (also one that was rolled back), every login, failed login and logout, the setup (also a wrong setup token), a changed or refused admin password, and `reset-admin` are written to `./config/audit.log` as JSON Lines, and the page "Audit log" shows them, newest first, with a filter by action and target and 50 entries per page. When the file reaches `AUDIT_LOG_MAX_MB` it is moved to `audit.log.1`, and the older `audit.log.1` is deleted. Times are shown in `TZ`. Passwords and the setup token are never written. If an entry cannot be written, the change stays made and a warning is shown.
+- **Errors:** known errors from Samba are explained in plain words, with Samba's own text in a closed "Details" element. The original text is also in the container's log.
 - **Changed in the meantime:** if shares or users have been changed since a page was opened, in another tab or on the command line, the page refuses to save and asks you to load it again. Nothing is overwritten.
 - **Deleting a share** never deletes its folder or files. Delete them on the server if you do not need them.
 - **Forgotten password:** run `docker exec posh-samba reset-admin`. It deletes the admin password, logs everyone out and returns to setup mode with a new token in the log. Shares, users and connected clients are not touched.
@@ -112,6 +129,7 @@ Set these in `environment:` in `compose.yaml`. An invalid value stops the contai
 | `SESSION_MAX_MINUTES` | `720` | A login ends this long after it began. |
 | `WEBUI_ADDRESS` | `0.0.0.0` | The address the web UI listens on inside the container. |
 | `WEBUI_PORT` | `8080` | The port the web UI listens on inside the container. |
+| `AUDIT_LOG_MAX_MB` | `10` | The audit log is rotated at this size in MiB (1–1024). One old file, `audit.log.1`, is kept. |
 
 ### Reverse proxy with TLS
 

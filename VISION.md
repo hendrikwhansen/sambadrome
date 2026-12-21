@@ -56,8 +56,8 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 | Shares | Create, edit (comment, visible/hidden, read-only), delete. Deleting removes only the definition, never data: that is always done by hand on the server. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
-| Status | Is `smbd` running? Active connections and open files (via `smbstatus --json`). |
-| Administration | First-run wizard for the admin password, login and logout, change admin password, audit log of changes. |
+| Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `posh-samba status`. |
+| Administration | First-run wizard for the admin password, login and logout, change admin password, audit log of changes and logins. |
 
 ## Protocols and network discovery
 
@@ -252,7 +252,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | CSS | Pico CSS (vendored into the repo) | A clean starting point without custom classes or a build. |
 | Validation | zod | One schema is used for both forms and `config.json`. |
 | Login | scrypt from `node:crypto`, `@fastify/secure-session`, `@fastify/csrf-protection`, `@fastify/rate-limit` | `@fastify/secure-session` is the only dependency with native code (libsodium, with finished builds for Alpine on both architectures). Protects against CSRF and brute force. |
-| Storage | JSON files with atomic writes | One administrator and few objects, so a database is unnecessary. |
+| Storage | JSON files with atomic writes, and an append-only audit log (JSON Lines, written under a lock and rotated by size) | One administrator and few objects, so a database is unnecessary. |
 | Root operations | `sudo` with a sudoers rule that only allows `/usr/local/bin/smbctl` | The web process runs without root. The interface is small and easy to review. |
 | Running commands | `execFile` with argument lists, passwords via stdin | No shell, so no injection. Passwords never appear in the process list. |
 | Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient` | Tests the real Samba, not a mock. |
@@ -333,11 +333,13 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── cli/                     # argument parsing, password input and text output
 │   ├── startup.ts               # run by init-samba
 │   ├── errors.ts                # errors shown to the administrator
+│   ├── time.ts                  # times shown in the container's time zone
+│   ├── audit/                   # the audit log file and its entries
 │   ├── config/                  # zod schemas, read/write and lock config.json
 │   ├── samba/                   # service layer: users and shares, smb.conf, calls to smbctl
 │   ├── views.ts                 # renders the Eta templates
 │   ├── auth/                    # admin.json, password hashes, sessions, setup mode and login attempts
-│   ├── routes/                  # setup, login, dashboard, users, shares, account and static files
+│   ├── routes/                  # setup, login, dashboard and status, users, shares, audit log, account and static files
 │   └── views/                   # Eta templates
 ├── public/                      # pico-<version>.min.css, htmx-<version>.min.js and app.css
 ├── test/
@@ -401,6 +403,10 @@ posh-samba serves plain HTTP. The LAN port in `compose.example.yaml` is the defa
 - **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers.
 - **Host networking:** when discovery is enabled, Docker no longer limits which interfaces the ports are on. posh-samba then binds `smbd` and the web UI to the LAN interface itself (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
 - **Audit log:** who did what and when, but never passwords.
+  - **Format:** JSON Lines in `/data/config/audit.log` (mode `0640`, owner and mode put back by `init-samba` at every start). Fields: `time` (UTC, ISO 8601), `actor` (`admin` or `cli`), `source` (`web` or `cli`), `address` (web only), `action`, `target`, `level`, `result`, `error` and `original` (Samba's own error text).
+  - **Logged:** every change to users, shares and access that reached Samba, also one that was rolled back, and login, failed login, logout, setup, a wrong setup token, a changed or refused admin password and `reset-admin`. Not logged: changes refused before Samba, and attempts refused by the rate limit or before the password or token was compared.
+  - **Rotation:** at `AUDIT_LOG_MAX_MB` (default 10) the file becomes `audit.log.1`, and one old file is kept. The web UI and the CLI write under a lock in `/run/posh-samba` (`audit.lock`), so lines are never mixed or cut.
+  - **Never written:** passwords, password hashes, setup tokens, session IDs and CSRF tokens. If an entry cannot be written, the action stays done, the failure goes to the container's log and a warning is shown.
 - **Vulnerability reports:** handled privately via GitHub's security advisories, as described in `SECURITY.md`.
 
 ## Deployment
@@ -433,7 +439,7 @@ Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge`
 
 | Volume | Contents | Back up? |
 |---|---|---|
-| `./config` | `config.json`, `admin.json`, `session.key`, audit log. Owned by user ID 64000 (`webui`) and group `PGID`, with no access for others. | Yes |
+| `./config` | `config.json`, `admin.json`, `session.key`, `audit.log` and `audit.log.1`. Owned by user ID 64000 (`webui`) and group `PGID`, with no access for others. | Yes |
 | `./samba-state` | Samba's `passdb.tdb` and related files | Yes |
 | `./shares` | The data itself, one subfolder per share | Yes |
 

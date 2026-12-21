@@ -52,26 +52,27 @@ What epics 02–04 left for this epic:
 
 ## Done when
 
-- [ ] The dashboard shows `smbd` status, version, connections and open files, refreshes them, and says so plainly when `smbd` is not running.
-- [ ] Refreshing the status does not stop the session from expiring after the idle limit.
-- [ ] Every change from the UI and the CLI, every login attempt and `reset-admin` produce exactly one audit entry.
-- [ ] No audit entry or log line contains a password or a setup token (except the line that announces the setup token), which tests confirm.
-- [ ] The audit log is rotated when it reaches its limit, and two processes writing at once never damage it.
-- [ ] The audit log can be read, paged and filtered in the UI.
-- [ ] Known errors from Samba are shown as plain messages in the web UI and the CLI. Unknown errors show the original text.
-- [ ] VISION.md, the README and CLAUDE.md describe the status, the audit log and the new environment variable.
-- [ ] Tests pass in CI.
+- [x] The dashboard shows `smbd` status, version, connections and open files, refreshes them, and says so plainly when `smbd` is not running.
+- [x] Refreshing the status does not stop the session from expiring after the idle limit.
+- [x] Every change from the UI and the CLI, every login attempt and `reset-admin` produce exactly one audit entry.
+- [x] No audit entry or log line contains a password or a setup token (except the line that announces the setup token), which tests confirm.
+- [x] The audit log is rotated when it reaches its limit, and two processes writing at once never damage it.
+- [x] The audit log can be read, paged and filtered in the UI.
+- [x] Known errors from Samba are shown as plain messages in the web UI and the CLI. Unknown errors show the original text.
+- [x] VISION.md, the README and CLAUDE.md describe the status, the audit log and the new environment variable.
+- [ ] Tests pass in CI. (Passes locally. CI has not run yet.)
 
 ## Questions to settle when planning
 
-- How large may the audit log grow, and how many rotated files are kept? (Recommendation: 10 MB, and one old file, `audit.log.1`.)
-- How does `smbctl status` tell whether `smbd` is running? (Recommendation: it uses `smbd_running` and `smbcontrol smbd ping` first, and fails with a fixed message when `smbd` does not answer. This changes `smbctl` and must be called out.)
-- Should refused attempts be logged, such as a validation error or a form that was too old? (Recommendation: no. Only changes that reached Samba, whether they succeeded or failed, and every login and setup attempt.)
-- Who is the actor of a CLI command? `docker exec` does not say who ran it. (Recommendation: `cli`, and `admin` for the web UI.)
-- What happens when the audit entry cannot be written? (Recommendation: the change stays made. The failure goes to the container's log and is shown as a warning, in the web UI and in the CLI.)
-- Should the CLI get `posh-samba status`? (Recommendation: yes, with the same data as the dashboard as plain text. The audit log is read in the UI or in the file.)
-- In which time zone are times shown? (Recommendation: stored in UTC, and shown in the container's time zone from `TZ`.)
-- Should the administrator be able to disconnect a client from the status page? (Recommendation: not in v1.)
+- Size of the audit log: settled, rotated at `AUDIT_LOG_MAX_MB` (default 10), and one old file, `audit.log.1`, is kept.
+- How `smbctl status` tells whether `smbd` runs: settled, it checks `smbd_running` and `smbcontrol smbd ping` first and otherwise exits with code 4 and `smbd is not running`.
+- Refused attempts: settled, not logged. Only changes that reached Samba, whether they succeeded or failed, and every login and setup attempt whose password or token was checked. Attempts refused by the rate limit are not logged.
+- Actor of a CLI command: settled, `cli` with source `cli`, and `admin` with source `web` for the web UI.
+- An audit entry that cannot be written: settled, the change stays made, the failure goes to the container's log, the web UI shows a warning, and the CLI prints `warning: …` and exits with 0.
+- `posh-samba status`: settled, yes, with the same data as the dashboard as plain text. Exit code 1 when `smbd` does not run.
+- Time zone: settled, stored in UTC and shown in the container's `TZ` as `2026-12-21 14:03:05`, UTC when `TZ` is not set.
+- Disconnecting a client: settled, not in v1.
+- Samba's original error text: settled, shown under the plain message as details (a closed "Details" element in the web UI, `detail: …` in the CLI), and kept in the container's log and in the audit entry.
 
 ## References
 
