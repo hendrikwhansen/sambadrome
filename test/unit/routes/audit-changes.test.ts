@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { describe, it } from "node:test";
 import type { Config } from "../../../src/config/schema.ts";
 import { Browser, type TestWeb, withWeb } from "../web.ts";
@@ -30,6 +30,8 @@ async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Pr
     async (web) => {
       const browser = new Browser(web.app);
       await browser.logIn();
+      // The login has its own entry. These tests are about the change.
+      await rm(web.audit.file, { force: true });
       await browser.get("/users");
       await run(browser, web);
     },

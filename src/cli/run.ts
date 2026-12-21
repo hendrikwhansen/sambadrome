@@ -265,10 +265,20 @@ const COMMANDS: Record<string, Command> = {
     arguments: 0,
     options: [],
     run: async (ctx) => {
-      const removed = await ctx.admin.remove();
+      const what = { action: "admin.reset", target: "admin" } as const;
+      let removed: boolean;
+      try {
+        removed = await ctx.admin.remove();
+      } catch (error) {
+        const reason = await writeEntry(ctx.audit, CLI, what, failureOf(error));
+        if (reason !== undefined) warnAudit(ctx, reason);
+        throw error;
+      }
       ctx.stdout(
         `${removed ? "The admin password was deleted." : "There is no admin password."} Open the web UI to set a new one. The setup token is in the container's log.`,
       );
+      const reason = await writeEntry(ctx.audit, CLI, what);
+      if (reason !== undefined) warnAudit(ctx, reason);
     },
   },
 };

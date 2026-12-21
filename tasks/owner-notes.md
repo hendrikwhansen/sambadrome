@@ -138,8 +138,8 @@ Open items for the owner:
 | 05.2 | done | 8601a7d | 1 |
 | 05.3 | done | 9cec602 | 2 |
 | 05.4 | done | 47530ef | 2 |
-| 05.5 | in progress | | |
-| 05.6 | pending | | |
+| 05.5 | done | d5de0e4 | 1 |
+| 05.6 | in progress | | |
 | 05.7 | pending | | |
 | 05.8 | pending | | |
 
@@ -442,4 +442,8 @@ Open items for the owner:
 [note] Implemented as planned. Lint, typecheck, unit tests (540, 539 passed, 1 skipped on Windows), image build, smoke test and integration tests (170 passed) pass.
 [assumption] src/cli.ts wraps the whole start (also containerService) in the try, so any start-up error prints `error: <message>` with exit code 1.
 [open low] F1: the "POST" column of the routes table is never used (test/unit/routes/audit-changes.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 05.6
+
 [note] Recorded, awaiting commit.

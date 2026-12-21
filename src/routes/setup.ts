@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { auditRequest } from "../audit/record.ts";
 import type { Attempts } from "../auth/attempts.ts";
 import { logIn } from "../auth/session.ts";
 import type { SetupMode } from "../auth/setup-mode.ts";
@@ -29,6 +30,11 @@ export function setupRoutes(
     }
     if (admin === undefined) {
       request.log.warn("setup refused: wrong token");
+      await auditRequest(
+        request,
+        { action: "setup", target: "admin" },
+        { error: "wrong setup token" },
+      );
       return reply.code(401).page("setup", {
         errors: { token: "The setup token is wrong. Use the newest one in the log." },
       });
@@ -36,6 +42,8 @@ export function setupRoutes(
     await attempts.giveBack(request);
     logIn(request, admin);
     request.log.info("setup completed");
+    const warning = await auditRequest(request, { action: "setup", target: "admin" });
+    if (warning) request.session.set("notices", [warning]);
     return reply.redirect("/", 303);
   });
 }

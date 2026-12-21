@@ -621,3 +621,81 @@ test("an audit log that cannot be written only warns", () =>
       await mkdir(join(ctx.dir, "audit.log"));
     },
   ));
+
+for (const withPassword of [true, false]) {
+  test(`reset-admin writes one admin.reset entry ${withPassword ? "with" : "without"} a password`, () =>
+    cli(
+      ["reset-admin"],
+      async ({ code, audit }) => {
+        assert.equal(code, 0);
+        const entries = await audit.read();
+        assert.equal(entries.length, 1);
+        assert.deepEqual(
+          { ...entries[0], time: undefined },
+          {
+            time: undefined,
+            actor: "cli",
+            source: "cli",
+            action: "admin.reset",
+            target: "admin",
+            result: "ok",
+          },
+        );
+      },
+      undefined,
+      initial,
+      async (ctx) => {
+        if (withPassword) await withAdmin(ctx);
+      },
+    ));
+}
+
+test("reset-admin --help and wrong usage write no entry", async () => {
+  for (const argv of [
+    ["reset-admin", "--help"],
+    ["reset-admin", "now"],
+  ]) {
+    await cli(
+      argv,
+      async ({ audit }) => assert.deepEqual(await audit.read(), [], argv.join(" ")),
+      undefined,
+      initial,
+      withAdmin,
+    );
+  }
+});
+
+test("reset-admin with an audit log that cannot be written still deletes the password", () =>
+  cli(
+    ["reset-admin"],
+    async ({ code, stderr, ctx }) => {
+      assert.equal(code, 0);
+      assert.equal(await exists(adminFile(ctx)), false);
+      assert.match(stderr.join("\n"), /warning: the audit log could not be written: /);
+    },
+    undefined,
+    initial,
+    async (ctx) => {
+      await withAdmin(ctx);
+      await mkdir(join(ctx.dir, "audit.log"));
+    },
+  ));
+
+test("reset-admin that cannot delete admin.json fails and writes one failed entry", () =>
+  cli(
+    ["reset-admin"],
+    async ({ code, stderr, audit }) => {
+      assert.equal(code, 1);
+      assert.ok(stderr.join("\n").length > 0);
+      const entries = await audit.read();
+      assert.equal(entries.length, 1);
+      assert.equal(entries[0]?.action, "admin.reset");
+      assert.equal(entries[0]?.result, "failed");
+      assert.ok((entries[0]?.error ?? "").length > 0);
+    },
+    undefined,
+    initial,
+    async (ctx) => {
+      await mkdir(join(adminFile(ctx), "keep"), { recursive: true });
+    },
+  ));

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { auditRequest } from "../audit/record.ts";
 import type { AdminStore } from "../auth/admin-store.ts";
 import type { Attempts } from "../auth/attempts.ts";
 import { verifyPassword } from "../auth/password-hash.ts";
@@ -23,6 +24,12 @@ export function accountRoutes(
     if (wait > 0) return tooManyAttempts(reply, "account", wait);
     if (!(await verifyPassword(formValue(request, "current"), current.passwordHash))) {
       request.log.warn("password change refused: wrong current password");
+      const warning = await auditRequest(
+        request,
+        { action: "admin.passwd", target: "admin" },
+        { error: "wrong current password" },
+      );
+      if (warning) request.session.set("notices", [warning]);
       return reply.code(401).page("account", { errors: { current: "The password is wrong." } });
     }
     await attempts.giveBack(request);
@@ -30,6 +37,8 @@ export function accountRoutes(
     logIn(request, await options.admin.changePassword(current, formValue(request, "password")));
     request.session.set("notice", "The password was changed. Everyone else was logged out.");
     request.log.info("admin password changed");
+    const warning = await auditRequest(request, { action: "admin.passwd", target: "admin" });
+    if (warning) request.session.set("notices", [warning]);
     return reply.redirect("/account", 303);
   });
 }
