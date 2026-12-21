@@ -192,3 +192,24 @@ test("shareDisconnect returns false for exit code 3 and rejects for 1", async ()
   assert.equal(await new Smbctl(run).shareDisconnect("Data"), true);
   assert.deepEqual(calls[0]?.args, ["-n", "/usr/local/bin/smbctl", "share-disconnect", "Data"]);
 });
+
+test("status calls smbctl status and returns stdout, or undefined for exit code 4", async () => {
+  const calls: Call[] = [];
+  const run: RunCommand = async (file, args, stdin) => {
+    calls.push({ file, args, stdin });
+    return { stdout: "{}", stderr: "" };
+  };
+  assert.equal(await new Smbctl(run).status(), "{}");
+  assert.deepEqual(calls[0], {
+    file: "sudo",
+    args: ["-n", "/usr/local/bin/smbctl", "status"],
+    stdin: "",
+  });
+  const failing =
+    (code: number): RunCommand =>
+    async () => {
+      throw new SmbctlError("smbd is not running", code);
+    };
+  assert.equal(await new Smbctl(failing(4)).status(), undefined);
+  await assert.rejects(new Smbctl(failing(1)).status(), SmbctlError);
+});

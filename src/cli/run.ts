@@ -4,9 +4,10 @@ import type { AccessLevel } from "../config/schema.ts";
 import { detailOf, messageOf } from "../errors.ts";
 import type { Notice } from "../samba/notices.ts";
 import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../samba/shares.ts";
+import { readStatus } from "../samba/status.ts";
 import type { ServiceContext } from "../samba/transaction.ts";
 import { addUser, changePassword, deleteUser, setUserEnabled } from "../samba/users.ts";
-import { noticeText, shareTable, userTable } from "./output.ts";
+import { noticeText, shareTable, statusText, userTable } from "./output.ts";
 
 export interface CliContext {
   admin: AdminStore;
@@ -192,6 +193,22 @@ const COMMANDS: Record<string, Command> = {
         `User '${user}' has no access to '${share}'.`,
       ),
   },
+  status: {
+    usage: "",
+    summary: "Show whether smbd is running, who is connected and which files are open",
+    arguments: 0,
+    options: [],
+    run: async (ctx) => {
+      const config = await ctx.service.store.load();
+      const status = await readStatus(ctx.service.smbctl, config);
+      if (!status.running) {
+        throw new Error(
+          "smbd is not running. Look in the container's log for the reason, or restart the container",
+        );
+      }
+      ctx.stdout(statusText(status));
+    },
+  },
   "reset-admin": {
     usage: "",
     summary: "Delete the web UI's admin password, log out everyone and start the setup again",
@@ -218,8 +235,8 @@ function help(group = ""): string {
 
 /** Runs one command and returns the exit code: 0 done, 1 failed, 2 wrong usage. */
 export async function run(argv: readonly string[], ctx: CliContext): Promise<number> {
-  // Every command is two words, except reset-admin.
-  const words = argv[0] === "reset-admin" ? 1 : 2;
+  // Every command is two words, except reset-admin and status.
+  const words = ["reset-admin", "status"].includes(argv[0] ?? "") ? 1 : 2;
   const name = argv.slice(0, words).join(" ");
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (command === undefined) {

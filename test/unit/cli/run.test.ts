@@ -7,6 +7,7 @@ import { run } from "../../../src/cli/run.ts";
 import type { Config } from "../../../src/config/schema.ts";
 import { ServiceError } from "../../../src/errors.ts";
 import { context, type TestContext } from "../samba/context.ts";
+import { EMPTY_STATUS, SAMPLE_STATUS } from "../samba/status-sample.ts";
 
 const alice = { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" };
 
@@ -339,6 +340,7 @@ test("the full help lists every command", () =>
       "share del",
       "access grant",
       "access revoke",
+      "status",
     ]) {
       assert.ok(text.includes(`posh-samba ${name}`), name);
     }
@@ -455,3 +457,78 @@ test("an unknown error is printed as it is, without detail", () =>
     undefined,
     async (ctx) => ctx.fail("apply", 1, "something unknown"),
   ));
+
+async function withTimeZone(zone: string, action: () => Promise<void>): Promise<void> {
+  const before = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    await action();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
+test("status prints the version, the connections and the open files", () =>
+  withTimeZone("UTC", () =>
+    cli(
+      ["status"],
+      ({ code, stdout, stderr }) => {
+        assert.equal(code, 0);
+        assert.deepEqual(stderr, []);
+        const text = stdout.join("\n");
+        assert.match(text, /^smbd is running \(Samba 4\.23\.14\)\./);
+        assert.match(
+          text,
+          /alice {2}172\.19\.0\.3 {2}SMB3_11 {3}off {9}data {3}2026-12-20 23:26:12/,
+        );
+        assert.match(text, /Open files:\nSHARE {2}FILE {3}USER\nData {3}a\.txt {2}alice/);
+      },
+      undefined,
+      undefined,
+      async (ctx) => ctx.output("status", SAMPLE_STATUS),
+    ),
+  ));
+
+test("status says none when nobody is connected", () =>
+  cli(
+    ["status"],
+    ({ code, stdout }) => {
+      assert.equal(code, 0);
+      assert.match(stdout.join("\n"), /Connections: none\n\nOpen files: none$/);
+    },
+    undefined,
+    undefined,
+    async (ctx) => ctx.output("status", EMPTY_STATUS),
+  ));
+
+test("status fails with 1 when smbd is not running", () =>
+  cli(
+    ["status"],
+    ({ code, stdout, stderr }) => {
+      assert.equal(code, 1);
+      assert.deepEqual(stdout, []);
+      assert.match(stderr.join("\n"), /^error: smbd is not running\. /);
+    },
+    undefined,
+    undefined,
+    async (ctx) => ctx.fail("status", 4, "smbd is not running"),
+  ));
+
+test("status passes on a plain error from sudo", () =>
+  cli(
+    ["status"],
+    ({ code, stderr }) => {
+      assert.equal(code, 1);
+      assert.match(stderr.join("\n"), /^error: /);
+      assert.doesNotMatch(stderr.join("\n"), /smbd is not running/);
+    },
+    undefined,
+    undefined,
+    async (ctx) => ctx.fail("status", 1, "sudo: a password is required"),
+  ));
+
+test("status takes no arguments", () =>
+  cli(["status", "now"], ({ code }) => {
+    assert.equal(code, 2);
+  }));

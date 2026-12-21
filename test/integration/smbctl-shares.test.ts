@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { emptyConfig } from "../../src/config/schema.ts";
 import { renderSmbConf } from "../../src/samba/smb-conf.ts";
-import { Stack } from "./harness.ts";
+import { Stack, waitFor } from "./harness.ts";
 
 const stack = new Stack();
 
@@ -203,6 +203,26 @@ describe("smbctl status", () => {
       assert.ok(names.includes("alice"), result.stdout);
     } finally {
       client.close();
+    }
+  });
+
+  it("exits with 4 while smbd is stopped", async () => {
+    const stopped = await stack.samba("s6-svc", "-d", "/run/service/smbd");
+    assert.equal(stopped.code, 0, stopped.stderr);
+    try {
+      await waitFor(
+        "smbd to stop",
+        async () => (await stack.samba("pgrep", "-x", "smbd")).code !== 0,
+      );
+      const result = await stack.smbctl("", "status");
+      assert.equal(result.code, 4);
+      assert.equal(result.stderr.trim(), "smbctl: smbd is not running");
+    } finally {
+      await stack.samba("s6-svc", "-u", "/run/service/smbd");
+      await waitFor(
+        "smbd to answer",
+        async () => (await stack.samba("smbcontrol", "smbd", "ping")).code === 0,
+      );
     }
   });
 });

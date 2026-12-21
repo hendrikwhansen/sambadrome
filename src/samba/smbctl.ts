@@ -6,6 +6,9 @@ import type { FolderState } from "./notices.ts";
 /** The exit code of smbctl when all is done, except that a client could not be disconnected. */
 const NOT_DISCONNECTED = 3;
 
+/** The exit code of smbctl status when smbd is not running. */
+const NOT_RUNNING = 4;
+
 export interface CommandResult {
   stdout: string;
   stderr: string;
@@ -116,6 +119,16 @@ export class Smbctl {
   /** Closes every connection to the share. False when that failed. */
   shareDisconnect(name: string): Promise<boolean> {
     return this.#disconnect(["share-disconnect", name]);
+  }
+
+  /** The answer of smbstatus as JSON, or undefined when smbd is not running. */
+  async status(): Promise<string | undefined> {
+    try {
+      return (await this.#smbctl(["status"])).stdout;
+    } catch (error) {
+      if (error instanceof SmbctlError && error.exitCode === NOT_RUNNING) return undefined;
+      throw error;
+    }
   }
 
   async #disconnect(args: readonly string[]): Promise<boolean> {

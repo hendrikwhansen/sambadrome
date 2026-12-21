@@ -1,5 +1,12 @@
 import type { Config } from "../config/schema.ts";
 import { describeNotice, type Notice } from "../samba/notices.ts";
+import {
+  CONNECTION_COLUMNS,
+  connectionCells,
+  OPEN_FILE_COLUMNS,
+  openFileCells,
+  type RunningStatus,
+} from "../samba/status.ts";
 
 /** Aligns the columns with spaces. */
 export function table(rows: readonly (readonly string[])[]): string {
@@ -53,4 +60,18 @@ export function shareTable(config: Config): string {
 export function noticeText(notice: Notice): string {
   const { text, command } = describeNotice(notice);
   return command === undefined ? text : `${text}:\n  ${command}`;
+}
+
+/** The status of a running smbd: the version, the connections and the open files. */
+export function statusText(status: RunningStatus): string {
+  const head = (columns: readonly string[]) => columns.map((column) => column.toUpperCase());
+  const connections =
+    status.connections.length === 0
+      ? "Connections: none"
+      : `Connections:\n${table([head(CONNECTION_COLUMNS), ...status.connections.map(connectionCells)])}`;
+  const files =
+    status.openFiles.length === 0
+      ? "Open files: none"
+      : `Open files:\n${table([head(OPEN_FILE_COLUMNS), ...status.openFiles.map(openFileCells)])}`;
+  return `smbd is running (Samba ${status.version}).\n\n${connections}\n\n${files}`;
 }

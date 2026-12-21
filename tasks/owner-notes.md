@@ -134,8 +134,8 @@ Open items for the owner:
 | 04.7 | done | cb8c601 | 1 |
 | 04.8 | done | 20ade91 | 1 |
 | 04.9 | done | 852bdd8 | 1 |
-| 05.1 | in progress | | |
-| 05.2 | pending | | |
+| 05.1 | done | 1f3cbcb | 1 |
+| 05.2 | in progress | | |
 | 05.3 | pending | | |
 | 05.4 | pending | | |
 | 05.5 | pending | | |
@@ -415,4 +415,11 @@ Open items for the owner:
 
 [open low] F1: when both a step and its undo fail, the original text of a translated undo error is lost from the details and the log (src/samba/transaction.ts, src/errors.ts)
 [open low] F2: the test for rule 1 does not compare the full message, and no CLI test covers an original of several lines (test/unit/samba/error-text.test.ts, test/unit/cli/run.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 05.2
+
+[note] Implemented as planned. Lint, typecheck, unit tests (478, 477 passed, 1 skipped on Windows), image build, smoke test and integration tests (169 passed) pass. shellcheck is not installed.
+[open low] F1: an encrypted client is shown as "off" until it sends its first request on the share (src/samba/status.ts)
+[open low] F2: no tests for the sort order, encryption from the session and a session found by its record key, and the sudo test does not match the plain message (test/unit/samba/status.test.ts, test/unit/cli/run.test.ts)
 [note] Recorded, awaiting commit.

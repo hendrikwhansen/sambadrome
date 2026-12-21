@@ -27,10 +27,17 @@ describe("posh-samba CLI", () => {
       "share del",
       "access grant",
       "access revoke",
+      "status",
       "reset-admin",
     ]) {
       assert.ok(result.stdout.includes(`posh-samba ${name}`), name);
     }
+  });
+
+  it("shows the status of smbd", async () => {
+    const result = await cli("", "status");
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(result.stdout.includes("smbd is running (Samba "), result.stdout);
   });
 
   it("creates a user and a share that a client can use", async () => {

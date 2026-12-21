@@ -121,7 +121,7 @@ flowchart LR
   - `share-disconnect <name>` – closes all open connections to a share.
   - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, removes the Linux users that are no longer in `config.json`, recreates the others, and enables or disables the Samba accounts. If only the case of a name has changed, the user may need a new password, and a warning says so.
-  - `status` – returns `smbstatus --json`.
+  - `status` – first checks that `smbd` runs and answers `smbcontrol smbd ping`, and otherwise exits with code 4 and `smbd is not running`. Then it returns `smbstatus --json`.
 
   `smbctl` only touches Linux accounts in the group `smbusers`, which it has created itself.
 - **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
@@ -170,7 +170,8 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 - `user list|add|passwd|enable|disable|del`
 - `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden` and `--read-only`; `share edit` changes only the comment, visible/hidden and read-only/writable.
 - `access grant|revoke`
-- `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). It is the only command of one word, and `docker exec posh-samba reset-admin` works as well.
+- `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run.
+- `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). `reset-admin` and `status` are the only commands of one word, and `docker exec posh-samba reset-admin` works as well.
 
 It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. Deleting does not ask for confirmation, so the commands work in scripts.
 

@@ -4,7 +4,8 @@
 # also when the caller has already done so.
 #
 # Exit codes: 0 done, 1 failed, 2 wrong usage or invalid input,
-#             3 done, but a client could not be disconnected.
+#             3 done, but a client could not be disconnected,
+#             4 smbd is not running (status).
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
@@ -370,6 +371,14 @@ share_disconnect() {
     fail "could not disconnect the clients of '$1'" 3
 }
 
+# smbstatus also answers when smbd is down, so ask smbd itself first.
+print_status() {
+  if ! smbd_running || ! smbcontrol smbd ping >/dev/null 2>&1; then
+    fail "smbd is not running" 4
+  fi
+  smbstatus --json
+}
+
 # --- main -----------------------------------------------------------------
 
 [ "$(id -u)" = 0 ] || fail "must run as root"
@@ -391,6 +400,6 @@ case "$command" in
   user-del) arguments $# 1 "<name>"; user_del "$1" ;;
   share-mkdir) arguments $# 1 "<folder under /shares>"; share_mkdir "$1" ;;
   share-disconnect) arguments $# 1 "<name>"; share_disconnect "$1" ;;
-  status) arguments $# 0; smbstatus --json ;;
+  status) arguments $# 0; print_status ;;
   *) fail "unknown command" 2 ;;
 esac
