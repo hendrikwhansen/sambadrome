@@ -19,7 +19,8 @@ export type Notice =
       folder: FolderState;
       owner: { uid: number; gid: number };
     }
-  | { level: "note"; code: "access-after-reconnect"; share: string };
+  | { level: "note"; code: "access-after-reconnect"; share: string }
+  | { level: "warning"; code: "audit-failed"; reason: string };
 
 /** A text without a full stop, and perhaps a command that the administrator can run on the host. */
 export interface NoticeText {
@@ -69,5 +70,7 @@ export function describeNotice(notice: Notice): NoticeText {
       return {
         text: `clients that are already connected to '${notice.share}' can write when they have reconnected`,
       };
+    case "audit-failed":
+      return { text: `the audit log could not be written: ${notice.reason}` };
   }
 }

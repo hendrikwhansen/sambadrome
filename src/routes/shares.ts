@@ -48,6 +48,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const path = formValue(request, "path");
     const { comment, hidden, readOnly } = shareFields(request);
     return makeChange(request, reply, service, {
+      audit: { action: "share.add", target: name },
       run: (revision) =>
         addShare(service, {
           name,
@@ -91,6 +92,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     // The service layer refuses everything but "r" and "rw".
     const level = formValue(request, "level") as AccessLevel;
     return makeChange(request, reply, service, {
+      audit: { action: "access.grant", target: `${share}/${user}`, level },
       run: (revision) => grantAccess(service, { share, user, level, revision }),
       done: `User '${user}' has ${level === "rw" ? "read/write" : "read"} access to '${share}'.`,
       ...sharePage(share),
@@ -101,6 +103,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const share = request.params.name;
     const user = formValue(request, "user");
     return makeChange(request, reply, service, {
+      audit: { action: "access.revoke", target: `${share}/${user}` },
       run: (revision) => revokeAccess(service, { share, user, revision }),
       done: `User '${user}' has no access to '${share}'.`,
       ...sharePage(share),
@@ -120,6 +123,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const fields = shareFields(request);
     const { comment, hidden, readOnly } = fields;
     return makeChange(request, reply, service, {
+      audit: { action: "share.edit", target: name },
       run: (revision) =>
         editShare(service, { name, comment, browseable: !hidden, readOnly, revision }),
       done: `Share '${name}' was changed.`,
@@ -141,6 +145,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
   app.post<NameParams>("/shares/:name/delete", (request, reply) => {
     const { name } = request.params;
     return makeChange(request, reply, service, {
+      audit: { action: "share.del", target: name },
       run: (revision) => deleteShare(service, { name, revision }),
       done: `Share '${name}' was deleted. Its files are kept.`,
       next: "/shares",

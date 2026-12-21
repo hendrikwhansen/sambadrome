@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyReply, LogController } from "fastify";
+import type { AuditLog } from "./audit/audit-log.ts";
 import type { AdminStore } from "./auth/admin-store.ts";
 import { createAttempts } from "./auth/attempts.ts";
 import { addSessions } from "./auth/session.ts";
@@ -28,6 +29,10 @@ declare module "fastify" {
     /** The visitor's address. Unlike request.ip, it is still there when the visitor has left. */
     address: string;
   }
+  interface FastifyInstance {
+    /** Where every change and login is recorded. */
+    audit: AuditLog;
+  }
 }
 
 export interface AppOptions {
@@ -36,6 +41,8 @@ export interface AppOptions {
   service: ServiceContext;
   setup: SetupMode;
   admin: AdminStore;
+  /** Where every change and login is recorded. */
+  audit: AuditLog;
   /** Encrypts the session cookies. 32 bytes. */
   sessionKey: Buffer;
   /** Receives the log, one JSON object per line. Left out, nothing is logged. */
@@ -64,6 +71,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       reply.code(400).headers(SECURITY_HEADERS).type(PLAIN_TEXT).send("Bad request.\n"),
   });
 
+  app.decorate("audit", options.audit);
   app.decorateRequest("address", "");
   app.addHook("onRequest", async (request, reply) => {
     request.address = request.ip;

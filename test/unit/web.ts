@@ -1,8 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app.ts";
+import { AuditLog } from "../../src/audit/audit-log.ts";
 import { AdminStore } from "../../src/auth/admin-store.ts";
 import { loadSessionKey } from "../../src/auth/session-key.ts";
 import { SetupMode } from "../../src/auth/setup-mode.ts";
+import { FileLock } from "../../src/config/lock.ts";
 import type { Config } from "../../src/config/schema.ts";
 import type { ConfigStore } from "../../src/config/store.ts";
 import { readSettings } from "../../src/settings.ts";
@@ -15,6 +17,7 @@ export interface TestWeb {
   app: FastifyInstance;
   admin: AdminStore;
   store: ConfigStore;
+  audit: AuditLog;
   /** The service layer, with a fake smbctl. New folders get the right owner unless told otherwise. */
   service: TestContext;
   dir: string;
@@ -34,6 +37,11 @@ export async function withWeb(
     service.output("status", EMPTY_STATUS);
     const lines: string[] = [];
     const settings = readSettings(options.env ?? {});
+    const audit = new AuditLog({
+      dir,
+      lock: new FileLock(dir, 10_000, "audit"),
+      maxBytes: 10 * 1024 * 1024,
+    });
     const admin = new AdminStore(dir, service.lock);
     if (options.password !== null) await admin.create(options.password ?? PASSWORD);
     const setup = new SetupMode({
@@ -46,11 +54,12 @@ export async function withWeb(
       setup,
       settings,
       admin,
+      audit,
       sessionKey: await loadSessionKey(dir),
       log: { write: (line) => lines.push(line) },
     });
     try {
-      await run({ app, store, service, admin, dir, log: () => lines.join("") });
+      await run({ app, store, audit, service, admin, dir, log: () => lines.join("") });
     } finally {
       await app.close();
     }

@@ -1,4 +1,13 @@
 import { parseArgs } from "node:util";
+import type { AuditLog } from "../audit/audit-log.ts";
+import {
+  type AuditWhat,
+  auditFailed,
+  CLI,
+  failureOf,
+  reachedSamba,
+  writeEntry,
+} from "../audit/record.ts";
 import type { AdminStore } from "../auth/admin-store.ts";
 import type { AccessLevel } from "../config/schema.ts";
 import { detailOf, messageOf } from "../errors.ts";
@@ -11,6 +20,8 @@ import { noticeText, shareTable, statusText, userTable } from "./output.ts";
 
 export interface CliContext {
   admin: AdminStore;
+  /** Where every change is recorded. */
+  audit: AuditLog;
   service: ServiceContext;
   readPassword: () => Promise<string>;
   stdout: (text: string) => void;
@@ -45,10 +56,32 @@ function either(options: Options, yes: keyof Options, no: keyof Options): boolea
   return options[yes] ? true : options[no] ? false : undefined;
 }
 
-async function change(ctx: CliContext, action: Promise<Notice[]>, done: string): Promise<void> {
-  const notices = await action;
+async function change(
+  ctx: CliContext,
+  action: Promise<Notice[]>,
+  done: string,
+  what: AuditWhat,
+): Promise<void> {
+  let notices: Notice[];
+  try {
+    notices = await action;
+  } catch (error) {
+    // The command still fails with its own error. A failed write only adds a warning.
+    if (reachedSamba(error)) {
+      const reason = await writeEntry(ctx.audit, CLI, what, failureOf(error));
+      if (reason !== undefined) warnAudit(ctx, reason);
+    }
+    throw error;
+  }
   ctx.stdout(done);
   for (const notice of notices) ctx.stderr(`${notice.level}: ${noticeText(notice)}`);
+  const reason = await writeEntry(ctx.audit, CLI, what);
+  if (reason !== undefined) warnAudit(ctx, reason);
+}
+
+function warnAudit(ctx: CliContext, reason: string): void {
+  const notice = auditFailed(reason);
+  ctx.stderr(`${notice.level}: ${noticeText(notice)}`);
 }
 
 const COMMANDS: Record<string, Command> = {
@@ -66,7 +99,10 @@ const COMMANDS: Record<string, Command> = {
     options: [],
     run: async (ctx, [name = ""]) => {
       const password = await ctx.readPassword();
-      await change(ctx, addUser(ctx.service, { name, password }), `User '${name}' was created.`);
+      await change(ctx, addUser(ctx.service, { name, password }), `User '${name}' was created.`, {
+        action: "user.add",
+        target: name,
+      });
     },
   },
   "user passwd": {
@@ -80,6 +116,7 @@ const COMMANDS: Record<string, Command> = {
         ctx,
         changePassword(ctx.service, { name, password }),
         `The password of '${name}' was changed.`,
+        { action: "user.passwd", target: name },
       );
     },
   },
@@ -93,6 +130,7 @@ const COMMANDS: Record<string, Command> = {
         ctx,
         setUserEnabled(ctx.service, { name, enabled: true }),
         `User '${name}' is enabled.`,
+        { action: "user.enable", target: name },
       ),
   },
   "user disable": {
@@ -105,6 +143,7 @@ const COMMANDS: Record<string, Command> = {
         ctx,
         setUserEnabled(ctx.service, { name, enabled: false }),
         `User '${name}' is disabled.`,
+        { action: "user.disable", target: name },
       ),
   },
   "user del": {
@@ -113,7 +152,10 @@ const COMMANDS: Record<string, Command> = {
     arguments: 1,
     options: [],
     run: (ctx, [name = ""]) =>
-      change(ctx, deleteUser(ctx.service, { name }), `User '${name}' was deleted.`),
+      change(ctx, deleteUser(ctx.service, { name }), `User '${name}' was deleted.`, {
+        action: "user.del",
+        target: name,
+      }),
   },
   "share list": {
     usage: "",
@@ -138,6 +180,7 @@ const COMMANDS: Record<string, Command> = {
           readOnly: options["read-only"],
         }),
         `Share '${name}' was created. Give users access with 'posh-samba access grant'.`,
+        { action: "share.add", target: name },
       ),
   },
   "share edit": {
@@ -154,7 +197,10 @@ const COMMANDS: Record<string, Command> = {
       if (Object.values(edit).every((value) => value === undefined)) {
         throw new UsageError("nothing to change");
       }
-      await change(ctx, editShare(ctx.service, { name, ...edit }), `Share '${name}' was changed.`);
+      await change(ctx, editShare(ctx.service, { name, ...edit }), `Share '${name}' was changed.`, {
+        action: "share.edit",
+        target: name,
+      });
     },
   },
   "share del": {
@@ -167,6 +213,7 @@ const COMMANDS: Record<string, Command> = {
         ctx,
         deleteShare(ctx.service, { name }),
         `Share '${name}' was deleted. Its files are kept.`,
+        { action: "share.del", target: name },
       ),
   },
   "access grant": {
@@ -179,6 +226,8 @@ const COMMANDS: Record<string, Command> = {
         ctx,
         grantAccess(ctx.service, { share, user, level: level as AccessLevel }),
         `User '${user}' has '${level}' access to '${share}'.`,
+        // The service layer refuses everything but r and rw.
+        { action: "access.grant", target: `${share}/${user}`, level: level as AccessLevel },
       ),
   },
   "access revoke": {
@@ -191,6 +240,7 @@ const COMMANDS: Record<string, Command> = {
         ctx,
         revokeAccess(ctx.service, { share, user }),
         `User '${user}' has no access to '${share}'.`,
+        { action: "access.revoke", target: `${share}/${user}` },
       ),
   },
   status: {

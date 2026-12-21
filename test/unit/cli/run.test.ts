@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { AuditLog } from "../../../src/audit/audit-log.ts";
 import { AdminStore } from "../../../src/auth/admin-store.ts";
 import { run } from "../../../src/cli/run.ts";
+import { FileLock } from "../../../src/config/lock.ts";
 import type { Config } from "../../../src/config/schema.ts";
 import { ServiceError } from "../../../src/errors.ts";
 import { context, type TestContext } from "../samba/context.ts";
 import { EMPTY_STATUS, SAMPLE_STATUS } from "../samba/status-sample.ts";
+
+function testAudit(dir: string): AuditLog {
+  return new AuditLog({
+    dir,
+    lock: new FileLock(dir, 10_000, "audit"),
+    maxBytes: 10 * 1024 * 1024,
+  });
+}
 
 const alice = { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" };
 
@@ -33,6 +43,7 @@ interface Outcome {
   stderr: string[];
   passwordReads: number;
   ctx: TestContext;
+  audit: AuditLog;
 }
 
 async function cli(
@@ -45,10 +56,12 @@ async function cli(
   const ctx = await context(start);
   try {
     ctx.output("share-mkdir", "created 1000:1000 775 ok\n");
-    const outcome = { stdout: [], stderr: [], passwordReads: 0, ctx } as unknown as Outcome;
+    const audit = testAudit(ctx.dir);
+    const outcome = { stdout: [], stderr: [], passwordReads: 0, ctx, audit } as unknown as Outcome;
     await prepare(ctx);
     outcome.code = await run(argv, {
       admin: new AdminStore(ctx.dir, ctx.lock),
+      audit,
       service: ctx,
       readPassword: () => {
         outcome.passwordReads++;
@@ -176,6 +189,7 @@ test("share add with a folder of another owner warns and returns 0", async () =>
     const stderr: string[] = [];
     const code = await run(["share", "add", "Old", "--path=-rf"], {
       admin: new AdminStore(ctx.dir, ctx.lock),
+      audit: testAudit(ctx.dir),
       service: ctx,
       readPassword: async () => "",
       stdout: () => {},
@@ -211,6 +225,7 @@ test("share edit with --visible and --writable reverses the switches", async () 
   try {
     const code = await run(["share", "edit", "Data", "--visible", "--writable"], {
       admin: new AdminStore(ctx.dir, ctx.lock),
+      audit: testAudit(ctx.dir),
       service: ctx,
       readPassword: async () => "",
       stdout: () => {},
@@ -532,3 +547,77 @@ test("status takes no arguments", () =>
   cli(["status", "now"], ({ code }) => {
     assert.equal(code, 2);
   }));
+
+const COMMANDS: [string[], object][] = [
+  [["user", "add", "bob"], { action: "user.add", target: "bob" }],
+  [["user", "passwd", "alice"], { action: "user.passwd", target: "alice" }],
+  [["user", "enable", "alice"], { action: "user.enable", target: "alice" }],
+  [["user", "disable", "alice"], { action: "user.disable", target: "alice" }],
+  [["user", "del", "alice"], { action: "user.del", target: "alice" }],
+  [["share", "add", "Media"], { action: "share.add", target: "Media" }],
+  [["share", "edit", "Data", "--comment", "x"], { action: "share.edit", target: "Data" }],
+  [["share", "del", "Data"], { action: "share.del", target: "Data" }],
+  [
+    ["access", "grant", "Data", "alice", "r"],
+    { action: "access.grant", target: "Data/alice", level: "r" },
+  ],
+  [["access", "revoke", "Data", "alice"], { action: "access.revoke", target: "Data/alice" }],
+];
+
+for (const [argv, expected] of COMMANDS) {
+  test(`${argv.slice(0, 2).join(" ")} writes one audit entry`, () =>
+    cli(argv, async ({ code, audit }) => {
+      assert.equal(code, 0);
+      const entries = await audit.read();
+      assert.equal(entries.length, 1);
+      assert.deepEqual(
+        { ...entries[0], time: undefined },
+        { time: undefined, actor: "cli", source: "cli", result: "ok", ...expected },
+      );
+    }));
+}
+
+test("a change that smbctl refuses writes one failed entry and returns 1", async () => {
+  await cli(
+    ["share", "add", "Media"],
+    async ({ code, audit }) => {
+      assert.equal(code, 1);
+      const entries = await audit.read();
+      assert.equal(entries.length, 1);
+      assert.equal(entries[0]?.result, "failed");
+      assert.equal(entries[0]?.original, "testparm rejected smb.conf: bad line");
+    },
+    undefined,
+    initial,
+    async (ctx) => ctx.fail("apply", 1, "testparm rejected smb.conf: bad line"),
+  );
+});
+
+test("wrong usage, an invalid name and a missing user write no entry", async () => {
+  for (const argv of [
+    ["share", "edit", "Data"],
+    ["user", "del"],
+    ["user", "add", "-x"],
+    ["user", "enable", "nobody"],
+  ]) {
+    await cli(argv, async ({ code, audit }) => {
+      assert.notEqual(code, 0, argv.join(" "));
+      assert.deepEqual(await audit.read(), [], argv.join(" "));
+    });
+  }
+});
+
+test("an audit log that cannot be written only warns", () =>
+  cli(
+    ["share", "add", "Media"],
+    ({ code, stdout, stderr }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /^Share 'Media' was created. /);
+      assert.match(stderr.join("\n"), /warning: the audit log could not be written: /);
+    },
+    undefined,
+    initial,
+    async (ctx) => {
+      await mkdir(join(ctx.dir, "audit.log"));
+    },
+  ));

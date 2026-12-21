@@ -137,8 +137,8 @@ Open items for the owner:
 | 05.1 | done | 1f3cbcb | 1 |
 | 05.2 | done | 8601a7d | 1 |
 | 05.3 | done | 9cec602 | 2 |
-| 05.4 | in progress | | |
-| 05.5 | pending | | |
+| 05.4 | done | 47530ef | 2 |
+| 05.5 | in progress | | |
 | 05.6 | pending | | |
 | 05.7 | pending | | |
 | 05.8 | pending | | |
@@ -435,4 +435,11 @@ Open items for the owner:
 
 [assumption] Review fix: the rotation concurrency test uses maxBytes 30000 (one rotation, all 400 lines checked) instead of the plan's 4000; a separate 4000 case checks only that each writer has no gaps. append now starts with a newline when audit.log ends in a cut line.
 [open low] F4: the newline that ends a cut line is not counted in the size check, so audit.log can end one byte over the limit (src/audit/audit-log.ts)
+[note] Recorded, awaiting commit.
+
+## Task 05.5
+
+[note] Implemented as planned. Lint, typecheck, unit tests (540, 539 passed, 1 skipped on Windows), image build, smoke test and integration tests (170 passed) pass.
+[assumption] src/cli.ts wraps the whole start (also containerService) in the try, so any start-up error prints `error: <message>` with exit code 1.
+[open low] F1: the "POST" column of the routes table is never used (test/unit/routes/audit-changes.test.ts)
 [note] Recorded, awaiting commit.

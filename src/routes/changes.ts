@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { type AuditWhat, auditRequest, failureOf, reachedSamba } from "../audit/record.ts";
 import type { Config } from "../config/schema.ts";
 import { ConfigError } from "../config/store.ts";
 import { detailOf, messageOf, ServiceError } from "../errors.ts";
@@ -8,6 +9,8 @@ import type { ServiceContext } from "../samba/transaction.ts";
 import { formValue, sentence } from "./forms.ts";
 
 export interface Change {
+  /** What the audit entry records. */
+  audit: AuditWhat;
   /** Calls the service layer. Must pass the revision on, so that an old form is refused. */
   run: (revision: number) => Promise<Notice[]>;
   /** Said on the next page and in the log, such as "User 'alice' was created." Never a password. */
@@ -44,13 +47,14 @@ export async function makeChange(
   request: FastifyRequest,
   reply: FastifyReply,
   service: ServiceContext,
-  { run, done, next, form }: Change,
+  { run, done, next, form, audit }: Change,
 ): Promise<FastifyReply> {
   const revision = sentRevision(request);
   try {
     const notices = await run(revision);
     request.session.set("notice", done);
-    request.session.set("notices", notices);
+    const warning = await auditRequest(request, audit);
+    request.session.set("notices", warning ? [...notices, warning] : notices);
     request.log.info(done);
     return reply.redirect(next, 303);
   } catch (error) {
@@ -60,6 +64,10 @@ export async function makeChange(
     if (status >= 500) {
       if (detail === undefined) request.log.warn(messageOf(error));
       else request.log.warn({ original: detail }, messageOf(error));
+    }
+    if (reachedSamba(error)) {
+      const warning = await auditRequest(request, audit, failureOf(error));
+      if (warning) request.session.set("notices", [warning]);
     }
     const reason = sentence(messageOf(error));
     // smbctl only says what is wrong. The service layer has undone the change.

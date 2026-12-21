@@ -210,7 +210,7 @@ describe("expiry", () => {
 
 describe("restart and password change", () => {
   it("accepts the cookie in another app with the same key, and not with another key", async () => {
-    await withWeb(async ({ app, admin, dir, service }) => {
+    await withWeb(async ({ app, admin, audit, dir, service }) => {
       const browser = new Browser(app);
       await browser.logIn();
       const build = async (key: Buffer) =>
@@ -219,6 +219,7 @@ describe("restart and password change", () => {
           service,
           setup: new SetupMode({ admin, log: () => {} }),
           admin,
+          audit,
           sessionKey: key,
         });
       const same = await build(await loadSessionKey(dir));

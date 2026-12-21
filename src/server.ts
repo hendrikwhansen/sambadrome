@@ -1,5 +1,6 @@
 // The web UI. Run by the s6 service webui as the user webui.
 import { buildApp } from "./app.ts";
+import { containerAuditLog } from "./audit/audit-log.ts";
 import { AdminStore } from "./auth/admin-store.ts";
 import { loadSessionKey } from "./auth/session-key.ts";
 import { SetupMode } from "./auth/setup-mode.ts";
@@ -17,6 +18,7 @@ try {
     service,
     setup,
     admin,
+    audit: containerAuditLog(process.env),
     sessionKey: await loadSessionKey("/data/config"),
     log: process.stdout,
   });

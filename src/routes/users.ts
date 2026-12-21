@@ -40,6 +40,7 @@ export function userRoutes(app: FastifyInstance, service: ServiceContext): void 
   app.post("/users", (request, reply) => {
     const name = formValue(request, "name");
     return makeChange(request, reply, service, {
+      audit: { action: "user.add", target: name },
       run: async (revision) =>
         addUser(service, { name, password: repeatedPassword(request), revision }),
       done: `User '${name}' was created.`,
@@ -67,6 +68,7 @@ export function userRoutes(app: FastifyInstance, service: ServiceContext): void 
   app.post<NameParams>("/users/:name/password", (request, reply) => {
     const { name } = request.params;
     return makeChange(request, reply, service, {
+      audit: { action: "user.passwd", target: name },
       run: async (revision) =>
         changePassword(service, { name, password: repeatedPassword(request), revision }),
       done: `The password of '${name}' was changed.`,
@@ -78,6 +80,7 @@ export function userRoutes(app: FastifyInstance, service: ServiceContext): void 
     app.post<NameParams>(`/users/:name/${enabled ? "enable" : "disable"}`, (request, reply) => {
       const { name } = request.params;
       return makeChange(request, reply, service, {
+        audit: { action: enabled ? "user.enable" : "user.disable", target: name },
         run: (revision) => setUserEnabled(service, { name, enabled, revision }),
         done: `User '${name}' is ${enabled ? "enabled" : "disabled"}.`,
         ...userPage(name),
@@ -94,6 +97,7 @@ export function userRoutes(app: FastifyInstance, service: ServiceContext): void 
   app.post<NameParams>("/users/:name/delete", (request, reply) => {
     const { name } = request.params;
     return makeChange(request, reply, service, {
+      audit: { action: "user.del", target: name },
       run: (revision) => deleteUser(service, { name, revision }),
       done: `User '${name}' was deleted.`,
       next: "/users",
