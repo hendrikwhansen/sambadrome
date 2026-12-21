@@ -77,7 +77,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 - [x] `smbctl apply` still refuses every `[global]` line that Sambadrome does not write itself.
 - [x] The image builds for `linux/amd64` and `linux/arm64` with both daemons, and `THIRD_PARTY_NOTICES.md` lists them.
 - [x] VISION.md, the README and CLAUDE.md describe discovery, host networking and the new environment variables.
-- [ ] Tests pass in CI. (Passes locally. CI has not run yet.)
+- [x] Tests pass in CI.
 
 ## Questions to settle when planning
 

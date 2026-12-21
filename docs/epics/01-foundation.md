@@ -41,17 +41,17 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 
 ## Done when
 
-- [ ] `npm run lint`, `npm run typecheck` and `npm test` pass locally and in CI. (Local part verified; CI not yet run.)
-- [ ] CI builds the image for both `linux/amd64` and `linux/arm64` on every pull request. (Both builds and smoke tests verified locally; CI not yet run.)
-- [ ] After a push to `main`, `ghcr.io/hendrikwhansen/sambadrome:edge` exists for both architectures.
+- [x] `npm run lint`, `npm run typecheck` and `npm test` pass locally and in CI.
+- [ ] CI builds the image for both `linux/amd64` and `linux/arm64` on every pull request. (Verified on a push to `main`. No pull request has been opened yet.)
+- [x] After a push to `main`, `ghcr.io/hendrikwhansen/sambadrome:edge` exists for both architectures.
 - [x] `docker run` of the image starts s6-overlay, and `smbd` is running inside the container.
 - [x] `testparm -s` inside the container accepts the static `smb.conf`.
 - [x] The image has the OCI labels for source and license.
 
 ## Manual steps for the owner
 
-- Create the GitHub repository `hendrikwhansen/sambadrome` and push.
-- After the first push to GHCR, make the package public in its settings on GitHub.
+- Create the GitHub repository `hendrikwhansen/sambadrome` and push. (Done.)
+- After the first push to GHCR, make the package public in its settings on GitHub. (Not needed: it was public from the first push.)
 
 ## Questions to settle when planning
 

@@ -58,7 +58,7 @@ Give Sambadrome a web UI that only the administrator can use. After this epic, a
 - [x] Login, logout, session expiry and change password work as described in VISION.md.
 - [x] `reset-admin` returns to setup mode with a new token without touching shares, users or SMB passwords.
 - [x] Every POST without a valid CSRF token is rejected, and repeated failed logins are rate limited.
-- [ ] Route tests and integration tests pass in CI. (Passes locally. CI has not run yet.)
+- [x] Route tests and integration tests pass in CI.
 
 ## Questions to settle when planning
 

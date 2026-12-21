@@ -8,7 +8,7 @@ Branch: main
 
 ## Summary (epic 06)
 
-All seven tasks of epic 06 are done. Commits are local only.
+All seven tasks of epic 06 are done.
 
 - 06.1 smb.conf LAN binding: done, b19bcd7
 - 06.2 LAN address: done, 8a8855b
@@ -21,7 +21,7 @@ All seven tasks of epic 06 are done. Commits are local only.
 Open items for the owner:
 
 - **Not verified:** that the server appears under "Network" in Windows and in Finder on macOS. The steps are in `tasks/06.6-documentation.md` under "Check by hand". They need a Linux host where TCP 445 is free. The item in epic 06 is unticked.
-- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 06 is unticked.
+- **Git remote and CI:** settled. Pushed to GitHub after epic 06, and CI passed (see "Orchestration").
 - **Scripts that run as root were changed:** `smbctl` in 06.1 and 06.7 (a stricter check of the LAN address) and `init-samba` in 06.2-06.4, and `stage2-hook` and the two discovery `run` scripts are new. The sudoers rule was not changed. ShellCheck has no findings on any of the five scripts.
 - **Open low findings:** none. The five were fixed in 06.7.
 - **Assumptions:** one in 06.4, about the executable bit on `discovery/avahi/run`. It was set in the commit, so nothing is left to do.
@@ -30,7 +30,7 @@ Open items for the owner:
 
 ## Summary (epic 05)
 
-All nine tasks of epic 05 are done. Commits are local only.
+All nine tasks of epic 05 are done.
 
 - 05.1 Error messages: done, 1f3cbcb
 - 05.2 Samba status: done, 8601a7d
@@ -44,7 +44,7 @@ All nine tasks of epic 05 are done. Commits are local only.
 
 Open items for the owner:
 
-- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 05 is unticked.
+- **Git remote and CI:** settled. Pushed to GitHub after epic 06, and CI passed (see "Orchestration").
 - **Scripts that run as root were changed:** `smbctl` in 05.2 and `init-samba` in 05.4. The sudoers rule was not changed. ShellCheck has no findings on either script.
 - **Assumptions:** the rotation test in 05.4 uses other sizes than the plan, and in 05.5 any start-up error in the CLI prints `error: <message>` with exit code 1. Details under the tasks below.
 - **Open low findings:** none. The eight from 05.1-05.7 were fixed in 05.9, and the one from the review of 05.9 (a test comment) right after it.
@@ -54,7 +54,7 @@ Open items for the owner:
 
 ## Summary (epic 04)
 
-All eight tasks of epic 04 are done. Commits are local only.
+All eight tasks of epic 04 are done.
 
 - 04.1 Config revision: done, a8fad86
 - 04.2 Service layer in the web UI: done, fdfdcdf
@@ -68,7 +68,7 @@ All eight tasks of epic 04 are done. Commits are local only.
 
 Open items for the owner:
 
-- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 04 is unticked.
+- **Git remote and CI:** settled. Pushed to GitHub after epic 06, and CI passed (see "Orchestration").
 - **Not verified:** connecting from a Windows client, and checking the pages by hand in a real browser. The Windows item in epic 04 is unticked.
 - `smbctl` and the sudoers rule were not changed in this epic.
 - Every task passed review in one round. No assumptions, disagreements or rulings were recorded.
@@ -76,7 +76,7 @@ Open items for the owner:
 
 ## Summary (epic 03)
 
-All ten tasks of epic 03 are done. Commits are local only.
+All ten tasks of epic 03 are done.
 
 - 03.1 Web server: done, 623a52e
 - 03.2 Page layout: done, ff6a43b
@@ -91,7 +91,7 @@ All ten tasks of epic 03 are done. Commits are local only.
 
 Open items for the owner:
 
-- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 03 is therefore unticked.
+- **Git remote and CI:** settled. Pushed to GitHub after epic 06, and CI passed (see "Orchestration").
 - **Not verified:** the pages have not been checked by hand in real browsers, and the reverse proxy example was only checked with `docker compose config`, not started.
 - **Low finding in behaviour, fixed after the run:** 03.1 F1, requests rejected before routing (malformed request line, too large headers, missing Host) now get the security headers too, as does the 503 while the server closes (`src/security-headers.ts`). The second acceptance criterion of 03.1 is therefore met.
 - **Low findings in tests, fixed after the run:** 03.1 F2, 03.4 F1, 03.6 F2, 03.7 F1 and 03.8 F1. Each test was checked by putting the fault back in the code. For 03.4 F1 the fix proposed in the task file was not enough: the first page after a login renews the cookie anyway, so the test now loads a page first.
@@ -101,7 +101,7 @@ Open items for the owner:
 
 ## Summary (epic 02)
 
-All ten tasks of epic 02 are done. Commits are local only.
+All ten tasks of epic 02 are done.
 
 - 02.1 Config model and store: done, d755128
 - 02.2 smb.conf renderer: done, 825bdf3
@@ -116,7 +116,7 @@ All ten tasks of epic 02 are done. Commits are local only.
 
 Open items for the owner:
 
-- **No git remote.** Nothing was pushed, and CI has not run.
+- **Git remote and CI:** settled. Pushed to GitHub after epic 06, and CI passed (see "Orchestration").
 - **Not verified:** connecting from a real Windows or macOS client (only `smbclient` on Linux was used).
 - **`smbctl` and sudoers were extended**, as planned: a sudoers rule lets the web user run `smbctl` as root, and `smbctl` gained commands for config, users, shares and status (tasks 02.3, 02.5 and 02.6).
 - **Low findings in behaviour, fixed after the run:**
@@ -131,7 +131,7 @@ Open items for the owner:
 
 ## Summary (epic 01)
 
-All four tasks of epic 01 are done, each after one review round. Commits are local only.
+All four tasks of epic 01 are done, each after one review round.
 
 - 01.1 Node tooling: done, 0dcc81d
 - 01.2 Image skeleton: done, 39543f2
@@ -140,8 +140,8 @@ All four tasks of epic 01 are done, each after one review round. Commits are loc
 
 Open items for the owner:
 
-- **No git remote.** Nothing was pushed. Add the GitHub remote and push `main`.
-- **Not verified until CI runs on GitHub:** the workflow run, GHCR login and push, the `gha` build cache, the metadata-action tags and labels, and that `ghcr.io/hendrikwhansen/posh-samba:edge` can be pulled with `docker compose up -d` as the README describes.
+- **Git remote and CI:** settled. Pushed to GitHub after epic 06, and CI passed (see "Orchestration").
+- **CI on GitHub:** verified after epic 06: the workflow run, the GHCR login and push, and the tags `edge` and `sha-<commit>`. The image can be pulled without logging in. Following the README with `docker compose up -d` and the published image has not been tried.
 - **01.3 F1 (fixed after the run):** the CI concurrency setting could cancel a pending run on `main`. Each push to `main` now has its own concurrency group, and `edge` is only moved when the commit is still the tip of `main`. Verified with actionlint only; not yet run on GitHub.
 - No assumptions, disagreements or rulings were recorded.
 
@@ -222,6 +222,8 @@ Open items for the owner:
 
 - [note] Epic 06 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 - [note] The owner asked for the open low findings of epic 06 to be fixed. The orchestrator wrote them up as task 06.7, as was done with 05.9.
+
+- [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
 ## Task 01.1
 

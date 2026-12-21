@@ -60,7 +60,7 @@ What epics 02–04 left for this epic:
 - [x] The audit log can be read, paged and filtered in the UI.
 - [x] Known errors from Samba are shown as plain messages in the web UI and the CLI. Unknown errors show the original text.
 - [x] VISION.md, the README and CLAUDE.md describe the status, the audit log and the new environment variable.
-- [ ] Tests pass in CI. (Passes locally. CI has not run yet.)
+- [x] Tests pass in CI.
 
 ## Questions to settle when planning
 

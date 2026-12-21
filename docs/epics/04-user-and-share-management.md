@@ -45,7 +45,7 @@ Let the administrator manage everything in the browser: users, shares and who ha
 - [x] Invalid names, reserved names and paths with `..` are rejected with a clear message, both in the UI and in the service layer.
 - [x] A change that `testparm` rejects is rolled back, and the UI says why.
 - [x] A form loaded before another change is refused with a message to reload, instead of overwriting the other change.
-- [ ] Route tests and integration tests pass in CI. (Passes locally. CI has not run yet.)
+- [x] Route tests and integration tests pass in CI.
 
 ## Questions to settle when planning
 

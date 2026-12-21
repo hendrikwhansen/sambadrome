@@ -57,7 +57,7 @@ Build the core that the web UI will later sit on: the configuration model, the g
 
 - [x] Shares, users and access can be managed completely with the `sambadrome` CLI.
 - [ ] A Windows, macOS or Linux client can connect to a share created with the CLI. (Checked with `smbclient` on Linux. Windows and macOS are checked by hand.)
-- [ ] All integration tests above pass in CI. (Passes locally. CI has not run yet.)
+- [x] All integration tests above pass in CI.
 - [x] No code path runs a shell with user input, and passwords never appear as command arguments or in logs.
 - [x] VISION.md describes the CLI and `share-mkdir`.
 
