@@ -1,6 +1,7 @@
 // Run by the s6 step init-samba as the user webui, before smbd starts.
 import { stat } from "node:fs/promises";
 import { ConfigError, ConfigStore } from "./config/store.ts";
+import { detailOf } from "./errors.ts";
 import { renderSmbConf } from "./samba/smb-conf.ts";
 import { Smbctl } from "./samba/smbctl.ts";
 import { readSettings } from "./settings.ts";
@@ -35,6 +36,9 @@ try {
   await main();
 } catch (error) {
   console.error(`posh-samba: error: ${error instanceof Error ? error.message : String(error)}`);
+  for (const line of (detailOf(error) ?? "").split("\n")) {
+    if (line.trim() !== "") console.error(`posh-samba: detail: ${line}`);
+  }
   if (error instanceof ConfigError) {
     console.error(
       "posh-samba: the file has not been changed. Fix it or restore a backup, then start the container again",

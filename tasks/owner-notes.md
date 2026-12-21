@@ -1,7 +1,7 @@
 # Owner notes
 
-Scope (current run): 04.* in tasks/, in support of the epic docs/epics/04-user-and-share-management.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md) and 03.* (docs/epics/03-web-ui-and-authentication.md), all done.
+Scope (current run): 05.* in tasks/, in support of the epic docs/epics/05-status-and-audit-log.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md) and 04.* (docs/epics/04-user-and-share-management.md), all done.
 Branch: main
 
 ## Summary (epic 04)
@@ -134,6 +134,14 @@ Open items for the owner:
 | 04.7 | done | cb8c601 | 1 |
 | 04.8 | done | 20ade91 | 1 |
 | 04.9 | done | 852bdd8 | 1 |
+| 05.1 | in progress | | |
+| 05.2 | pending | | |
+| 05.3 | pending | | |
+| 05.4 | pending | | |
+| 05.5 | pending | | |
+| 05.6 | pending | | |
+| 05.7 | pending | | |
+| 05.8 | pending | | |
 
 ## Orchestration
 
@@ -150,6 +158,8 @@ Open items for the owner:
 - [note] Final check by the orchestrator on 1adee64: lint, typecheck, unit tests (334 passed, 1 skipped on Windows), image build, smoke test and integration tests (155 passed) pass.
 
 - [note] Epic 04 run: there is still no git remote, so commits stay local and pushing is left to the owner.
+
+- [note] Epic 05 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 
 ## Task 01.1
 
@@ -400,3 +410,9 @@ Open items for the owner:
 [note] Recorded, awaiting commit.
 
 - [note] 04.9: git push failed (the repo has no remote); the commit stays local.
+
+## Task 05.1
+
+[open low] F1: when both a step and its undo fail, the original text of a translated undo error is lost from the details and the log (src/samba/transaction.ts, src/errors.ts)
+[open low] F2: the test for rule 1 does not compare the full message, and no CLI test covers an original of several lines (test/unit/samba/error-text.test.ts, test/unit/cli/run.test.ts)
+[note] Recorded, awaiting commit.

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { SmbctlError } from "./samba/smbctl.ts";
 
 /** "stale": the configuration has another revision than the one the change was based on. */
 export type ServiceErrorCode = "invalid" | "not-found" | "conflict" | "stale" | "busy" | "failed";
@@ -36,4 +37,15 @@ export function parseField<T>(
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Samba's own text from before a plain message replaced it, found along the cause chain. */
+export function detailOf(error: unknown): string | undefined {
+  let current = error;
+  for (let step = 0; step < 10; step++) {
+    if (current instanceof SmbctlError && current.original !== undefined) return current.original;
+    if (!(current instanceof Error) || current.cause === undefined) return undefined;
+    current = current.cause;
+  }
+  return undefined;
 }

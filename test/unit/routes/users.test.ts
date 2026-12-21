@@ -414,7 +414,11 @@ describe("deleting a user", () => {
       const page = await browser.post("/users/alice/delete");
       assert.equal(page.status, 500);
       assert.match(page.body, /<h1>Delete user alice\?<\/h1>/);
-      assert.match(page.body, /Testparm rejected smb\.conf: bad line\./);
+      assert.match(
+        page.body,
+        /Samba(?:'|&#39;)s configuration check \(testparm\) refused the new smb\.conf/,
+      );
+      assert.match(page.body, /<details>.*<code>testparm rejected smb\.conf: bad line<\/code>/s);
       assert.deepEqual(content(await store.load()), content(config));
       service.succeed("apply");
       assert.equal((await browser.post("/users/alice/delete")).status, 303);

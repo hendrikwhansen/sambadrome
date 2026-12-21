@@ -10,5 +10,6 @@
 <p role="status"><%= level === "warning" ? "Warning" : "Note" %>: <%= text %><%= command ? ":" : "." %></p>
 <% if (command) { %><pre><code><%= command %></code></pre><% } %>
 <% } %>
-<% if (it.error) { %><p role="alert"><strong><%= it.error %></strong><% if (it.reload) { %> <a href="<%= it.reload %>">Reload the page</a><% } %></p><% } %>
+<% if (it.error) { %><p role="alert"><strong><%= it.error %></strong><% if (it.reload) { %> <a href="<%= it.reload %>">Reload the page</a><% } %></p>
+<% if (it.detail) { %><details><summary>Details</summary><pre><code><%= it.detail %></code></pre></details><% } %><% } %>
 </div>

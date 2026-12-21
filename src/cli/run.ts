@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import type { AdminStore } from "../auth/admin-store.ts";
 import type { AccessLevel } from "../config/schema.ts";
-import { messageOf } from "../errors.ts";
+import { detailOf, messageOf } from "../errors.ts";
 import type { Notice } from "../samba/notices.ts";
 import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../samba/shares.ts";
 import type { ServiceContext } from "../samba/transaction.ts";
@@ -240,6 +240,9 @@ export async function run(argv: readonly string[], ctx: CliContext): Promise<num
     return 0;
   } catch (error) {
     ctx.stderr(`error: ${messageOf(error)}`);
+    for (const line of (detailOf(error) ?? "").split("\n")) {
+      if (line.trim() !== "") ctx.stderr(`detail: ${line}`);
+    }
     if (!(error instanceof UsageError)) return 1;
     ctx.stderr(`Usage: ${usageLine(name, command)}`);
     return 2;

@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "../config/schema.ts";
 import { ConfigError } from "../config/store.ts";
-import { messageOf, ServiceError } from "../errors.ts";
+import { detailOf, messageOf, ServiceError } from "../errors.ts";
 import type { Notice } from "../samba/notices.ts";
 import { SmbctlError } from "../samba/smbctl.ts";
 import type { ServiceContext } from "../samba/transaction.ts";
@@ -56,13 +56,18 @@ export async function makeChange(
   } catch (error) {
     const status = statusOf(error);
     if (status === undefined) throw error;
-    if (status >= 500) request.log.warn(messageOf(error));
+    const detail = detailOf(error);
+    if (status >= 500) {
+      if (detail === undefined) request.log.warn(messageOf(error));
+      else request.log.warn({ original: detail }, messageOf(error));
+    }
     const reason = sentence(messageOf(error));
     // smbctl only says what is wrong. The service layer has undone the change.
     const message = error instanceof SmbctlError ? `The change was not made. ${reason}` : reason;
     const field = error instanceof ServiceError ? error.field : undefined;
     const stale = error instanceof ServiceError && error.code === "stale";
-    const why = field === undefined ? { error: message } : { errors: { [field]: message } };
+    const why =
+      field === undefined ? { error: message, detail } : { errors: { [field]: message }, detail };
     let data: object;
     try {
       const config = await service.store.load();
@@ -74,7 +79,7 @@ export async function makeChange(
       };
     } catch {
       // For example because somebody else has deleted the user the page is about.
-      return reply.code(status).page("failed", { reason: message });
+      return reply.code(status).page("failed", { reason: message, detail });
     }
     return reply
       .code(status)

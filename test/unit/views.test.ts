@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { ServiceError } from "../../src/errors.ts";
 import type { Notice } from "../../src/samba/notices.ts";
+import { SmbctlError } from "../../src/samba/smbctl.ts";
 import { Browser, type TestWeb, withWeb } from "./web.ts";
 
 const VIEWS = join(import.meta.dirname, "..", "..", "src", "views");
@@ -12,6 +14,15 @@ async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Pr
   await withWeb(async (web) => {
     web.app.get("/boom", () => {
       throw new Error("secret detail");
+    });
+    web.app.get("/translated", () => {
+      throw new ServiceError("failed", "the share could not be created", {
+        cause: new SmbctlError(
+          "Samba's configuration check (testparm) refused the new smb.conf",
+          1,
+          "testparm rejected smb.conf: bad line",
+        ),
+      });
     });
     web.app.post("/form", (_request, reply) => reply.send("ok"));
     web.app.get("/field", (request, reply) =>
@@ -226,4 +237,17 @@ describe("the templates", () => {
       assert.ok(!/<script(?![^>]*\ssrc=)/i.test(text), "inline script");
     });
   }
+});
+
+describe("the original text of a translated error", () => {
+  it("is shown once, under Details, on the failed page", async () => {
+    await start(async (browser, web) => {
+      const { status, body } = await browser.get("/translated");
+      assert.equal(status, 500);
+      assert.equal(title(body), "Something went wrong - posh-samba");
+      assert.equal(body.match(/<details>/g)?.length, 1);
+      assert.match(body, /<details>.*<code>testparm rejected smb\.conf: bad line<\/code>/s);
+      assert.match(web.log(), /testparm rejected smb\.conf: bad line/);
+    });
+  });
 });

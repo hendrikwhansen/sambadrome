@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import type { User } from "../config/schema.ts";
+import { plainError } from "./error-text.ts";
 import type { FolderState } from "./notices.ts";
 
 /** The exit code of smbctl when all is done, except that a client could not be disconnected. */
@@ -20,10 +21,14 @@ export type RunCommand = (
 export class SmbctlError extends Error {
   readonly exitCode: number | undefined;
 
-  constructor(message: string, exitCode?: number) {
+  /** The text before it was translated to a plain message, or undefined when it was not. */
+  readonly original: string | undefined;
+
+  constructor(message: string, exitCode?: number, original?: string) {
     super(message);
     this.name = "SmbctlError";
     this.exitCode = exitCode;
+    this.original = original;
   }
 }
 
@@ -123,7 +128,14 @@ export class Smbctl {
     }
   }
 
-  #smbctl(args: readonly string[], stdin = ""): Promise<CommandResult> {
-    return this.#run("sudo", ["-n", "/usr/local/bin/smbctl", ...args], stdin);
+  async #smbctl(args: readonly string[], stdin = ""): Promise<CommandResult> {
+    try {
+      return await this.#run("sudo", ["-n", "/usr/local/bin/smbctl", ...args], stdin);
+    } catch (error) {
+      if (!(error instanceof SmbctlError)) throw error;
+      const plain = plainError(error.message);
+      if (plain === undefined) throw error;
+      throw new SmbctlError(plain, error.exitCode, error.message);
+    }
   }
 }

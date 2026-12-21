@@ -429,3 +429,29 @@ test("--help lists reset-admin", () =>
     assert.equal(code, 0);
     assert.match(stdout[0] ?? "", /posh-samba reset-admin\n/);
   }));
+
+test("a known error is printed in plain words, with Samba's text as detail", () =>
+  cli(
+    ["share", "add", "Media"],
+    ({ code, stderr }) => {
+      assert.equal(code, 1);
+      assert.match(stderr[0] ?? "", /^error: Samba's configuration check \(testparm\) refused /);
+      assert.ok(stderr.includes("detail: testparm rejected smb.conf: bad line"));
+    },
+    undefined,
+    undefined,
+    async (ctx) => ctx.fail("apply", 1, "testparm rejected smb.conf: bad line"),
+  ));
+
+test("an unknown error is printed as it is, without detail", () =>
+  cli(
+    ["share", "add", "Media"],
+    ({ code, stderr }) => {
+      assert.equal(code, 1);
+      assert.ok(stderr.includes("error: something unknown"));
+      assert.ok(stderr.every((line) => !line.startsWith("detail:")));
+    },
+    undefined,
+    undefined,
+    async (ctx) => ctx.fail("apply", 1, "something unknown"),
+  ));

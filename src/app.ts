@@ -4,7 +4,7 @@ import { createAttempts } from "./auth/attempts.ts";
 import { addSessions } from "./auth/session.ts";
 import type { SetupMode } from "./auth/setup-mode.ts";
 import { ConfigError } from "./config/store.ts";
-import { ServiceError } from "./errors.ts";
+import { detailOf, ServiceError } from "./errors.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { dashboardRoutes } from "./routes/dashboard.ts";
 import { sentence } from "./routes/forms.ts";
@@ -109,9 +109,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       return reply.code(404).page("not-found");
     }
     if (error instanceof ServiceError || error instanceof ConfigError) {
-      request.log.warn(error.message);
+      const detail = detailOf(error);
+      if (detail === undefined) request.log.warn(error.message);
+      else request.log.warn({ original: detail }, error.message);
       const conflict = error instanceof ServiceError && error.code === "conflict";
-      return reply.code(conflict ? 409 : 500).page("failed", { reason: sentence(error.message) });
+      return reply
+        .code(conflict ? 409 : 500)
+        .page("failed", { reason: sentence(error.message), detail });
     }
     request.log.error({ err: error }, "the request failed");
     return reply.code(500).page("failed");

@@ -201,12 +201,18 @@ describe("a new share", () => {
   });
 
   it("is rolled back when testparm refuses it, and can be sent again", async () => {
-    await start(async (browser, { service, store }) => {
+    await start(async (browser, web) => {
+      const { service, store } = web;
       await browser.get("/shares/_new");
       service.fail("apply", 1, "testparm rejected smb.conf: bad line");
       const page = await browser.post("/shares", { name: "New" });
       assert.equal(page.status, 500);
-      assert.match(page.body, /Testparm rejected smb\.conf: bad line\./);
+      assert.match(
+        page.body,
+        /Samba(?:'|&#39;)s configuration check \(testparm\) refused the new smb\.conf/,
+      );
+      assert.match(page.body, /<details>.*<code>testparm rejected smb\.conf: bad line<\/code>/s);
+      assert.match(web.log(), /testparm rejected smb\.conf: bad line/);
       assert.match(page.body, /value="New"/);
       assert.deepEqual(content(await store.load()), content(config));
       service.succeed("apply");
@@ -324,7 +330,11 @@ describe("editing a share", () => {
       const page = await browser.post("/shares/Data/edit", { comment: "New" });
       assert.equal(page.status, 500);
       assert.match(page.body, /<h1>Edit share Data<\/h1>/);
-      assert.match(page.body, /Testparm rejected smb\.conf: bad line\./);
+      assert.match(
+        page.body,
+        /Samba(?:'|&#39;)s configuration check \(testparm\) refused the new smb\.conf/,
+      );
+      assert.match(page.body, /<details>.*<code>testparm rejected smb\.conf: bad line<\/code>/s);
       assert.match(page.body, /value="New"/);
       assert.deepEqual(content(await store.load()), content(config));
     });
@@ -522,7 +532,11 @@ describe("the access list", () => {
       const fields = { user: "bob", level: "r" };
       const page = await browser.post("/shares/Data/access", fields, htmx);
       assert.equal(page.status, 500);
-      assert.match(page.body, /The change was not made\. Testparm rejected smb\.conf: bad line\./);
+      assert.match(
+        page.body,
+        /The change was not made\. Samba(?:'|&#39;)s configuration check \(testparm\) refused the new smb\.conf/,
+      );
+      assert.match(page.body, /<details>.*<code>testparm rejected smb\.conf: bad line<\/code>/s);
       assert.deepEqual(content(await store.load()), content(config));
       service.succeed("apply");
       assert.equal((await browser.post("/shares/Data/access", fields, htmx)).status, 303);

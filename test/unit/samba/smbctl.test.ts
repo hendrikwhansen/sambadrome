@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { User } from "../../../src/config/schema.ts";
+import { plainError } from "../../../src/samba/error-text.ts";
 import { type RunCommand, Smbctl, SmbctlError } from "../../../src/samba/smbctl.ts";
 
 interface Call {
@@ -47,6 +48,39 @@ test("an error from the runner is passed on", async () => {
     assert.equal(error.exitCode, 2);
     return true;
   });
+});
+
+test("a known text is translated, and the original is kept", async () => {
+  const run: RunCommand = async () => {
+    throw new SmbctlError("testparm rejected smb.conf: x", 1);
+  };
+  await assert.rejects(new Smbctl(run).apply(""), (error: unknown) => {
+    assert.ok(error instanceof SmbctlError);
+    assert.equal(error.message, plainError("testparm rejected smb.conf: x"));
+    assert.match(error.message, /^Samba's configuration check/);
+    assert.equal(error.exitCode, 1);
+    assert.equal(error.original, "testparm rejected smb.conf: x");
+    return true;
+  });
+});
+
+test("an unknown text is kept as it is", async () => {
+  const run: RunCommand = async () => {
+    throw new SmbctlError("something unknown", 1);
+  };
+  await assert.rejects(new Smbctl(run).apply(""), (error: unknown) => {
+    assert.ok(error instanceof SmbctlError);
+    assert.equal(error.message, "something unknown");
+    assert.equal(error.original, undefined);
+    return true;
+  });
+});
+
+test("userDisconnect still returns false for exit code 3", async () => {
+  const run: RunCommand = async () => {
+    throw new SmbctlError("could not disconnect", 3);
+  };
+  assert.equal(await new Smbctl(run).userDisconnect("alice"), false);
 });
 
 const PREFIX = ["-n", "/usr/local/bin/smbctl"];
