@@ -521,3 +521,4 @@ Open items for the owner:
 [note] Step 9 of the plan stages `rootfs/etc/s6-overlay` with `git add` and sets the executable bit; that was done and is the only staging.
 [open low] F1: no test checks the startup log line "network discovery is on: ..." (test/integration/discovery.test.ts)
 [note] Recorded, awaiting commit.
+- [note] 06.3: git push failed (no access to origin); commit 8a77797 is local, next push retries.
