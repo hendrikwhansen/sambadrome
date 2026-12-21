@@ -31,7 +31,12 @@ function renderShare(share: Share): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Turns the configuration into the text of smb.conf. */
-export function renderSmbConf(config: Config): string {
-  return [GLOBAL_SECTION, ...config.shares.map(renderShare)].join("\n");
+/** Ends [global] when smbd must stay on one address. Kept identical to global_section in smbctl. */
+const lanBinding = (address: string): string =>
+  `   interfaces = ${address}\n   bind interfaces only = yes\n`;
+
+/** Turns the configuration into the text of smb.conf. With a LAN address, smbd only listens there. */
+export function renderSmbConf(config: Config, lanAddress?: string): string {
+  const global = GLOBAL_SECTION + (lanAddress === undefined ? "" : lanBinding(lanAddress));
+  return [global, ...config.shares.map(renderShare)].join("\n");
 }

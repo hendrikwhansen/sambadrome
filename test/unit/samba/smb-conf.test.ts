@@ -57,6 +57,21 @@ test("the example from VISION.md renders exactly", () => {
   assert.equal(text, expected);
 });
 
+test("a LAN address adds two lines last in [global] and nothing else", () => {
+  const config = configWith(share({ name: "Data", access: [{ user: "alice", level: "rw" }] }));
+  const plain = renderSmbConf(config);
+  const bound = renderSmbConf(config, "192.168.1.10");
+  const lastGlobalLine = "   directory mask = 0775\n";
+  assert.equal(
+    bound,
+    plain.replace(
+      lastGlobalLine,
+      `${lastGlobalLine}   interfaces = 192.168.1.10\n   bind interfaces only = yes\n`,
+    ),
+  );
+  assert.ok(bound.includes("bind interfaces only = yes\n\n[Data]"));
+});
+
 test("a share without access is closed to everyone", () => {
   const text = renderSmbConf(configWith(share({ name: "Empty" })));
   assert.ok(text.includes("   valid users = shareowner\n"));

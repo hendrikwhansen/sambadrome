@@ -127,6 +127,81 @@ describe("smbctl apply", () => {
   });
 });
 
+describe("smbctl apply with a LAN address", () => {
+  const file = "/run/posh-samba-network/lan-address";
+  const binding = (...values: string[]): string =>
+    base + values.map((value) => `   interfaces = ${value}\n`).join("") + only;
+  const only = "   bind interfaces only = yes\n";
+  let address = "";
+
+  before(async () => {
+    address = (await stack.samba("hostname", "-i")).stdout.trim();
+    assert.match(address, /^\d+\.\d+\.\d+\.\d+$/);
+  });
+
+  async function refused(
+    candidate: string,
+    code = 2,
+    reason = /unexpected \[global\] section|setting outside a share|incomplete/,
+  ) {
+    const before = await smbConf();
+    const result = await stack.smbctl(candidate, "apply");
+    assert.equal(result.code, code, `${result.stderr}\n${candidate}`);
+    assert.match(result.stderr, reason);
+    assert.equal(await smbConf(), before);
+  }
+
+  it("refuses a binding when there is no LAN address", async () => {
+    await refused(binding(address));
+    await refused(base + only);
+    await refused(`${base}   interfaces = ${address}\n`);
+  });
+
+  describe("with the address written by root", () => {
+    before(async () => {
+      const script = `mkdir -p ${file.replace(/\/[^/]*$/, "")} && echo ${address} > ${file}`;
+      assert.equal((await stack.samba("sh", "-c", script)).code, 0);
+    });
+    after(() => stack.samba("rm", "-rf", "/run/posh-samba-network"));
+
+    it("accepts exactly that address, and the shares after it", async () => {
+      const candidate = renderSmbConf(emptyConfig(), address) + share();
+      const result = await stack.smbctl(candidate, "apply");
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(await smbConf(), candidate);
+    });
+
+    it("refuses everything else", async () => {
+      for (const candidate of [
+        base,
+        base + share(),
+        binding("192.168.1.11"),
+        binding("0.0.0.0"),
+        binding("eth0"),
+        binding(`${address}/24`),
+        binding(`${address} 192.168.1.11`),
+        binding(address, "192.168.1.11"),
+        binding(""),
+        `${base}   interfaces = ${address}\n`,
+        base + only,
+        `${base}   interfaces = ${address}\n   bind interfaces only = no\n`,
+        `${base}${only}   interfaces = ${address}\n`,
+        `${binding(address)}   root preexec = id\n`,
+        `${binding(address)}   interfaces = 0.0.0.0\n`,
+      ]) {
+        await refused(candidate);
+      }
+    });
+
+    it("fails when the file does not hold an address", async () => {
+      for (const text of ["", "eth0", `${address} 0.0.0.0`, `${address}\n0.0.0.0`]) {
+        await stack.sambaInput(text, "sh", "-c", `cat > ${file}`);
+        await refused(binding(text), 1, /does not hold an IPv4 address/);
+      }
+    });
+  });
+});
+
 describe("smbctl sync-users", () => {
   const accounts = async (): Promise<string> =>
     (await stack.samba("awk", "-F:", '$4 == 64001 { print $1 ":" $7 }', "/etc/passwd")).stdout;

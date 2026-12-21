@@ -1,7 +1,7 @@
 # Owner notes
 
-Scope (current run): 05.* in tasks/, in support of the epic docs/epics/05-status-and-audit-log.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md) and 04.* (docs/epics/04-user-and-share-management.md), all done.
+Scope (current run): 06.* in tasks/, in support of the epic docs/epics/06-network-discovery.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md) and 05.* (docs/epics/05-status-and-audit-log.md), all done.
 Branch: main
 
 ## Summary (epic 05)
@@ -167,6 +167,12 @@ Open items for the owner:
 | 05.7 | done | f0fe773 | 1 |
 | 05.8 | done | bb09a32 | 2 |
 | 05.9 | done | e81d4b8 | 2 |
+| 06.1 | in progress |  |  |
+| 06.2 | pending |  |  |
+| 06.3 | pending |  |  |
+| 06.4 | pending |  |  |
+| 06.5 | pending |  |  |
+| 06.6 | pending |  |  |
 
 ## Orchestration
 
@@ -188,6 +194,8 @@ Open items for the owner:
 - [note] `smbctl` was extended in task 05.2 (8601a7d). ShellCheck was not run in the task; the orchestrator ran it on `smbctl` from that commit through stdin: no findings.
 - [note] The orchestrator also ran ShellCheck (`-s sh`) on `init-samba`, changed in task 05.4 (47530ef): no findings.
 - [note] The owner asked for the open low findings of epic 05 to be fixed. The orchestrator wrote them up as task 05.9, as was done with 04.9.
+
+- [note] Epic 06 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 
 ## Task 01.1
 
@@ -491,4 +499,9 @@ Open items for the owner:
 [assumption] The ids of the "Details" on the dashboard are `status-detail-` and the first 12 hex digits of a SHA-256 of the text, with `hx-preserve`. Checked in the built-in browser with the real htmx 2.0.11: the opened "Details" is kept over refreshes, a new text shows a closed one, and it goes when the error goes.
 [note] An integration test connects `smbclient` with and without encryption and checks `posh-samba status`.
 [closed, fixed after 05.9] F4: a test comment says the tcon of an encrypting client says "none", without "before its first request on the share" (test/unit/samba/status.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 06.1
+
+[open low] F1: `lan_address` accepts malformed addresses such as `999` or `1.2.3.4.5`, because it only checks for digits and dots (rootfs/usr/local/bin/smbctl)
 [note] Recorded, awaiting commit.

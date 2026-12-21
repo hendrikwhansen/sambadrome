@@ -91,6 +91,18 @@ test("the renderer writes the same [global] section as smb.conf", () => {
   assert.ok(renderSmbConf(emptyConfig()).startsWith(smbConf));
 });
 
+test("smbctl and the renderer write the same LAN binding", () => {
+  assert.ok(
+    read("rootfs/usr/local/bin/smbctl").includes(
+      String.raw`'   interfaces = %s\n   bind interfaces only = yes\n'`,
+    ),
+  );
+  assert.equal(
+    renderSmbConf(emptyConfig(), "192.168.1.10"),
+    `${smbConf}   interfaces = 192.168.1.10\n   bind interfaces only = yes\n`,
+  );
+});
+
 /** The commands in a shell script that use $password and are not built into the shell. */
 function commandsGivenPassword(script: string): string[] {
   return script

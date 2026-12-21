@@ -39,7 +39,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 - **Binding to the LAN:** when the LAN address is set, also with discovery off:
   - `smb.conf` gets `interfaces = <LAN address>` and `bind interfaces only = yes`.
   - The web UI listens on the LAN address, unless `WEBUI_ADDRESS` says otherwise.
-- **`smbctl apply`** accepts exactly these two extra `[global]` lines, both or neither, and validates the value again. This changes a script that runs as root and must be called out. The sudoers rule does not change.
+- **`smbctl apply`** demands the address that was checked at startup: with a LAN address, exactly these two extra `[global]` lines with that address, and without one, neither of them. `init-samba` writes the address to a file that only root can change. This changes a script that runs as root and must be called out. The sudoers rule does not change.
 - **Startup check:** the container stops with a clear error when discovery is on without a LAN address, and when the LAN address is not on any interface in the container. The second error mentions `network_mode: host`, because a missing one is the likely cause.
 - **Discovery services under s6:**
   - They only run when discovery is on. Otherwise there are no extra processes.
@@ -85,7 +85,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 - Is the LAN given as an address or as an interface name? (Recommendation: an IPv4 address in the variable `LAN_IP`, the same name as in `.env`. posh-samba finds the interface for Avahi. IPv6 is not supported at first.)
 - One switch, or one per protocol? Some hosts already run Avahi. (Recommendation: one variable, `DISCOVERY`, with the values `off`, `all`, `wsd` and `mdns`.)
 - Which name is announced? (Recommendation: the host name, which with host networking is the host's own, and an optional variable to choose another one. The name is validated, because it ends up in Avahi's configuration.)
-- How does `smbctl` know the right LAN address? (Recommendation: `init-samba` writes the checked address to a file that only root can change, and `smbctl` accepts only that value. A compromised web process can then not open `smbd` to other interfaces.)
+- How `smbctl` knows the right LAN address: settled, `init-samba` writes the checked address to `/run/posh-samba-network/lan-address`, which only root can change, and `smbctl apply` demands exactly that address. Without the file it refuses both lines.
 - How are the services left out when discovery is off? (Recommendation: decide it before s6-rc builds its list of services, with s6-overlay's `S6_STAGE2_HOOK`, so that no supervisor process is left either. To be tried first.)
 - What happens if the LAN address is not ready yet when the host starts? (Recommendation: the container stops, and Docker's `restart: unless-stopped` tries again.)
 - Should the dashboard show whether discovery is on? (Recommendation: no. One line in the container's log at startup is enough.)

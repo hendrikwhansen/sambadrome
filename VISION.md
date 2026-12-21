@@ -119,7 +119,7 @@ flowchart LR
   - `user-del <name>` – deletes the Samba password, closes the user's connections and deletes the Linux user.
   - `share-mkdir <path>` – creates the folder of a new share under `/shares`, owned by `shareowner`, or reports the owner and mode of one that exists. It never changes an existing folder.
   - `share-disconnect <name>` – closes all open connections to a share.
-  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
+  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, demands the LAN address that `init-samba` has checked, if there is one, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, removes the Linux users that are no longer in `config.json`, recreates the others, and enables or disables the Samba accounts. If only the case of a name has changed, the user may need a new password, and a warning says so.
   - `status` – first checks that `smbd` runs and answers `smbcontrol smbd ping`, and otherwise exits with code 4 and `smbd is not running`. Then it returns `smbstatus --json`.
 
@@ -234,6 +234,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
    write list = alice
 ```
 
+- With a LAN address, `[global]` also ends with `interfaces = <LAN address>` and `bind interfaces only = yes`, so `smbd` only listens there.
 - `force user`/`force group` point to an internal user `shareowner` with `PUID`/`PGID` from the environment. That is why all files on the host are owned by the same user.
 - Access is controlled with `valid users` (everyone with access) and `write list` (those with `rw`). If a share is `readOnly`, `write list` is left out. A share without any access gets `valid users = shareowner`, which denies everyone: an empty list would let every user in, and `shareowner` has no SMB password.
 
