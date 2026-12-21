@@ -139,3 +139,17 @@ test("a lock held by a running process gives busy", async () => {
     assert.deepEqual(await readdir(dir), ["config.lock"]);
   });
 });
+
+test("a lock with a name uses its own files and does not block the config lock", async () => {
+  await withDir(async (dir) => {
+    const audit = new FileLock(dir, 300, "audit");
+    const config = new FileLock(dir, 300);
+    await audit.run(async () => {
+      assert.deepEqual(await readdir(dir), ["audit.lock"]);
+      await config.run(async () => {
+        assert.deepEqual((await readdir(dir)).sort(), ["audit.lock", "config.lock"]);
+      });
+    });
+    assert.deepEqual(await readdir(dir), []);
+  });
+});

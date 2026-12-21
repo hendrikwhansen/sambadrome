@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readSettings } from "../../src/settings.ts";
+import { auditLogMaxBytes, readSettings } from "../../src/settings.ts";
 
 describe("WEBUI_URL", () => {
   it("accepts an origin and drops the last slash", () => {
@@ -41,6 +41,7 @@ describe("readSettings", () => {
       sessionMaxMinutes: 720,
       trustedProxy: undefined,
       url: undefined,
+      auditLogMaxBytes: 10485760,
     });
   });
 
@@ -59,6 +60,7 @@ describe("readSettings", () => {
         sessionMaxMinutes: 720,
         trustedProxy: undefined,
         url: undefined,
+        auditLogMaxBytes: 10485760,
       },
     );
   });
@@ -116,6 +118,23 @@ describe("TRUSTED_PROXY", () => {
   ]) {
     it(`refuses '${value}'`, () => {
       assert.throws(() => readSettings({ TRUSTED_PROXY: value }), /TRUSTED_PROXY/);
+    });
+  }
+});
+
+describe("AUDIT_LOG_MAX_MB", () => {
+  it("defaults to 10 MiB and accepts 1 to 1024", () => {
+    assert.equal(auditLogMaxBytes({}), 10485760);
+    assert.equal(readSettings({ AUDIT_LOG_MAX_MB: "1" }).auditLogMaxBytes, 1048576);
+    assert.equal(readSettings({ AUDIT_LOG_MAX_MB: "1024" }).auditLogMaxBytes, 1073741824);
+  });
+
+  for (const bad of ["0", "1025", "1.5", "ten"]) {
+    it(`refuses '${bad}'`, () => {
+      assert.throws(
+        () => readSettings({ AUDIT_LOG_MAX_MB: bad }),
+        new Error(`AUDIT_LOG_MAX_MB must be a whole number from 1 to 1024, not '${bad}'`),
+      );
     });
   }
 });

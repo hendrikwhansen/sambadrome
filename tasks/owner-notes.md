@@ -136,8 +136,8 @@ Open items for the owner:
 | 04.9 | done | 852bdd8 | 1 |
 | 05.1 | done | 1f3cbcb | 1 |
 | 05.2 | done | 8601a7d | 1 |
-| 05.3 | in progress | | |
-| 05.4 | pending | | |
+| 05.3 | done | 9cec602 | 2 |
+| 05.4 | in progress | | |
 | 05.5 | pending | | |
 | 05.6 | pending | | |
 | 05.7 | pending | | |
@@ -429,4 +429,10 @@ Open items for the owner:
 
 [note] Implemented as planned. Lint, typecheck, unit tests (489, 488 passed, 1 skipped on Windows), image build, smoke test and integration tests (169 passed) pass.
 [open low] F2: the refresh closes an opened "Details" within 10 seconds (src/views/status.eta)
+[note] Recorded, awaiting commit.
+
+## Task 05.4
+
+[assumption] Review fix: the rotation concurrency test uses maxBytes 30000 (one rotation, all 400 lines checked) instead of the plan's 4000; a separate 4000 case checks only that each writer has no gaps. append now starts with a newline when audit.log ends in a cut line.
+[open low] F4: the newline that ends a cut line is not counted in the size check, so audit.log can end one byte over the limit (src/audit/audit-log.ts)
 [note] Recorded, awaiting commit.

@@ -40,6 +40,13 @@ if [ -f /data/config/config.json ] && [ ! -L /data/config/config.json ]; then
   chown -h "webui:$PGID" /data/config/config.json || true
   chmod 0640 /data/config/config.json || true
 fi
+# The audit log is readable for PGID like config.json.
+for file in /data/config/audit.log /data/config/audit.log.1; do
+  if [ -f "$file" ] && [ ! -L "$file" ]; then
+    chown -h "webui:$PGID" "$file" || true
+    chmod 0640 "$file" || true
+  fi
+done
 # PGID must not read these two: with them, anyone could make a login for the web UI.
 for file in /data/config/admin.json /data/config/session.key; do
   if [ -f "$file" ] && [ ! -L "$file" ]; then

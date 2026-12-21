@@ -49,6 +49,22 @@ describe("startup with empty volumes", () => {
     }
   });
 
+  it("puts back the owner and mode of the audit log at every start", async () => {
+    const write = await stack.samba(
+      "sh",
+      "-c",
+      "cd /data/config && echo '{}' > audit.log && echo '{}' > audit.log.1 && chown 0:0 audit.log audit.log.1 && chmod 0600 audit.log audit.log.1",
+    );
+    assert.equal(write.code, 0, write.stderr);
+    try {
+      await stack.restart();
+      assert.equal(await stat("/data/config/audit.log"), "64000:100 640");
+      assert.equal(await stat("/data/config/audit.log.1"), "64000:100 640");
+    } finally {
+      await stack.samba("sh", "-c", "cd /data/config && unlink audit.log; unlink audit.log.1");
+    }
+  });
+
   it("gives shareowner the configured IDs", async () => {
     assert.equal((await stack.samba("id", "-u", "shareowner")).stdout.trim(), "1234");
     assert.equal((await stack.samba("id", "-g", "shareowner")).stdout.trim(), "100");

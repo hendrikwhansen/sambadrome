@@ -13,6 +13,8 @@ export interface Settings {
   trustedProxy: string | undefined;
   /** Where the web UI is reached, such as "http://192.168.1.10:8445". Only used in the log. */
   url: string | undefined;
+  /** The audit log is rotated when it would grow past this many bytes. */
+  auditLogMaxBytes: number;
 }
 
 const THIRTY_DAYS = 30 * 24 * 60;
@@ -30,6 +32,11 @@ function wholeNumber(
   throw new Error(
     `${name} must be a whole number from ${range.min} to ${range.max}, not '${text}'`,
   );
+}
+
+/** The size limit of the audit log in bytes, from AUDIT_LOG_MAX_MB (MiB). Also used by the CLI. */
+export function auditLogMaxBytes(env: Environment): number {
+  return wholeNumber(env, "AUDIT_LOG_MAX_MB", { min: 1, max: 1024, standard: 10 }) * 1024 * 1024;
 }
 
 function listenAddress(env: Environment): string {
@@ -84,5 +91,6 @@ export function readSettings(env: Environment): Settings {
     }),
     trustedProxy: proxyNetwork(env),
     url: webuiUrl(env),
+    auditLogMaxBytes: auditLogMaxBytes(env),
   };
 }

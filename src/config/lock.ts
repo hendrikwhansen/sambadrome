@@ -20,10 +20,10 @@ export class FileLock {
   readonly #dir: string;
   readonly #timeoutMs: number;
 
-  constructor(dir: string, timeoutMs = 10_000) {
+  constructor(dir: string, timeoutMs = 10_000, name = "config") {
     this.#dir = dir;
-    this.#file = join(dir, "config.lock");
-    this.#takeover = join(dir, "config.lock.takeover");
+    this.#file = join(dir, `${name}.lock`);
+    this.#takeover = join(dir, `${name}.lock.takeover`);
     this.#timeoutMs = timeoutMs;
   }
 
