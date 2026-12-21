@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import type { Config, Share } from "../../../src/config/schema.ts";
 import { deleteShare } from "../../../src/samba/shares.ts";
 import { addUser } from "../../../src/samba/users.ts";
+import { formFields } from "../../form-fields.ts";
 import { content } from "../samba/context.ts";
 import { Browser, type TestWeb, withWeb } from "../web.ts";
 
@@ -106,6 +107,8 @@ describe("a new share", () => {
       const page = await browser.get("/shares/_new");
       assert.equal(page.status, 200);
       assert.doesNotMatch(page.body, / checked>/);
+      assert.match(page.body, /<span id="path-prefix">\/shares\/<\/span>/);
+      assert.match(page.body, /aria-describedby="path-prefix path-hint"/);
       const created = await browser.post("/shares", {
         name: "Films",
         path: "media/films",
@@ -134,8 +137,13 @@ describe("a new share", () => {
 
   it("is visible and writable, with a folder of the same name, when only the name is given", async () => {
     await start(async (browser, web) => {
-      await browser.get("/shares/_new");
-      const created = await browser.post("/shares", { name: "Photos", path: "", comment: "" });
+      const { body } = await browser.get("/shares/_new");
+      const shown = formFields(body, "/shares");
+      assert.deepEqual(
+        { ...shown, _csrf: "" },
+        { _csrf: "", revision: "4", name: "", path: "", comment: "" },
+      );
+      const created = await browser.post("/shares", { ...shown, name: "Photos" });
       assert.equal(created.status, 303);
       assert.deepEqual(await share(web, "Photos"), {
         name: "Photos",
@@ -175,6 +183,7 @@ describe("a new share", () => {
         const sent = { name: "New", path: "new", comment: "Text", readOnly: "on", ...fields };
         const page = await browser.post("/shares", sent);
         assert.equal(page.status, status);
+        assert.match(page.body, /<a href="\/shares" aria-current="page">/);
         const error = new RegExp(`<small id="${field}-error">(.*?)</small>`).exec(page.body)?.[1];
         assert.match(error ?? "", message);
         assert.equal(page.body.split('aria-invalid="true"').length, 2, "one field is marked");

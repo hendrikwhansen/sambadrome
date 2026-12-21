@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { formFields } from "../form-fields.ts";
 import { Browser, type OpenClient, type Page, Stack } from "./harness.ts";
 
 // These tests manage users and shares over HTTP, like a browser without JavaScript, and use the
@@ -96,6 +97,17 @@ describe("users and shares in the web UI", () => {
     const owner = await stack.client("stat", "-c", "%u:%g", "/shares/files/data/a.txt");
     assert.equal(owner.stdout.trim(), "1234:100");
     assert.equal(await canLogin("Data", "tv"), false, "without access");
+  });
+
+  it("creates a share from the form as it is shown, with only the name typed", async () => {
+    const shown = formFields((await browser.get("/shares/_new")).body, "/shares");
+    assert.equal(shown.path, "");
+    const sent = await browser.post("/shares", { ...shown, name: "Photos" });
+    assert.equal(sent.status, 303, text(sent));
+    const { shares } = JSON.parse(await config()) as { shares: { name: string; path: string }[] };
+    assert.equal(shares.find((share) => share.name === "Photos")?.path, "Photos");
+    assert.equal((await stack.client("test", "-d", "/shares/Photos")).code, 0);
+    await change("/shares/Photos/delete", "/shares/Photos/delete");
   });
 
   it("changes and removes access, and disconnects only that user", async () => {

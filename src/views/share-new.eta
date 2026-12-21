@@ -2,7 +2,7 @@
 <form method="post" action="/shares">
 <%~ include("./change", it) %>
 <%~ include("./field", { name: "name", label: "Share name", type: "text", value: it.name, autocomplete: "off", hint: "1 to 32 letters (A-Z), digits, - or _. It cannot be changed later.", error: it.errors?.name }) %>
-<%~ include("./field", { name: "path", label: "Folder", type: "text", value: it.path, autocomplete: "off", optional: true, hint: "Below /shares, such as data or media/films. Left empty, it gets the name of the share. An existing folder is used as it is. It cannot be changed later.", error: it.errors?.path }) %>
+<%~ include("./field", { name: "path", label: "Folder", type: "text", value: it.path, prefix: "/shares/", autocomplete: "off", optional: true, hint: "Such as data or media/films. Left empty, it gets the name of the share. An existing folder is used as it is. It cannot be changed later.", error: it.errors?.path }) %>
 <%~ include("./share-fields", it) %>
 <button type="submit">Create the share</button>
 </form>

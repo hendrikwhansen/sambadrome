@@ -1,12 +1,15 @@
 <%
-/* One form field: name, label, type, and optionally value, autocomplete, hint, error, readonly and optional. */
-const described = [it.error && `${it.name}-error`, it.hint && `${it.name}-hint`].filter(Boolean).join(" ");
+/* One form field: name, label, type, and optionally value, autocomplete, hint, error, readonly and optional.
+ * "prefix" is a fixed text in front of what is typed. */
+const described = [it.prefix && `${it.name}-prefix`, it.error && `${it.name}-error`, it.hint && `${it.name}-hint`].filter(Boolean).join(" ");
 %>
 <label for="<%= it.name %>"><%= it.label %></label>
+<% if (it.prefix) { %><div class="prefix"><span id="<%= it.name %>-prefix"><%= it.prefix %></span><% } %>
 <input id="<%= it.name %>" name="<%= it.name %>" type="<%= it.type %>" value="<%= it.value ?? "" %>"
 <% if (it.autocomplete) { %> autocomplete="<%= it.autocomplete %>"<% } %>
 <% if (described) { %> aria-describedby="<%= described %>"<% } %>
 <% if (it.error) { %> aria-invalid="true"<% } %>
 <% if (it.readonly) { %> readonly<% } else if (!it.optional) { %> required<% } %>>
+<% if (it.prefix) { %></div><% } %>
 <% if (it.error) { %><small id="<%= it.name %>-error"><%= it.error %></small><% } %>
 <% if (it.hint) { %><small id="<%= it.name %>-hint"><%= it.hint %></small><% } %>

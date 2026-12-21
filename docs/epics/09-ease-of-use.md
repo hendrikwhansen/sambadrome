@@ -85,8 +85,8 @@ The owner has approved the design in [docs/design/mockups.html](../design/mockup
 
 ## Done when
 
-- [ ] On a new share, the folder field is empty and shows that it is below `/shares/`. With only a name typed, the share is created with a folder of the same name.
-- [ ] A refused form keeps the typed folder, and "Shares" is still marked in the navigation.
+- [x] On a new share, the folder field is empty and shows that it is below `/shares/`. With only a name typed, the share is created with a folder of the same name.
+- [x] A refused form keeps the typed folder, and "Shares" is still marked in the navigation.
 - [x] The owner has approved the mockup.
 - [ ] Every page follows the mockup in light and dark mode, also the pages that are not in it, and the logo is in the browser tab.
 - [ ] Pico CSS is no longer in the repository or the image.
