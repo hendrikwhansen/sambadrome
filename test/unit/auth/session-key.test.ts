@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { loadSessionKey } from "../../../src/auth/session-key.ts";
 
 async function inTempDir(run: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-key-"));
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-key-"));
   try {
     await run(dir);
   } finally {

@@ -52,7 +52,7 @@ export async function addSessions(app: FastifyInstance, options: SessionOptions)
   await app.register(secureSession, {
     key: options.key,
     // Cookies are shared between all ports of a host, so the name must not be a common one.
-    cookieName: "posh-samba-session",
+    cookieName: "sambadrome-session",
     expiry: sessionIdleMinutes * 60,
     cookie: { path: "/", httpOnly: true, sameSite: "strict" },
   });

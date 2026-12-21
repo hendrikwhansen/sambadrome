@@ -10,7 +10,7 @@ status: planned
 
 ## Goal
 
-Let clients find the server on the network without typing its address. After this epic, Windows shows it under "Network" through WS-Discovery, and macOS and Linux show it through mDNS/Bonjour. Discovery is opt-in, because it needs host networking. Docker then no longer limits which addresses the ports are on, so posh-samba keeps its services on the LAN itself.
+Let clients find the server on the network without typing its address. After this epic, Windows shows it under "Network" through WS-Discovery, and macOS and Linux show it through mDNS/Bonjour. Discovery is opt-in, because it needs host networking. Docker then no longer limits which addresses the ports are on, so Sambadrome keeps its services on the LAN itself.
 
 ## Starting point
 
@@ -50,7 +50,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
   - A compose example with `network_mode: host`, without `ports:` and with a `WEBUI_PORT` that is not likely to be taken.
   - What host networking means: which ports are used (TCP 445, the web UI's port, UDP 3702, TCP 5357 and UDP 5353), that the host's firewall now applies to them, and that Avahi's socket is on every address.
   - What to do when the host already runs Avahi or a WS-Discovery daemon.
-  - How the reverse proxy example changes: a proxy in another container can no longer use the name `posh-samba`, and `TRUSTED_PROXY` may need another address.
+  - How the reverse proxy example changes: a proxy in another container can no longer use the name `sambadrome`, and `TRUSTED_PROXY` may need another address.
   - VISION.md, the README and CLAUDE.md are brought up to date.
 - **Tests:**
   - Unit tests for the settings and for the `smb.conf` renderer with and without a LAN address. The three copies of `[global]` are still compared.
@@ -64,7 +64,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 - Time Machine (`vfs_fruit` and the Avahi `adisk` service). See "Later" in the [epic overview](README.md).
 - NetBIOS and `nmbd`.
 - Discovery across subnets or VLANs, such as an mDNS reflector.
-- Finding other servers. posh-samba only announces itself.
+- Finding other servers. Sambadrome only announces itself.
 - Turning discovery on or off in the web UI. It depends on how the container is started.
 
 ## Done when
@@ -74,7 +74,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 - [x] With discovery on, `wsdd` listens only on the LAN address and its multicast group, and Avahi announces and answers only on the LAN interface.
 - [ ] With discovery on and host networking, the server appears under "Network" in Windows and in Finder on macOS, and opening it there leads to the shares. This is checked by hand. (Not checked yet. The steps are in tasks/06.6-documentation.md.)
 - [x] The container refuses to start, and says why, when discovery is on without a LAN address or the LAN address does not exist in the container.
-- [x] `smbctl apply` still refuses every `[global]` line that posh-samba does not write itself.
+- [x] `smbctl apply` still refuses every `[global]` line that Sambadrome does not write itself.
 - [x] The image builds for `linux/amd64` and `linux/arm64` with both daemons, and `THIRD_PARTY_NOTICES.md` lists them.
 - [x] VISION.md, the README and CLAUDE.md describe discovery, host networking and the new environment variables.
 - [ ] Tests pass in CI. (Passes locally. CI has not run yet.)
@@ -83,10 +83,10 @@ Tried in containers with Alpine 3.25 while writing this epic:
 
 - Which WS-Discovery daemon: settled, `wsdd` from Alpine. It stays on the LAN address, and Alpine maintains the package. The price is Python, which makes the image about 38 MB larger for everyone, also with discovery off.
 - Host networking or macvlan: settled, host networking. With macvlan the host itself cannot reach the server without extra setup, so macvlan is not documented as a setup.
-- The LAN as an address or an interface name: settled, an IPv4 address in the variable `LAN_IP`, the same name as in `.env`. posh-samba finds the interface for Avahi. IPv6 is not supported.
+- The LAN as an address or an interface name: settled, an IPv4 address in the variable `LAN_IP`, the same name as in `.env`. Sambadrome finds the interface for Avahi. IPv6 is not supported.
 - One switch or one per protocol: settled, one variable, `DISCOVERY`, with the values `off`, `all`, `wsd` and `mdns`, because some hosts already run Avahi.
 - The announced name: settled, the host name, which with host networking is the host's own, or the optional `SERVER_NAME`. The name is validated, because it ends up in Avahi's configuration.
-- How `smbctl` knows the right LAN address: settled, `init-samba` writes the checked address to `/run/posh-samba-network/lan-address`, which only root can change, and `smbctl apply` demands exactly that address. Without the file it refuses both lines.
+- How `smbctl` knows the right LAN address: settled, `init-samba` writes the checked address to `/run/sambadrome-network/lan-address`, which only root can change, and `smbctl apply` demands exactly that address. Without the file it refuses both lines.
 - How the services are left out when discovery is off: settled, `S6_STAGE2_HOOK` decides it before s6-rc builds its list of services, so that no supervisor process is left either.
 - An address that is not ready when the host starts: settled, the container stops at once, and Docker's `restart: unless-stopped` starts it again.
 - Discovery on the dashboard: settled, one line with the name, the address and the protocols, or that discovery is off. It comes from the settings and does not say whether other machines find the server. The line in the container's log at startup is still written.
@@ -95,5 +95,5 @@ Tried in containers with Alpine 3.25 while writing this epic:
 
 - VISION.md: "Protocols and network discovery", "Network discovery and Docker networking", "At startup", "Tech stack" (Network discovery), "Security" (Network, Host networking), "Open questions".
 - CLAUDE.md: "Rules that must not be broken" (`smbctl`, validating twice).
-- Epic 02 and `tasks/02-overview.md`: why `smbctl apply` only accepts the exact lines posh-samba writes.
+- Epic 02 and `tasks/02-overview.md`: why `smbctl apply` only accepts the exact lines Sambadrome writes.
 - Epic 03: `WEBUI_ADDRESS`, `WEBUI_PORT` and `TRUSTED_PROXY`.

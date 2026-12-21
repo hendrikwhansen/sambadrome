@@ -2,7 +2,7 @@
 # its own project name. No ports are published, so a Samba server on the machine does not matter.
 services:
   samba:
-    image: ${POSH_SAMBA_IMAGE:-posh-samba:dev}
+    image: ${SAMBADROME_IMAGE:-sambadrome:dev}
     environment:
       PUID: "1234"
       PGID: "100" # an ID that Alpine already uses

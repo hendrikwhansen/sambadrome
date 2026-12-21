@@ -8,7 +8,7 @@ PGID="${PGID:-1000}"
 # Avahi would announce every address of the interface. Only the LAN address is named in its hosts
 # file, and publish-addresses=no leaves out the others.
 write_avahi_config() {
-  cat >/run/posh-samba-network/avahi-daemon.conf <<END
+  cat >/run/sambadrome-network/avahi-daemon.conf <<END
 [server]
 host-name=$name
 use-ipv4=yes
@@ -26,7 +26,7 @@ END
 }
 
 fail() {
-  echo "posh-samba: error: $1" >&2
+  echo "sambadrome: error: $1" >&2
   exit 1
 }
 
@@ -36,7 +36,7 @@ check_id() {
   esac
   [ "${#2}" -le 9 ] || fail "$1 is too large: $2"
   case "$2" in
-    64000 | 64001) fail "$1 $2 is reserved for posh-samba. Choose another one" ;;
+    64000 | 64001) fail "$1 $2 is reserved for Sambadrome. Choose another one" ;;
   esac
 }
 check_id PUID "$PUID"
@@ -45,7 +45,7 @@ check_id PGID "$PGID"
 # Written directly, because adduser and addgroup refuse an ID that Alpine already uses (such as 100).
 sed -i '/^shareowner:/d' /etc/passwd /etc/group /etc/shadow
 echo "shareowner:x:$PGID:" >>/etc/group
-echo "shareowner:x:$PUID:$PGID:posh-samba files:/nonexistent:/sbin/nologin" >>/etc/passwd
+echo "shareowner:x:$PUID:$PGID:Sambadrome files:/nonexistent:/sbin/nologin" >>/etc/passwd
 echo 'shareowner:!::0:::::' >>/etc/shadow
 
 # An empty folder mounted on /var/lib/samba lacks the folders that Alpine's package creates.
@@ -78,31 +78,31 @@ s6-setuidgid webui test -w /data/config ||
   fail "the user webui (UID 64000) cannot write to /data/config. Check the owner and permissions of the folder on the host"
 
 # The lock that keeps two changes from overlapping. Emptied here, in case the container was killed.
-rm -rf /run/posh-samba
-install -d -o webui -g webui -m 0750 /run/posh-samba
+rm -rf /run/sambadrome
+install -d -o webui -g webui -m 0750 /run/sambadrome
 
 # What the network looks like in this container. Only root can write here: smbctl demands the LAN
 # address in it, so a web process that was taken over cannot make smbd listen anywhere else.
-rm -rf /run/posh-samba-network
-install -d -m 0755 /run/posh-samba-network
+rm -rf /run/sambadrome-network
+install -d -m 0755 /run/sambadrome-network
 network="$(s6-setuidgid webui node /app/src/startup-network.ts)" || exit 1
 if [ -n "$network" ]; then
   read -r address interface name <<END
 $network
 END
   case "$address" in '' | *[!0-9.]*) fail "unexpected LAN address '$address'" ;; esac
-  echo "$address" >/run/posh-samba-network/lan-address
+  echo "$address" >/run/sambadrome-network/lan-address
   case "$name" in
     '') ;; # discovery is off
     *[!A-Za-z0-9-]*) fail "unexpected server name '$name'" ;;
     *)
       # An empty name here would let Avahi use every interface.
       case "$interface" in '' | *[!A-Za-z0-9._-]*) fail "unexpected interface '$interface'" ;; esac
-      echo "$name" >/run/posh-samba-network/server-name
+      echo "$name" >/run/sambadrome-network/server-name
       write_avahi_config
       ;;
   esac
-  echo "posh-samba: SMB only listens on $address (interface $interface)"
+  echo "sambadrome: SMB only listens on $address (interface $interface)"
 fi
 
 exec s6-setuidgid webui node /app/src/startup.ts

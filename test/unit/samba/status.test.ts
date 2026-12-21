@@ -115,7 +115,7 @@ test("an answer that is not a status is refused", () => {
   for (const text of ["not json", "[]"]) {
     assert.throws(
       () => parseStatus(text, config),
-      { message: "the answer from smbstatus is in a form posh-samba cannot read" },
+      { message: "the answer from smbstatus is in a form Sambadrome cannot read" },
       text,
     );
   }

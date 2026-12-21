@@ -1,5 +1,5 @@
 {
-  "name": "posh-samba",
+  "name": "sambadrome",
   "version": "0.0.0",
   "private": true,
   "description": "Samba with a small web UI for managing SMB shares and users, shipped as one Docker image.",

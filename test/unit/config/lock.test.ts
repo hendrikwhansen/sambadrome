@@ -11,7 +11,7 @@ import { ServiceError } from "../../../src/errors.ts";
 const DEAD_PID = "999999999";
 
 async function withDir(run: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-lock-"));
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-lock-"));
   try {
     await run(dir);
   } finally {

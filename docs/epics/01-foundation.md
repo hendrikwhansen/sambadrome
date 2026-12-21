@@ -30,7 +30,7 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 - **`.dockerignore`**, **`compose.example.yaml`** and **`.env.example`**, matching "Deployment" in VISION.md.
 - **CI** (`.github/workflows/ci.yml`):
   - **On pull requests and pushes:** lint, typecheck and unit tests, then a build for `linux/amd64` and `linux/arm64` with Buildx and QEMU, and a smoke test of each architecture with `test/smoke-test.sh`.
-  - **On pushes to `main` only:** the image is pushed to `ghcr.io/hendrikwhansen/posh-samba` with the tags `edge` and `sha-<commit>`, using `GITHUB_TOKEN`.
+  - **On pushes to `main` only:** the image is pushed to `ghcr.io/hendrikwhansen/sambadrome` with the tags `edge` and `sha-<commit>`, using `GITHUB_TOKEN`.
 - **A short `README.md`** that says the project is work in progress, links to VISION.md and the license, and shows how to run the tests.
 
 ## Out of scope
@@ -43,14 +43,14 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 
 - [ ] `npm run lint`, `npm run typecheck` and `npm test` pass locally and in CI. (Local part verified; CI not yet run.)
 - [ ] CI builds the image for both `linux/amd64` and `linux/arm64` on every pull request. (Both builds and smoke tests verified locally; CI not yet run.)
-- [ ] After a push to `main`, `ghcr.io/hendrikwhansen/posh-samba:edge` exists for both architectures.
+- [ ] After a push to `main`, `ghcr.io/hendrikwhansen/sambadrome:edge` exists for both architectures.
 - [x] `docker run` of the image starts s6-overlay, and `smbd` is running inside the container.
 - [x] `testparm -s` inside the container accepts the static `smb.conf`.
 - [x] The image has the OCI labels for source and license.
 
 ## Manual steps for the owner
 
-- Create the GitHub repository `hendrikwhansen/posh-samba` and push.
+- Create the GitHub repository `hendrikwhansen/sambadrome` and push.
 - After the first push to GHCR, make the package public in its settings on GitHub.
 
 ## Questions to settle when planning

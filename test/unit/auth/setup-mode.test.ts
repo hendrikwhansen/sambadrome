@@ -8,14 +8,14 @@ import { SetupMode } from "../../../src/auth/setup-mode.ts";
 import { FileLock } from "../../../src/config/lock.ts";
 
 const PASSWORD = "correct horse battery";
-const TOKEN_LINE = /^posh-samba: setup token: ([0-9a-f]{32})$/;
+const TOKEN_LINE = /^sambadrome: setup token: ([0-9a-f]{32})$/;
 
 let dir: string;
 let admin: AdminStore;
 let lines: string[];
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "posh-samba-setup-"));
+  dir = await mkdtemp(join(tmpdir(), "sambadrome-setup-"));
   admin = new AdminStore(dir, new FileLock(dir));
   lines = [];
 });
@@ -89,7 +89,7 @@ describe("SetupMode", () => {
     for (let i = 0; i < 3; i++) await assert.rejects(setup.check());
     await assert.rejects(setup.claim(old, PASSWORD));
     assert.equal(tokens().length, 1);
-    assert.equal(lines.filter((line) => line.startsWith("posh-samba: error:")).length, 1);
+    assert.equal(lines.filter((line) => line.startsWith("sambadrome: error:")).length, 1);
     await rm(join(dir, "admin.json"));
     assert.equal(await setup.claim(old, PASSWORD), undefined);
     assert.equal(tokens().length, 2);

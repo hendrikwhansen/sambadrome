@@ -128,7 +128,7 @@ describe("smbctl apply", () => {
 });
 
 describe("smbctl apply with a LAN address", () => {
-  const file = "/run/posh-samba-network/lan-address";
+  const file = "/run/sambadrome-network/lan-address";
   const binding = (...values: string[]): string =>
     base + values.map((value) => `   interfaces = ${value}\n`).join("") + only;
   const only = "   bind interfaces only = yes\n";
@@ -162,7 +162,7 @@ describe("smbctl apply with a LAN address", () => {
       const script = `mkdir -p ${file.replace(/\/[^/]*$/, "")} && echo ${address} > ${file}`;
       assert.equal((await stack.samba("sh", "-c", script)).code, 0);
     });
-    after(() => stack.samba("rm", "-rf", "/run/posh-samba-network"));
+    after(() => stack.samba("rm", "-rf", "/run/sambadrome-network"));
 
     it("accepts exactly that address, and the shares after it", async () => {
       const candidate = renderSmbConf(emptyConfig(), address) + share();

@@ -49,8 +49,8 @@ describe("LAN_IP", () => {
       "stat",
       "-c",
       "%U:%G %a",
-      "/run/posh-samba-network",
-      "/run/posh-samba-network/lan-address",
+      "/run/sambadrome-network",
+      "/run/sambadrome-network/lan-address",
     );
     assert.equal(stat.stdout, "root:root 755\nroot:root 644\n");
   });
@@ -60,7 +60,7 @@ describe("LAN_IP", () => {
     const web = await browser.post("/shares", { name: "Web", path: "web", comment: "" });
     assert.equal(web.status, 303, web.body);
     await assertBound();
-    const cli = await stack.samba("posh-samba", "share", "add", "Cli");
+    const cli = await stack.samba("sambadrome", "share", "add", "Cli");
     assert.equal(cli.code, 0, cli.stderr);
     await assertBound();
     const conf = (await stack.samba("cat", "/etc/samba/smb.conf")).stdout;

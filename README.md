@@ -1,10 +1,10 @@
-# posh-samba
+# Sambadrome
 
 A Docker image that runs Samba together with a small web UI for creating and managing SMB shares and users in the browser.
 
 ## Status
 
-Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`posh-samba status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. The next step is in the [roadmap](VISION.md#roadmap).
+Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`sambadrome status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. The next step is in the [roadmap](VISION.md#roadmap).
 
 ## Documentation
 
@@ -22,24 +22,24 @@ npm run lint                # Biome lint and format check
 npm run format              # fix formatting
 npm run typecheck           # TypeScript type check
 npm test                    # unit tests
-npm run test:integration    # integration tests against posh-samba:dev (build it first), or the image in POSH_SAMBA_IMAGE
+npm run test:integration    # integration tests against sambadrome:dev (build it first), or the image in SAMBADROME_IMAGE
 ```
 
 ## Building the image
 
 ```sh
-docker build -t posh-samba:dev .
-sh test/smoke-test.sh posh-samba:dev
+docker build -t sambadrome:dev .
+sh test/smoke-test.sh sambadrome:dev
 ```
 
 To build and test each architecture, as CI does:
 
 ```sh
-docker buildx build --platform linux/amd64 --load -t posh-samba:amd64 .
-sh test/smoke-test.sh posh-samba:amd64 linux/amd64
+docker buildx build --platform linux/amd64 --load -t sambadrome:amd64 .
+sh test/smoke-test.sh sambadrome:amd64 linux/amd64
 
-docker buildx build --platform linux/arm64 --load -t posh-samba:arm64 .
-sh test/smoke-test.sh posh-samba:arm64 linux/arm64
+docker buildx build --platform linux/arm64 --load -t sambadrome:arm64 .
+sh test/smoke-test.sh sambadrome:arm64 linux/arm64
 ```
 
 Running the arm64 image on an amd64 machine needs QEMU (included in Docker Desktop).
@@ -50,7 +50,7 @@ The image uses Node.js from Alpine's `nodejs` package in the pinned base image (
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the checks and builds and smoke-tests both architectures on every pull request and push. The integration tests run on amd64. Pushes to `main` publish `ghcr.io/hendrikwhansen/posh-samba:edge` and `:sha-<commit>`. `edge` is not for production use.
+`.github/workflows/ci.yml` runs the checks and builds and smoke-tests both architectures on every pull request and push. The integration tests run on amd64. Pushes to `main` publish `ghcr.io/hendrikwhansen/sambadrome:edge` and `:sha-<commit>`. `edge` is not for production use.
 
 ## Using it
 
@@ -60,7 +60,7 @@ Copy `compose.example.yaml` to `compose.yaml` and `.env.example` to `.env`, set 
 docker compose up -d
 ```
 
-`docker compose` refuses to start without `LAN_IP`. Then run `docker logs posh-samba`, open the address it shows (`http://<LAN_IP>:8445/setup`), and set the admin password with the setup token from the log. See [The web UI](#the-web-ui).
+`docker compose` refuses to start without `LAN_IP`. Then run `docker logs sambadrome`, open the address it shows (`http://<LAN_IP>:8445/setup`), and set the admin password with the setup token from the log. See [The web UI](#the-web-ui).
 
 Then, in the web UI:
 
@@ -72,23 +72,23 @@ Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/D
 
 ### The command line
 
-The `posh-samba` command does the same as the web UI, for example in scripts:
+The `sambadrome` command does the same as the web UI, for example in scripts:
 
 ```sh
-docker exec -it posh-samba posh-samba user add alice
-docker exec posh-samba posh-samba share add Data --path data --comment "Shared files"
-docker exec posh-samba posh-samba access grant Data alice rw
+docker exec -it sambadrome sambadrome user add alice
+docker exec sambadrome sambadrome share add Data --path data --comment "Shared files"
+docker exec sambadrome sambadrome access grant Data alice rw
 ```
 
 With `-it`, the command asks for the password twice. In a script, use `-i` and give the password as the first line on stdin, never as an argument:
 
 ```sh
-printf '%s\n' "$PASSWORD" | docker exec -i posh-samba posh-samba user add alice
+printf '%s\n' "$PASSWORD" | docker exec -i sambadrome sambadrome user add alice
 ```
 
-`docker exec posh-samba posh-samba --help` lists every command: `user list|add|passwd|enable|disable|del`, `share list|add|edit|del` and `access grant|revoke`, plus `status` and `reset-admin`. Warnings and notes go to stderr, and the exit code is 0 when the command is done.
+`docker exec sambadrome sambadrome --help` lists every command: `user list|add|passwd|enable|disable|del`, `share list|add|edit|del` and `access grant|revoke`, plus `status` and `reset-admin`. Warnings and notes go to stderr, and the exit code is 0 when the command is done.
 
-`posh-samba status` shows whether `smbd` runs, the Samba version, who is connected and which files are open, for example:
+`sambadrome status` shows whether `smbd` runs, the Samba version, who is connected and which files are open, for example:
 
 ```text
 smbd is running (Samba 4.21.0).
@@ -111,7 +111,7 @@ The user name is `admin`. The password is set the first time the web UI is opene
 - **Errors:** known errors from Samba are explained in plain words, with Samba's own text in a closed "Details" element. The original text is also in the container's log.
 - **Changed in the meantime:** if shares or users have been changed since a page was opened, in another tab or on the command line, the page refuses to save and asks you to load it again. Nothing is overwritten.
 - **Deleting a share** never deletes its folder or files. Delete them on the server if you do not need them.
-- **Forgotten password:** run `docker exec posh-samba reset-admin`. It deletes the admin password, logs everyone out and returns to setup mode with a new token in the log. Shares, users and connected clients are not touched.
+- **Forgotten password:** run `docker exec sambadrome reset-admin`. It deletes the admin password, logs everyone out and returns to setup mode with a new token in the log. Shares, users and connected clients are not touched.
 - **Limits:** 10 wrong passwords in 15 minutes from one address block that address, and 100 in total block new logins for everyone until the 15 minutes are over. Those who are already logged in are not affected, and restarting the container clears the block.
 - **A damaged `admin.json`:** the web UI is closed with a message, and Samba keeps running. Restore the file from a backup, or run `reset-admin`.
 
@@ -140,9 +140,9 @@ On the LAN port, the admin password is sent unencrypted on the local network. To
 
 ```yaml
 services:
-  posh-samba:
-    image: ghcr.io/hendrikwhansen/posh-samba:edge
-    container_name: posh-samba
+  sambadrome:
+    image: ghcr.io/hendrikwhansen/sambadrome:edge
+    container_name: sambadrome
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -184,17 +184,17 @@ networks:
 ```
 nas.example.com {
     tls internal
-    reverse_proxy posh-samba:8080
+    reverse_proxy sambadrome:8080
 }
 ```
 
 - `nas.example.com` must point to the server's LAN address in your local DNS.
 - `tls internal` makes a certificate that browsers warn about until Caddy's root certificate is installed on the device.
-- Caddy sends the visitor's address and HTTPS to posh-samba by itself.
+- Caddy sends the visitor's address and HTTPS to Sambadrome by itself.
 - `TRUSTED_PROXY` is the proxy's address. Without it, all visitors look like the proxy, so one of them can block the login for all, and the cookie is not marked `Secure`. Do not set it to a network where others than the proxy can connect.
 - The web UI must be at the root of its address, not under a path.
 
-**With host networking:** posh-samba is then the service from `compose.discovery.example.yaml`, with `WEBUI_PORT: "8445"` (the port used below), and has no `networks:`, and the proxy cannot use the name `posh-samba`. Give the network `web` a fixed gateway, set `WEBUI_ADDRESS: "172.30.0.1"` (that gateway) for posh-samba, use `reverse_proxy 172.30.0.1:8445` in the `Caddyfile`, and set `TRUSTED_PROXY` and `WEBUI_URL` as in the Caddy example above (the compose example has neither `TRUSTED_PROXY` nor a `WEBUI_URL` that fits a proxy: use the `https://` address of the proxy). The gateway must be written out, because Docker otherwise chooses another address from `ip_range` and the web UI cannot start. A network that already exists only gets the new gateway when it is created again: run `docker compose down` and then `docker compose up -d`. The network:
+**With host networking:** Sambadrome is then the service from `compose.discovery.example.yaml`, with `WEBUI_PORT: "8445"` (the port used below), and has no `networks:`, and the proxy cannot use the name `sambadrome`. Give the network `web` a fixed gateway, set `WEBUI_ADDRESS: "172.30.0.1"` (that gateway) for Sambadrome, use `reverse_proxy 172.30.0.1:8445` in the `Caddyfile`, and set `TRUSTED_PROXY` and `WEBUI_URL` as in the Caddy example above (the compose example has neither `TRUSTED_PROXY` nor a `WEBUI_URL` that fits a proxy: use the `https://` address of the proxy). The gateway must be written out, because Docker otherwise chooses another address from `ip_range` and the web UI cannot start. A network that already exists only gets the new gateway when it is created again: run `docker compose down` and then `docker compose up -d`. The network:
 
 ```yaml
 networks:
@@ -225,7 +225,7 @@ To turn it on, use `compose.discovery.example.yaml` instead of `compose.example.
 
 ### What host networking means
 
-Docker does not publish ports with `network_mode: host`, so posh-samba keeps SMB and the web UI on `LAN_IP` itself. These ports are used:
+Docker does not publish ports with `network_mode: host`, so Sambadrome keeps SMB and the web UI on `LAN_IP` itself. These ports are used:
 
 | Port | Used by | Listens on |
 |---|---|---|
@@ -248,7 +248,7 @@ sudo ufw allow from 192.168.1.0/24 to any port 3702,5353 proto udp
 
 Two daemons of the same kind on one host disturb each other, and SMB and the web UI are not affected:
 
-- When the host already runs Avahi, posh-samba's Avahi logs `*** WARNING: Detected another IPv4 mDNS stack running on this host.` The server may get another name or not be found.
+- When the host already runs Avahi, Sambadrome's Avahi logs `*** WARNING: Detected another IPv4 mDNS stack running on this host.` The server may get another name or not be found.
 - When TCP 5357 is taken, `wsdd` logs an error that ends in `Address in use`, keeps running and is not found.
 
 Either stop the host's daemon, or leave that protocol out and let the host announce the server: `DISCOVERY: "wsd"` when the host runs Avahi, and `"mdns"` when it runs a WS-Discovery daemon. For Avahi, put this in `/etc/avahi/services/smb.service` on the host:
@@ -269,7 +269,7 @@ The log line `WARNING: No NSS support for mDNS detected` is harmless.
 
 ### If the container stops
 
-With `LAN_IP`, the container stops at once, with an error in `docker logs posh-samba` that lists the addresses it does have, when `LAN_IP` does not exist in it. The reasons are:
+With `LAN_IP`, the container stops at once, with an error in `docker logs sambadrome` that lists the addresses it does have, when `LAN_IP` does not exist in it. The reasons are:
 
 - `network_mode: host` is missing.
 - `LAN_IP` is not the host's own address.
@@ -282,8 +282,8 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 - `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the web UI and the command warn, and you fix it yourself with `sudo chown -R <PUID>:<PGID> shares/<folder>`.
 - When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, all connections to it are closed. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Clients normally reconnect by themselves.
 - A share's name and folder cannot be changed. Delete the share and create it again: the files stay, and access must be granted again.
-- `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart posh-samba` after you have edited it by hand. Do not edit `smb.conf`.
-- If `config.json` cannot be used, the container stops and says why in `docker logs posh-samba`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
+- `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart sambadrome` after you have edited it by hand. Do not edit `smb.conf`.
+- If `config.json` cannot be used, the container stops and says why in `docker logs sambadrome`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
 
 ## License

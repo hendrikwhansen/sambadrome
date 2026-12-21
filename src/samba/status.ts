@@ -103,7 +103,7 @@ export function parseStatus(json: string, config: Config): RunningStatus {
   try {
     parsed = statusSchema.parse(JSON.parse(json));
   } catch {
-    throw new Error("the answer from smbstatus is in a form posh-samba cannot read");
+    throw new Error("the answer from smbstatus is in a form Sambadrome cannot read");
   }
   const sessions = Object.entries(parsed.sessions).map(([key, value]) => ({
     id: value.session_id ?? key,

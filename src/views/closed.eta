@@ -1,4 +1,4 @@
 <% layout("./layout", { title: "The admin password cannot be read" }) %>
 <p>The file <code>admin.json</code> is damaged or cannot be read. Restore it from a backup, or delete the password and set a new one:</p>
-<pre><code>docker exec posh-samba reset-admin</code></pre>
+<pre><code>docker exec sambadrome reset-admin</code></pre>
 <p>See the container's log for details.</p>

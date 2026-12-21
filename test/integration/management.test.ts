@@ -220,7 +220,7 @@ describe("users and shares in the web UI", () => {
 
   it("refuses a form that is older than a change made with the CLI", async () => {
     await browser.get("/shares/Data/edit");
-    const cli = await stack.samba("posh-samba", "share", "edit", "Data", "--comment", "From CLI");
+    const cli = await stack.samba("sambadrome", "share", "edit", "Data", "--comment", "From CLI");
     assert.equal(cli.code, 0, cli.stderr);
     const before = await config();
     const refused = await browser.post("/shares/Data/edit", { comment: "From a browser" });

@@ -158,7 +158,7 @@ async function readText(file: string): Promise<string> {
 export function containerAuditLog(env: Readonly<Record<string, string | undefined>>): AuditLog {
   return new AuditLog({
     dir: "/data/config",
-    lock: new FileLock("/run/posh-samba", 10_000, "audit"),
+    lock: new FileLock("/run/sambadrome", 10_000, "audit"),
     maxBytes: auditLogMaxBytes(env),
   });
 }

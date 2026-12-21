@@ -1,5 +1,5 @@
 #!/bin/sh
-# The command line tool: docker exec -it posh-samba posh-samba --help
+# The command line tool: docker exec -it sambadrome sambadrome --help
 # docker exec runs as root, but the code must run as webui, like the web UI.
 if [ "$(id -u)" = 0 ]; then
   exec /usr/bin/s6-setuidgid webui node /app/src/cli.ts "$@"

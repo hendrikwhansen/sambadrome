@@ -30,6 +30,6 @@ try {
   // Lets requests finish before the container stops.
   process.once("SIGTERM", () => app.close());
 } catch (error) {
-  console.error(`posh-samba: error: the web UI cannot start: ${messageOf(error)}`);
+  console.error(`sambadrome: error: the web UI cannot start: ${messageOf(error)}`);
   process.exit(1);
 }

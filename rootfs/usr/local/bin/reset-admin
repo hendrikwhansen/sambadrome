@@ -1,3 +1,3 @@
 #!/bin/sh
-# Short for "posh-samba reset-admin": docker exec posh-samba reset-admin
-exec /usr/local/bin/posh-samba reset-admin "$@"
+# Short for "sambadrome reset-admin": docker exec sambadrome reset-admin
+exec /usr/local/bin/sambadrome reset-admin "$@"

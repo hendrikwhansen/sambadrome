@@ -18,7 +18,7 @@ import { describeNotice } from "../../../src/samba/notices.ts";
 import { SmbctlError } from "../../../src/samba/smbctl.ts";
 
 async function withLog(run: (log: AuditLog, dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-record-"));
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-record-"));
   try {
     const lock = new FileLock(dir, 10_000, "audit");
     await run(new AuditLog({ dir, lock, maxBytes: 10 * 1024 * 1024 }), dir);

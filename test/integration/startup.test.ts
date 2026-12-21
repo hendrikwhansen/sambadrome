@@ -20,7 +20,7 @@ describe("startup with empty volumes", () => {
   });
 
   it("writes no LAN address without LAN_IP", async () => {
-    const result = await stack.samba("ls", "-A", "/run/posh-samba-network");
+    const result = await stack.samba("ls", "-A", "/run/sambadrome-network");
     assert.equal(result.code, 0, result.stderr);
     assert.equal(result.stdout, "");
   });
@@ -36,7 +36,7 @@ describe("startup with empty volumes", () => {
     assert.equal(await stat("/data/config/config.json"), "64000:100 640");
     assert.equal(await stat("/var/lib/samba"), "0:0 755");
     assert.equal(await stat("/var/lib/samba/private"), "0:0 700");
-    assert.equal(await stat("/run/posh-samba"), "64000:64000 750");
+    assert.equal(await stat("/run/sambadrome"), "64000:64000 750");
   });
 
   it("locks down admin.json and session.key at every start", async () => {

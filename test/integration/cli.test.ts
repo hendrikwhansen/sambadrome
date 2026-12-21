@@ -7,10 +7,10 @@ const stack = new Stack();
 before(() => stack.up());
 after(() => stack.destroy());
 
-/** Runs posh-samba the way "docker exec -i" does, with the password on stdin. */
-const cli = (stdin: string, ...args: string[]) => stack.sambaInput(stdin, "posh-samba", ...args);
+/** Runs sambadrome the way "docker exec -i" does, with the password on stdin. */
+const cli = (stdin: string, ...args: string[]) => stack.sambaInput(stdin, "sambadrome", ...args);
 
-describe("posh-samba CLI", () => {
+describe("sambadrome CLI", () => {
   it("lists every command in --help", async () => {
     const result = await cli("", "--help");
     assert.equal(result.code, 0, result.stderr);
@@ -30,7 +30,7 @@ describe("posh-samba CLI", () => {
       "status",
       "reset-admin",
     ]) {
-      assert.ok(result.stdout.includes(`posh-samba ${name}`), name);
+      assert.ok(result.stdout.includes(`sambadrome ${name}`), name);
     }
   });
 
@@ -77,7 +77,7 @@ describe("posh-samba CLI", () => {
     assert.equal(install.code, 0, install.stderr);
     // The pauses matter: what is sent before the prompt is echoed by the terminal itself.
     const script =
-      '{ sleep 3; echo newsecret1; sleep 2; echo newsecret1; sleep 1; } | script -qec "posh-samba user passwd alice" /dev/null';
+      '{ sleep 3; echo newsecret1; sleep 2; echo newsecret1; sleep 1; } | script -qec "sambadrome user passwd alice" /dev/null';
     const result = await stack.samba("sh", "-c", script);
     assert.equal(result.code, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /Password: /);
@@ -109,7 +109,7 @@ describe("posh-samba CLI", () => {
       (await stack.logs()).includes("the web UI is closed"),
     );
     const config = await stack.samba("cat", "/data/config/config.json");
-    const tokens = async () => (await stack.logs()).split("posh-samba: setup token:").length - 1;
+    const tokens = async () => (await stack.logs()).split("sambadrome: setup token:").length - 1;
     const before = await tokens();
 
     const reset = await stack.samba("reset-admin");
@@ -120,7 +120,7 @@ describe("posh-samba CLI", () => {
     assert.equal((await stack.samba("cat", "/data/config/config.json")).stdout, config.stdout);
     await waitFor("a new setup token", async () => (await tokens()) > before, 10);
 
-    const again = await stack.samba("posh-samba", "reset-admin");
+    const again = await stack.samba("sambadrome", "reset-admin");
     assert.equal(again.code, 0, again.stderr);
     assert.match(again.stdout, /^There is no admin password\./);
   });

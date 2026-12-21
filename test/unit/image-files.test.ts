@@ -47,7 +47,7 @@ test("Dockerfile uses the pinned Alpine base and Alpine's s6-overlay", () => {
 test("Dockerfile has the OCI labels", () => {
   assert.ok(
     dockerfile.includes(
-      'org.opencontainers.image.source="https://github.com/hendrikwhansen/posh-samba"',
+      'org.opencontainers.image.source="https://github.com/hendrikwhansen/sambadrome"',
     ),
   );
   assert.ok(dockerfile.includes('org.opencontainers.image.licenses="MIT"'));
@@ -136,9 +136,9 @@ test("the check for passwords as arguments finds them in every form", () => {
   }
 });
 
-test("posh-samba starts with the right interpreter and is made executable", () => {
-  assert.ok(read("rootfs/usr/local/bin/posh-samba").startsWith("#!/bin/sh\n"));
-  assert.ok(dockerfile.includes("/usr/local/bin/posh-samba"));
+test("sambadrome starts with the right interpreter and is made executable", () => {
+  assert.ok(read("rootfs/usr/local/bin/sambadrome").startsWith("#!/bin/sh\n"));
+  assert.ok(dockerfile.includes("/usr/local/bin/sambadrome"));
 });
 
 test("reset-admin starts with the right interpreter and is made executable", () => {
@@ -164,7 +164,7 @@ test("the Dockerfile deletes the sodium-native builds that are not for Alpine", 
 });
 
 test("init-samba writes the LAN address where smbctl reads it", () => {
-  const path = "/run/posh-samba-network/lan-address";
+  const path = "/run/sambadrome-network/lan-address";
   assert.ok(read("rootfs/etc/s6-overlay/scripts/init-samba").includes(path));
   assert.ok(read("rootfs/usr/local/bin/smbctl").includes(path));
 });

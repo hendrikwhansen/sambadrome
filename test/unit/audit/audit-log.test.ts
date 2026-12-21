@@ -12,7 +12,7 @@ const run = promisify(execFile);
 const writerPath = join(import.meta.dirname, "writer.ts");
 
 async function withDir(action: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-audit-"));
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-audit-"));
   try {
     await action(dir);
   } finally {

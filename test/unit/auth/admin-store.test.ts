@@ -11,7 +11,7 @@ import { ServiceError } from "../../../src/errors.ts";
 const PASSWORD = "correct horse battery";
 
 async function withStore(run: (dir: string, store: AdminStore) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-"));
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-"));
   try {
     await run(dir, new AdminStore(dir, new FileLock(dir)));
   } finally {

@@ -10,9 +10,9 @@ RUN npm ci --omit=dev --ignore-scripts \
 
 FROM alpine:3.25
 
-LABEL org.opencontainers.image.title="posh-samba" \
+LABEL org.opencontainers.image.title="Sambadrome" \
       org.opencontainers.image.description="Samba with a small web UI for managing SMB shares and users" \
-      org.opencontainers.image.source="https://github.com/hendrikwhansen/posh-samba" \
+      org.opencontainers.image.source="https://github.com/hendrikwhansen/sambadrome" \
       org.opencontainers.image.licenses="MIT"
 
 # The Avahi package announces SSH and SFTP, which the image does not have.
@@ -22,7 +22,7 @@ RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay sudo tz
 
 # webui runs the Node.js code. smbusers holds the Linux accounts that smbctl creates for SMB users.
 RUN addgroup -g 64000 webui \
- && adduser -D -H -h /nonexistent -s /sbin/nologin -g "posh-samba" -u 64000 -G webui webui \
+ && adduser -D -H -h /nonexistent -s /sbin/nologin -g "Sambadrome" -u 64000 -G webui webui \
  && addgroup -g 64001 smbusers
 
 COPY --from=deps /app/node_modules /app/node_modules
@@ -44,7 +44,7 @@ RUN chmod -R a=rX,u+w /app \
       /etc/s6-overlay/scripts/init-samba \
       /etc/s6-overlay/scripts/stage2-hook \
       /usr/local/bin/smbctl \
-      /usr/local/bin/posh-samba \
+      /usr/local/bin/sambadrome \
       /usr/local/bin/reset-admin \
  && chmod 0440 /etc/sudoers.d/webui
 

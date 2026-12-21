@@ -33,14 +33,14 @@ test("rule 4: sudo is missing", () => {
 test("rule 5: testparm refused smb.conf", () => {
   assert.match(
     plainError("testparm rejected smb.conf: bad line") ?? "",
-    /^Samba's configuration check \(testparm\) refused the new smb\.conf, so the old one is still in force\. This is most likely a bug in posh-samba\. Please report it with the details$/,
+    /^Samba's configuration check \(testparm\) refused the new smb\.conf, so the old one is still in force\. This is most likely a bug in Sambadrome\. Please report it with the details$/,
   );
 });
 
 test("rule 6: smbctl refused smb.conf", () => {
   assert.equal(
     plainError("smb.conf was refused: line 3: not allowed"),
-    "posh-samba's own check refused the new smb.conf, so the old one is still in force. This is a bug in posh-samba. Please report it with the details",
+    "Sambadrome's own check refused the new smb.conf, so the old one is still in force. This is a bug in Sambadrome. Please report it with the details",
   );
 });
 

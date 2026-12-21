@@ -10,7 +10,7 @@ status: planned
 
 ## Goal
 
-Build the core that the web UI will later sit on: the configuration model, the generation of `smb.conf`, the privileged helper `smbctl`, and a service layer that applies changes safely and rolls them back on errors. A small CLI on top of the service layer makes posh-samba usable before the web UI exists: shares and users can be managed with `docker exec`. After this epic, posh-samba is a working Samba server with several shares and users that survives being recreated.
+Build the core that the web UI will later sit on: the configuration model, the generation of `smb.conf`, the privileged helper `smbctl`, and a service layer that applies changes safely and rolls them back on errors. A small CLI on top of the service layer makes Sambadrome usable before the web UI exists: shares and users can be managed with `docker exec`. After this epic, Sambadrome is a working Samba server with several shares and users that survives being recreated.
 
 ## Scope
 
@@ -25,7 +25,7 @@ Build the core that the web UI will later sit on: the configuration model, the g
   - `user-del` also deletes the Samba password and closes the connections.
   - `share-mkdir <path>` – creates the folder under `/shares` (and missing parents) owned by `shareowner`, mode 0775, and prints `created|exists <uid>:<gid> <mode> ok|no-access`. It never changes an existing folder and refuses files, symbolic links and `..`. It is needed because the unprivileged web process cannot create folders owned by `PUID`.
   - `share-disconnect <name>` – closes all open connections to a share, also one that has been removed from `smb.conf`. Deleting a share or making it read-only must cut off its clients.
-  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
+  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that Sambadrome does not write itself and every folder outside `/shares`, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, removes the Linux users that are no longer in `config.json`, recreates the others, and enables or disables the Samba accounts. If only the case of a name has changed, the user may need a new password, and a warning says so.
   - `status` – returns `smbstatus --json`.
 - **Users and permissions in the image:**
@@ -34,7 +34,7 @@ Build the core that the web UI will later sit on: the configuration model, the g
   - The sudoers rule `/etc/sudoers.d/webui`, which allows `webui` to run only `smbctl`.
 - **s6 init step `init-samba`:** it runs `src/startup.ts` as `webui`: `sync-users`, then generate and apply `smb.conf`, then `smbd` starts.
 - **Service layer** (`src/samba/`, `src/config/`): functions to add, change and remove users, shares and access. Each one validates, writes `config.json`, generates `smb.conf`, calls `smbctl` (with `execFile`, passwords via stdin) and rolls `config.json` back if a step fails. Deleting a user also removes it from every share's access list. Deleting a share never deletes data.
-- **CLI `posh-samba`** inside the image, used as `docker exec -it posh-samba posh-samba <command>`:
+- **CLI `sambadrome`** inside the image, used as `docker exec -it sambadrome sambadrome <command>`:
   - `user list|add|passwd|enable|disable|del`. Passwords are read from a prompt or from stdin, never from arguments.
   - `share list|add|edit|del`. The folder in `share add` is given with `--path` and defaults to the share's name. `share edit` changes only the comment, visible/hidden and read-only.
   - `access grant|revoke`.
@@ -55,7 +55,7 @@ Build the core that the web UI will later sit on: the configuration model, the g
 
 ## Done when
 
-- [x] Shares, users and access can be managed completely with the `posh-samba` CLI.
+- [x] Shares, users and access can be managed completely with the `sambadrome` CLI.
 - [ ] A Windows, macOS or Linux client can connect to a share created with the CLI. (Checked with `smbclient` on Linux. Windows and macOS are checked by hand.)
 - [ ] All integration tests above pass in CI. (Passes locally. CI has not run yet.)
 - [x] No code path runs a shell with user input, and passwords never appear as command arguments or in logs.

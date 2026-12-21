@@ -69,7 +69,7 @@ What epics 02–04 left for this epic:
 - Refused attempts: settled, not logged. Only changes that reached Samba, whether they succeeded or failed, and every login and setup attempt whose password or token was checked. Attempts refused by the rate limit are not logged.
 - Actor of a CLI command: settled, `cli` with source `cli`, and `admin` with source `web` for the web UI.
 - An audit entry that cannot be written: settled, the change stays made, the failure goes to the container's log, the web UI shows a warning, and the CLI prints `warning: …` and exits with 0.
-- `posh-samba status`: settled, yes, with the same data as the dashboard as plain text. Exit code 1 when `smbd` does not run.
+- `sambadrome status`: settled, yes, with the same data as the dashboard as plain text. Exit code 1 when `smbd` does not run.
 - Time zone: settled, stored in UTC and shown in the container's `TZ` as `2026-12-21 14:03:05`, UTC when `TZ` is not set.
 - Disconnecting a client: settled, not in v1.
 - Samba's original error text: settled, shown under the plain message as details (a closed "Details" element in the web UI, `detail: …` in the CLI), and kept in the container's log and in the audit entry.

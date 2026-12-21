@@ -11,7 +11,7 @@ const browser = new Browser(stack);
 const passwords = { admin: "admin first pw+1", alice: "alice-first-pw1" };
 let token = "";
 
-const cli = (stdin: string, ...args: string[]) => stack.sambaInput(stdin, "posh-samba", ...args);
+const cli = (stdin: string, ...args: string[]) => stack.sambaInput(stdin, "sambadrome", ...args);
 
 /** The page as the administrator reads it. */
 function text(page: Page): string {
@@ -43,7 +43,7 @@ before(async () => {
 after(() => stack.destroy());
 
 describe("status and audit log", () => {
-  it("shows a connected client on the dashboard and in posh-samba status", async () => {
+  it("shows a connected client on the dashboard and in sambadrome status", async () => {
     const client = await stack.connect("data", `alice%${passwords.alice}`);
     try {
       const dashboard = text(await browser.get("/"));

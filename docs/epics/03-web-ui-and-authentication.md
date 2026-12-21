@@ -10,7 +10,7 @@ status: planned
 
 ## Goal
 
-Give posh-samba a web UI that only the administrator can use. After this epic, a new installation starts in setup mode, the administrator sets the password in the first-run wizard with the setup token from the log, and every page requires login. The UI only has a dashboard so far. Epic 04 adds users and shares.
+Give Sambadrome a web UI that only the administrator can use. After this epic, a new installation starts in setup mode, the administrator sets the password in the first-run wizard with the setup token from the log, and every page requires login. The UI only has a dashboard so far. Epic 04 adds users and shares.
 
 ## Scope
 
@@ -37,7 +37,7 @@ Give posh-samba a web UI that only the administrator can use. After this epic, a
   - A random session ID in `admin.json` is included in the cookie. Every new password gets a new ID, which logs out all sessions. (A counter would start over when `reset-admin` deletes the file.)
 - **Protection:** a CSRF token on every POST (`@fastify/csrf-protection`), and rate limiting on login and on the wizard (`@fastify/rate-limit`).
 - **Change admin password**, which logs out all other sessions.
-- **`posh-samba reset-admin`** in the CLI from epic 02 (also run as `docker exec posh-samba reset-admin`): deletes `admin.json`, logs out all sessions and returns to setup mode.
+- **`sambadrome reset-admin`** in the CLI from epic 02 (also run as `docker exec sambadrome reset-admin`): deletes `admin.json`, logs out all sessions and returns to setup mode.
 - **Dashboard** with links to the coming pages for users and shares.
 - **Tests:**
   - Route tests with Fastify's `inject`: setup flow, wrong token, login, wrong password, rate limiting, CSRF, session expiry and redirects when logged out.

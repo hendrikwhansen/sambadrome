@@ -56,7 +56,7 @@ const runCommand: RunCommand = (file, args, stdin) =>
     child.stdin?.end(stdin);
   });
 
-/** The only way to the parts of posh-samba that need root. */
+/** The only way to the parts of Sambadrome that need root. */
 export class Smbctl {
   readonly #run: RunCommand;
 

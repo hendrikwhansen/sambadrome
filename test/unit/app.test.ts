@@ -125,7 +125,7 @@ describe("the web server", () => {
         .log()
         .split("\n")
         .filter((l) => l.includes('"msg":"request"')).length;
-      assert.match(browser.cookie, /^posh-samba-session=./);
+      assert.match(browser.cookie, /^sambadrome-session=./);
       await browser.get("/?token=hunter2");
       await browser.post("/form", { password: "hunter3" });
       const requests = web
@@ -136,7 +136,7 @@ describe("the web server", () => {
       assert.ok(!web.log().includes("hunter2"));
       assert.ok(!web.log().includes("hunter3"));
       assert.ok(!web.log().includes("token="));
-      assert.ok(!web.log().includes("posh-samba-session"));
+      assert.ok(!web.log().includes("sambadrome-session"));
       assert.equal(JSON.parse(requests[before] as string).path, "/");
     });
   });

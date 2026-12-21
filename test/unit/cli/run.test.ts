@@ -357,7 +357,7 @@ test("the full help lists every command", () =>
       "access revoke",
       "status",
     ]) {
-      assert.ok(text.includes(`posh-samba ${name}`), name);
+      assert.ok(text.includes(`sambadrome ${name}`), name);
     }
   }));
 
@@ -433,7 +433,7 @@ test("reset-admin --help prints the usage, returns 0 and deletes nothing", () =>
     ["reset-admin", "--help"],
     async ({ code, stdout, ctx }) => {
       assert.equal(code, 0);
-      assert.match(stdout[0] ?? "", /^Usage: posh-samba reset-admin\n/);
+      assert.match(stdout[0] ?? "", /^Usage: sambadrome reset-admin\n/);
       assert.equal(await exists(adminFile(ctx)), true);
     },
     undefined,
@@ -444,7 +444,7 @@ test("reset-admin --help prints the usage, returns 0 and deletes nothing", () =>
 test("--help lists reset-admin", () =>
   cli(["--help"], ({ code, stdout }) => {
     assert.equal(code, 0);
-    assert.match(stdout[0] ?? "", /posh-samba reset-admin\n/);
+    assert.match(stdout[0] ?? "", /sambadrome reset-admin\n/);
   }));
 
 test("a known error is printed in plain words, with Samba's text as detail", () =>

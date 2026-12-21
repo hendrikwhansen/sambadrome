@@ -64,15 +64,15 @@ export class SetupMode {
     this.#token = state === "setup" ? randomBytes(16).toString("hex") : "";
     const { log, url } = this.#options;
     if (state === "setup") {
-      log("posh-samba: the web UI has no admin password yet. Open this address to set one:");
+      log("sambadrome: the web UI has no admin password yet. Open this address to set one:");
       log(
-        `posh-samba:   ${url ? `${url}/setup` : "/setup on the web UI, such as http://<server>:8445/setup"}`,
+        `sambadrome:   ${url ? `${url}/setup` : "/setup on the web UI, such as http://<server>:8445/setup"}`,
       );
-      log(`posh-samba: setup token: ${this.#token}`);
+      log(`sambadrome: setup token: ${this.#token}`);
     }
     if (state === "unusable") {
-      log(`posh-samba: error: ${problem}`);
-      log("posh-samba: the web UI is closed. Restore the file from a backup, or run reset-admin");
+      log(`sambadrome: error: ${problem}`);
+      log("sambadrome: the web UI is closed. Restore the file from a backup, or run reset-admin");
     }
   }
 

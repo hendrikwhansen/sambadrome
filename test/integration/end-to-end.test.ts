@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { type Result, Stack } from "./harness.ts";
 
-// These tests use only the posh-samba command and an SMB client, like an administrator and the
+// These tests use only the sambadrome command and an SMB client, like an administrator and the
 // clients do.
 
 const stack = new Stack();
@@ -20,16 +20,16 @@ before(async () => {
 });
 after(() => stack.destroy());
 
-/** Runs posh-samba and fails the test with its stderr if the exit code is not 0. */
+/** Runs sambadrome and fails the test with its stderr if the exit code is not 0. */
 async function cli(stdin: string, ...args: string[]): Promise<Result> {
-  const result = await stack.sambaInput(stdin ? `${stdin}\n` : "", "posh-samba", ...args);
-  assert.equal(result.code, 0, `posh-samba ${args.join(" ")}: ${result.stderr}`);
+  const result = await stack.sambaInput(stdin ? `${stdin}\n` : "", "sambadrome", ...args);
+  assert.equal(result.code, 0, `sambadrome ${args.join(" ")}: ${result.stderr}`);
   return result;
 }
 
-/** Runs posh-samba without a password and with a failing exit code allowed. */
+/** Runs sambadrome without a password and with a failing exit code allowed. */
 const tryCli = (stdin: string, ...args: string[]) =>
-  stack.sambaInput(stdin ? `${stdin}\n` : "", "posh-samba", ...args);
+  stack.sambaInput(stdin ? `${stdin}\n` : "", "sambadrome", ...args);
 
 const login = (user: keyof typeof passwords) => `${user}%${passwords[user]}`;
 const connect = (share: string, user: keyof typeof passwords) => stack.connect(share, login(user));

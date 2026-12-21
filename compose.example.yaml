@@ -1,7 +1,7 @@
 services:
-  posh-samba:
-    image: ghcr.io/hendrikwhansen/posh-samba:edge   # use :1 once v1.0 is released
-    container_name: posh-samba
+  sambadrome:
+    image: ghcr.io/hendrikwhansen/sambadrome:edge   # use :1 once v1.0 is released
+    container_name: sambadrome
     environment:
       PUID: "1000"
       PGID: "1000"

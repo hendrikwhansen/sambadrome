@@ -49,7 +49,7 @@ Let the administrator manage everything in the browser: users, shares and who ha
 
 ## Questions to settle when planning
 
-- Deleting a share's data: settled, never from posh-samba in v1. It is always done by hand on the server.
+- Deleting a share's data: settled, never from Sambadrome in v1. It is always done by hand on the server.
 - Pages: settled, a list plus a page for each user and share.
 - Confirming a deletion: settled, a confirmation page that works without JavaScript. The name does not have to be typed.
 - Changing access: settled, one user at a time, and each click takes effect at once.

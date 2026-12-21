@@ -1,8 +1,8 @@
-# Like compose.yaml, with a fixed address for posh-samba and a second network. This stands in for a
+# Like compose.yaml, with a fixed address for Sambadrome and a second network. This stands in for a
 # host with a LAN and other networks. The addresses come from harness.ts and are not real ones.
 services:
   samba:
-    image: ${POSH_SAMBA_IMAGE:-posh-samba:dev}
+    image: ${SAMBADROME_IMAGE:-sambadrome:dev}
     environment:
       PUID: "1234"
       PGID: "100"
@@ -27,7 +27,7 @@ services:
       - lan
   # Other machines on the two networks. They use Node.js from the image to look for the server.
   neighbour: &neighbour
-    image: ${POSH_SAMBA_IMAGE:-posh-samba:dev}
+    image: ${SAMBADROME_IMAGE:-sambadrome:dev}
     init: true
     entrypoint: ["sleep", "infinity"]
     networks:

@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-posh-samba is an open source (MIT) Docker image that runs Samba with a Node.js web UI for managing SMB shares and users. Goals, architecture, data model, tech stack and distribution are described in [VISION.md](VISION.md). Read it before larger changes, and keep it up to date when a decision changes.
+Sambadrome is an open source (MIT) Docker image that runs Samba with a Node.js web UI for managing SMB shares and users. Goals, architecture, data model, tech stack and distribution are described in [VISION.md](VISION.md). Read it before larger changes, and keep it up to date when a decision changes.
 
-Status: epics 01 (foundation), 02 (Samba engine and CLI), 03 (web UI and authentication), 04 (user and share management), 05 (status and audit log) and 06 (network discovery) are implemented: Samba runs from `config.json`, and users, shares and access are managed in the web UI or with `docker exec posh-samba posh-samba <command>`, on the same service layer. The dashboard shows Samba's status, and every change and login is written to the audit log `/data/config/audit.log`, which is rotated at `AUDIT_LOG_MAX_MB` (default 10). With `LAN_IP`, SMB and the web UI only listen on that address, and `DISCOVERY` (off by default) lets clients find the server with WS-Discovery (`wsdd`) and mDNS (Avahi). It needs host networking (`compose.discovery.example.yaml`).
+Status: epics 01 (foundation), 02 (Samba engine and CLI), 03 (web UI and authentication), 04 (user and share management), 05 (status and audit log) and 06 (network discovery) are implemented: Samba runs from `config.json`, and users, shares and access are managed in the web UI or with `docker exec sambadrome sambadrome <command>`, on the same service layer. The dashboard shows Samba's status, and every change and login is written to the audit log `/data/config/audit.log`, which is rotated at `AUDIT_LOG_MAX_MB` (default 10). With `LAN_IP`, SMB and the web UI only listen on that address, and `DISCOVERY` (off by default) lets clients find the server with WS-Discovery (`wsdd`) and mDNS (Avahi). It needs host networking (`compose.discovery.example.yaml`).
 
 ## Planning
 
@@ -37,13 +37,13 @@ Do not add new dependencies without a good reason. Ask first.
 - `npm run format`: fix formatting.
 - `npm run typecheck`: TypeScript type check.
 - `npm test`: unit tests.
-- `npm run test:integration`: integration tests against `posh-samba:dev` (build it first), or the image in `POSH_SAMBA_IMAGE`.
-- `docker build -t posh-samba:dev .`: build the image.
-- `sh test/smoke-test.sh posh-samba:dev`: smoke-test the built image.
+- `npm run test:integration`: integration tests against `sambadrome:dev` (build it first), or the image in `SAMBADROME_IMAGE`.
+- `docker build -t sambadrome:dev .`: build the image.
+- `sh test/smoke-test.sh sambadrome:dev`: smoke-test the built image.
 
 ## Image and registry
 
-- The image is published publicly as `ghcr.io/hendrikwhansen/posh-samba` for `linux/amd64` and `linux/arm64`.
+- The image is published publicly as `ghcr.io/hendrikwhansen/sambadrome` for `linux/amd64` and `linux/arm64`.
 - Everything in the image must build for both architectures. Do not add steps that only work on one.
 - Tags: semver (`1.2.3`, `1.2`, `1`) and `latest` from git tags `vX.Y.Z`, `edge` from `main`. See "Open source and distribution" in VISION.md.
 

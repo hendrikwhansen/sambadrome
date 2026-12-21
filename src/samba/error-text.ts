@@ -21,12 +21,12 @@ const RULES: readonly (readonly [RegExp, (match: RegExpExecArray) => string])[] 
   [
     /^testparm rejected smb\.conf: /m,
     () =>
-      "Samba's configuration check (testparm) refused the new smb.conf, so the old one is still in force. This is most likely a bug in posh-samba. Please report it with the details",
+      "Samba's configuration check (testparm) refused the new smb.conf, so the old one is still in force. This is most likely a bug in Sambadrome. Please report it with the details",
   ],
   [
     /^smb\.conf was refused: /m,
     () =>
-      "posh-samba's own check refused the new smb.conf, so the old one is still in force. This is a bug in posh-samba. Please report it with the details",
+      "Sambadrome's own check refused the new smb.conf, so the old one is still in force. This is a bug in Sambadrome. Please report it with the details",
   ],
   [
     /^smbd did not reload its configuration$/m,

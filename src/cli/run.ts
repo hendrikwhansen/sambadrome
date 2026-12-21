@@ -179,7 +179,7 @@ const COMMANDS: Record<string, Command> = {
           browseable: !options.hidden,
           readOnly: options["read-only"],
         }),
-        `Share '${name}' was created. Give users access with 'posh-samba access grant'.`,
+        `Share '${name}' was created. Give users access with 'sambadrome access grant'.`,
         { action: "share.add", target: name },
       ),
   },
@@ -284,7 +284,7 @@ const COMMANDS: Record<string, Command> = {
 };
 
 const usageLine = (name: string, command: Command): string =>
-  `posh-samba ${name} ${command.usage}`.trimEnd();
+  `sambadrome ${name} ${command.usage}`.trimEnd();
 
 function help(group = ""): string {
   const lines = Object.entries(COMMANDS)

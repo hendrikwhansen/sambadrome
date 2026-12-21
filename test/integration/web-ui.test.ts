@@ -24,7 +24,7 @@ after(() => stack.destroy());
 /** All setup tokens in the log, oldest first. */
 async function tokens(): Promise<string[]> {
   const log = await stack.logs();
-  return [...log.matchAll(/posh-samba: setup token: ([0-9a-f]{32})/g)].map((m) => m[1] as string);
+  return [...log.matchAll(/sambadrome: setup token: ([0-9a-f]{32})/g)].map((m) => m[1] as string);
 }
 
 /** Waits for a token that is newer than `count` tokens and returns it. */
@@ -43,8 +43,8 @@ const sessionKey = async () =>
   (await stack.samba("od", "-An", "-tx1", "/data/config/session.key")).stdout;
 
 async function cli(stdin: string, ...args: string[]): Promise<void> {
-  const result = await stack.sambaInput(stdin ? `${stdin}\n` : "", "posh-samba", ...args);
-  assert.equal(result.code, 0, `posh-samba ${args.join(" ")}: ${result.stderr}`);
+  const result = await stack.sambaInput(stdin ? `${stdin}\n` : "", "sambadrome", ...args);
+  assert.equal(result.code, 0, `sambadrome ${args.join(" ")}: ${result.stderr}`);
 }
 
 /** Logs a new browser in with the password. */

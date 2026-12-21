@@ -304,7 +304,7 @@ describe("log", () => {
       assert.ok(!text.includes(PASSWORD));
       assert.ok(!text.includes("wrong password xyz"));
       assert.ok(!text.includes(decodeURIComponent(browser.cookie.split("=")[1] ?? "?")));
-      assert.ok(!text.includes("posh-samba-session"));
+      assert.ok(!text.includes("sambadrome-session"));
     });
   });
 });

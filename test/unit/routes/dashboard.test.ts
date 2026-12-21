@@ -286,7 +286,7 @@ describe("status", () => {
       await browser.logIn();
       const page = await browser.get("/");
       assert.match(page.body, /Samba's status could not be read\./);
-      assert.match(page.body, /The answer from smbstatus is in a form posh-samba cannot read\./);
+      assert.match(page.body, /The answer from smbstatus is in a form Sambadrome cannot read\./);
     });
   });
 

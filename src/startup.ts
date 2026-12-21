@@ -13,7 +13,7 @@ async function main(): Promise<void> {
   const smbctl = new Smbctl();
   const config = await store.loadOrCreate();
   for (const warning of await smbctl.syncUsers(config.users))
-    console.warn(`posh-samba: ${warning}`);
+    console.warn(`sambadrome: ${warning}`);
   await smbctl.apply(renderSmbConf(config, lanAddress));
   for (const share of config.shares) {
     const folder = `/shares/${share.path}`;
@@ -23,16 +23,16 @@ async function main(): Promise<void> {
     );
     if (missing) {
       console.warn(
-        `posh-samba: warning: the folder ${folder} of share '${share.name}' does not exist. Is a disk not mounted?`,
+        `sambadrome: warning: the folder ${folder} of share '${share.name}' does not exist. Is a disk not mounted?`,
       );
     }
   }
   console.log(
-    `posh-samba: configuration loaded (shares: ${config.shares.length}, users: ${config.users.length})`,
+    `sambadrome: configuration loaded (shares: ${config.shares.length}, users: ${config.users.length})`,
   );
   if (discovery !== undefined) {
     console.log(
-      `posh-samba: network discovery is on: the server announces itself as ${discovery.name} with ${protocolNames(discovery.protocols)}`,
+      `sambadrome: network discovery is on: the server announces itself as ${discovery.name} with ${protocolNames(discovery.protocols)}`,
     );
   }
 }
@@ -40,13 +40,13 @@ async function main(): Promise<void> {
 try {
   await main();
 } catch (error) {
-  console.error(`posh-samba: error: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`sambadrome: error: ${error instanceof Error ? error.message : String(error)}`);
   for (const line of (detailOf(error) ?? "").split("\n")) {
-    if (line.trim() !== "") console.error(`posh-samba: detail: ${line}`);
+    if (line.trim() !== "") console.error(`sambadrome: detail: ${line}`);
   }
   if (error instanceof ConfigError) {
     console.error(
-      "posh-samba: the file has not been changed. Fix it or restore a backup, then start the container again",
+      "sambadrome: the file has not been changed. Fix it or restore a backup, then start the container again",
     );
   }
   process.exitCode = 1;

@@ -1,5 +1,5 @@
 #!/bin/sh
 # Shows the server under "Network" in Windows. init-samba has checked the address and the name.
-network=/run/posh-samba-network
+network=/run/sambadrome-network
 exec s6-setuidgid wsdd wsdd --ipv4only --preserve-case --shortlog \
   --interface "$(cat "$network/lan-address")" --hostname "$(cat "$network/server-name")"

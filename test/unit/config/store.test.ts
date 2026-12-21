@@ -7,7 +7,7 @@ import { type Config, emptyConfig } from "../../../src/config/schema.ts";
 import { ConfigError, ConfigStore } from "../../../src/config/store.ts";
 
 async function withDir(run: (dir: string, store: ConfigStore) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-"));
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-"));
   try {
     await run(dir, new ConfigStore(dir));
   } finally {
@@ -62,7 +62,7 @@ for (const content of ["{", "", "[]", "null", '{"version":2}', absolutePath]) {
           assert.ok(error instanceof ConfigError);
           assert.ok(error.message.includes(store.file));
           if (content === '{"version":2}')
-            assert.match(error.message, /newer version of posh-samba/);
+            assert.match(error.message, /newer version of Sambadrome/);
           if (content === absolutePath) assert.match(error.message, /shares\[0\]\.path/);
           return true;
         });

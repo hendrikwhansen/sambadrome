@@ -1,5 +1,7 @@
 # Owner notes
 
+The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
+
 Scope (current run): 06.* in tasks/, in support of the epic docs/epics/06-network-discovery.md and the vision described in VISION.md.
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md) and 05.* (docs/epics/05-status-and-audit-log.md), all done.
 Branch: main

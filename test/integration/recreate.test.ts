@@ -9,10 +9,10 @@ const tvPassword = "tv-first-pw-1";
 const alice = `alice%${alicePassword}`;
 const tv = `tv%${tvPassword}`;
 
-/** Runs posh-samba and fails the test with its stderr if the exit code is not 0. */
+/** Runs sambadrome and fails the test with its stderr if the exit code is not 0. */
 async function cli(stdin: string, ...args: string[]): Promise<Result> {
-  const result = await stack.sambaInput(stdin ? `${stdin}\n` : "", "posh-samba", ...args);
-  assert.equal(result.code, 0, `posh-samba ${args.join(" ")}: ${result.stderr}`);
+  const result = await stack.sambaInput(stdin ? `${stdin}\n` : "", "sambadrome", ...args);
+  assert.equal(result.code, 0, `sambadrome ${args.join(" ")}: ${result.stderr}`);
   return result;
 }
 
@@ -124,7 +124,7 @@ describe("a change that testparm rejects", () => {
     );
     assert.equal(prepare.code, 0, prepare.stderr);
     try {
-      const result = await stack.sambaInput("", "posh-samba", "share", "add", "New");
+      const result = await stack.sambaInput("", "sambadrome", "share", "add", "New");
       assert.equal(result.code, 1, result.stderr);
       assert.deepEqual(await content(), config);
       assert.equal(await read("/etc/samba/smb.conf"), smbConf);
@@ -158,7 +158,7 @@ describe("an interrupted change", () => {
     assert.equal(write.code, 0, write.stderr);
     assert.equal(await canLogin("Data", tv), true, "Samba has not been told yet");
 
-    const revoke = await stack.sambaInput("", "posh-samba", "access", "revoke", "Data", "tv");
+    const revoke = await stack.sambaInput("", "sambadrome", "access", "revoke", "Data", "tv");
     assert.equal(revoke.code, 0, revoke.stderr);
     assert.equal(await canLogin("Data", tv), false);
     assert.equal(await canLogin("Data", alice), true);

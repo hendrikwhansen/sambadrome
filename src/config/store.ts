@@ -82,7 +82,7 @@ export class ConfigStore {
     if (typeof version === "number" && version > CONFIG_VERSION) {
       throw new ConfigError(
         this.file,
-        `has version ${version} and was written by a newer version of posh-samba (this one reads version ${CONFIG_VERSION})`,
+        `has version ${version} and was written by a newer version of Sambadrome (this one reads version ${CONFIG_VERSION})`,
       );
     }
     const result = configSchema.safeParse(raw);

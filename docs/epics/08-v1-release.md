@@ -10,7 +10,7 @@ status: planned
 
 ## Goal
 
-Make posh-samba ready for other people to use and contribute to, and publish v1.0. After this epic, someone who has never seen the project can get it running from the README with `docker compose up -d` and the published image. Releases are made from git tags with verifiable images, and security fixes from Alpine reach users through regular rebuilds.
+Make Sambadrome ready for other people to use and contribute to, and publish v1.0. After this epic, someone who has never seen the project can get it running from the README with `docker compose up -d` and the published image. Releases are made from git tags with verifiable images, and security fixes from Alpine reach users through regular rebuilds.
 
 ## Scope
 
@@ -22,7 +22,7 @@ Make posh-samba ready for other people to use and contribute to, and publish v1.
 - **Scheduled rebuild:** a weekly rebuild of the newest release with updated Alpine packages. The image gets the same version tags with a new digest.
 - **Renovate or Dependabot** for npm packages, GitHub Actions and the base image.
 - **Documentation for users:**
-  - `README.md` with what posh-samba is, screenshots, a quick start, environment variables and volumes.
+  - `README.md` with what Sambadrome is, screenshots, a quick start, environment variables and volumes.
   - Switch `compose.example.yaml` and the README from `:edge` to `:1`, and remove the note about `edge` under "Deployment" in VISION.md.
   - `docs/` with installation, reverse proxy examples (Caddy and Traefik), network discovery, backup and restore, migrating from `dockurr/samba`, and upgrading.
 - **Project files:**
@@ -43,10 +43,10 @@ Make posh-samba ready for other people to use and contribute to, and publish v1.
 - [ ] Pushing a tag `vX.Y.Z` publishes the image with all version tags, attestations and a GitHub Release, without manual steps.
 - [ ] `gh attestation verify` succeeds for the published image.
 - [ ] The scheduled rebuild has run at least once and published a new digest.
-- [ ] Following only the README, a clean machine runs posh-samba with the published image, completes the wizard and uses a share. This is checked by hand.
-- [ ] `compose.example.yaml` and the README use `ghcr.io/hendrikwhansen/posh-samba:1`.
+- [ ] Following only the README, a clean machine runs Sambadrome with the published image, completes the wizard and uses a share. This is checked by hand.
+- [ ] `compose.example.yaml` and the README use `ghcr.io/hendrikwhansen/sambadrome:1`.
 - [ ] `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` and `THIRD_PARTY_NOTICES.md` exist.
-- [ ] `ghcr.io/hendrikwhansen/posh-samba:1.0.0` and `:latest` can be pulled without logging in.
+- [ ] `ghcr.io/hendrikwhansen/sambadrome:1.0.0` and `:latest` can be pulled without logging in.
 
 ## Questions to settle when planning
 

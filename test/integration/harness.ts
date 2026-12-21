@@ -33,22 +33,22 @@ export async function waitFor(
   }
 }
 
-/** Runs a shell script as root in a new container that has no volumes and no posh-samba running. */
+/** Runs a shell script as root in a new container that has no volumes and no Sambadrome running. */
 export function runInImage(script: string, stdin = ""): Promise<Result> {
-  const image = process.env.POSH_SAMBA_IMAGE ?? "posh-samba:dev";
+  const image = process.env.SAMBADROME_IMAGE ?? "sambadrome:dev";
   // --init: as process 1, the script would ignore the signal that timeout sends.
   const options = ["--rm", "--init", "-i", "--network", "none", "--entrypoint", "sh"];
   return docker(["run", ...options, image, "-c", script], stdin);
 }
 
-/** A running posh-samba container and a client container, with volumes of their own. */
+/** A running Sambadrome container and a client container, with volumes of their own. */
 export class Stack {
   readonly #args: readonly string[];
   readonly #env: NodeJS.ProcessEnv;
 
   /** Another compose file in this folder, and the variables it uses. */
   constructor(file = "compose.yaml", env: Record<string, string> = {}) {
-    const project = `posh-samba-test-${randomUUID().slice(0, 8)}`;
+    const project = `sambadrome-test-${randomUUID().slice(0, 8)}`;
     this.#args = ["compose", "-p", project, "-f", join(import.meta.dirname, file)];
     this.#env = { ...process.env, ...env };
   }
@@ -69,7 +69,7 @@ export class Stack {
     await this.#ready();
   }
 
-  /** Stops and starts the posh-samba container without creating it again. */
+  /** Stops and starts the Sambadrome container without creating it again. */
   async restart(): Promise<void> {
     await this.#mustCompose("restart", "samba");
     await this.#ready();
@@ -109,7 +109,7 @@ export class Stack {
     return (await this.compose(["logs", "--no-color", "samba"])).stdout;
   }
 
-  /** Runs a command as root in the posh-samba container. */
+  /** Runs a command as root in the Sambadrome container. */
   samba(...command: string[]): Promise<Result> {
     return this.compose(["exec", "-T", "samba", ...command]);
   }
@@ -144,7 +144,7 @@ export class Stack {
   }
 }
 
-/** A posh-samba container that is on two networks and has LAN_IP set to its address on one of them. */
+/** A Sambadrome container that is on two networks and has LAN_IP set to its address on one of them. */
 export class LanStack extends Stack {
   /** The address in LAN_IP. The client container is on the same network. */
   readonly address: string;
@@ -162,7 +162,7 @@ export class LanStack extends Stack {
     this.address = address;
   }
 
-  /** What the posh-samba container listens on, such as "tcp 198.18.7.10:445", sorted. */
+  /** What the Sambadrome container listens on, such as "tcp 198.18.7.10:445", sorted. */
   async listening(): Promise<string[]> {
     const result = await this.samba("netstat", "-ltun");
     if (result.code !== 0) throw new Error(result.stderr);
@@ -289,7 +289,7 @@ export class Browser {
   }
 }
 
-/** Starts posh-samba with a given config.json and returns its log after it has stopped. */
+/** Starts Sambadrome with a given config.json and returns its log after it has stopped. */
 export async function startWithConfig(stack: Stack, text: string): Promise<Result> {
   const script = "cat > /data/config/config.json";
   const prepare = await stack.compose(

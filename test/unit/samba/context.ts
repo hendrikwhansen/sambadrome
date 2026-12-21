@@ -35,7 +35,7 @@ export function content({ revision: _, ...rest }: Config): Omit<Config, "revisio
 
 /** A ServiceContext with a real store and lock in a temporary folder, and a fake smbctl. */
 export async function context(initial: Config = emptyConfig()): Promise<TestContext> {
-  const dir = await mkdtemp(join(tmpdir(), "posh-samba-svc-"));
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-svc-"));
   const store = new ConfigStore(dir);
   await store.save(initial);
   const calls: Call[] = [];

@@ -14,6 +14,6 @@ try {
     console.log(parts.join(" "));
   }
 } catch (error) {
-  console.error(`posh-samba: error: ${messageOf(error)}`);
+  console.error(`sambadrome: error: ${messageOf(error)}`);
   process.exitCode = 1;
 }

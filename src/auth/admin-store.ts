@@ -20,7 +20,7 @@ const adminSchema = z.strictObject({
 
 export type Admin = z.infer<typeof adminSchema>;
 
-/** The administrator's login, in admin.json. Without the file, posh-samba is in setup mode. */
+/** The administrator's login, in admin.json. Without the file, Sambadrome is in setup mode. */
 export class AdminStore {
   readonly file: string;
   readonly #dir: string;

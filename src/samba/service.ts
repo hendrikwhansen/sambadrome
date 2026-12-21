@@ -11,7 +11,7 @@ export function containerService(
   return {
     store: new ConfigStore("/data/config"),
     smbctl: new Smbctl(),
-    lock: new FileLock("/run/posh-samba"),
+    lock: new FileLock("/run/sambadrome"),
     owner: { uid: Number(env.PUID || 1000), gid: Number(env.PGID || 1000) },
     lanAddress: lanAddress(env),
   };

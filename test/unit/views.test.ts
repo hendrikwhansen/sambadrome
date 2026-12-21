@@ -54,7 +54,7 @@ describe("pages", () => {
       const response = await browser.get("/");
       assert.equal(response.status, 200);
       assert.match(String(response.headers["content-type"]), /^text\/html/);
-      assert.equal(title(response.body), "Dashboard - posh-samba");
+      assert.equal(title(response.body), "Dashboard - Sambadrome");
       assert.equal(response.headers["cache-control"], "no-store");
     });
   });
@@ -64,7 +64,7 @@ describe("pages", () => {
       const response = await browser.get("/nothing");
       assert.equal(response.status, 404);
       assert.match(String(response.headers["content-type"]), /^text\/html/);
-      assert.equal(title(response.body), "Page not found - posh-samba");
+      assert.equal(title(response.body), "Page not found - Sambadrome");
     });
   });
 
@@ -72,7 +72,7 @@ describe("pages", () => {
     await start(async (browser, web) => {
       const response = await browser.get("/boom");
       assert.equal(response.status, 500);
-      assert.equal(title(response.body), "Something went wrong - posh-samba");
+      assert.equal(title(response.body), "Something went wrong - Sambadrome");
       assert.ok(!response.body.includes("secret detail"));
       assert.ok(web.log().includes("secret detail"));
     });
@@ -82,7 +82,7 @@ describe("pages", () => {
     await start(async (browser) => {
       const response = await browser.post("/form", { a: "x".repeat(17 * 1024) });
       assert.equal(response.status, 413);
-      assert.equal(title(response.body), "The request was refused - posh-samba");
+      assert.equal(title(response.body), "The request was refused - Sambadrome");
       assert.match(response.body, /The form is too large\./);
     });
   });
@@ -99,7 +99,7 @@ describe("pages", () => {
     await start(async (browser, web) => {
       assert.match((await browser.get("/")).body, /action="\/logout"/);
       const guest = await new Browser(web.app).get("/login");
-      assert.equal(title(guest.body), "Log in - posh-samba");
+      assert.equal(title(guest.body), "Log in - Sambadrome");
       assert.ok(!guest.body.includes("/logout"));
     });
   });
@@ -244,7 +244,7 @@ describe("the original text of a translated error", () => {
     await start(async (browser, web) => {
       const { status, body } = await browser.get("/translated");
       assert.equal(status, 500);
-      assert.equal(title(body), "Something went wrong - posh-samba");
+      assert.equal(title(body), "Something went wrong - Sambadrome");
       assert.equal(body.match(/<details>/g)?.length, 1);
       assert.match(body, /<details>.*<code>testparm rejected smb\.conf: bad line<\/code>/s);
       assert.match(web.log(), /testparm rejected smb\.conf: bad line/);

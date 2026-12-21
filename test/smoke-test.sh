@@ -58,7 +58,7 @@ echo "ok: testparm -s accepts smb.conf"
 
 # 4. OCI labels
 source_label="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$image")"
-[ "$source_label" = "https://github.com/hendrikwhansen/posh-samba" ] || fail "image label org.opencontainers.image.source is '$source_label'"
+[ "$source_label" = "https://github.com/hendrikwhansen/sambadrome" ] || fail "image label org.opencontainers.image.source is '$source_label'"
 license_label="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.licenses" }}' "$image")"
 [ "$license_label" = "MIT" ] || fail "image label org.opencontainers.image.licenses is '$license_label'"
 echo "ok: OCI labels for source and license"
@@ -80,7 +80,7 @@ echo "ok: no deprecation warnings in the log"
 # 7. init-samba created config.json and generated smb.conf from it
 docker exec "$container" grep -q '"version": 1' /data/config/config.json 2>/dev/null ||
   fail "/data/config/config.json was not created"
-docker logs "$container" 2>&1 | grep 'posh-samba: configuration loaded' >/dev/null ||
+docker logs "$container" 2>&1 | grep 'sambadrome: configuration loaded' >/dev/null ||
   fail "the log does not say that the configuration was loaded"
 echo "ok: smb.conf is generated from config.json"
 
@@ -105,7 +105,7 @@ location="$(docker exec "$container" node -e 'fetch("http://127.0.0.1:8080/", { 
   (response) => console.log(response.headers.get("location")),
 )' 2>&1)" || fail "could not ask the web UI: $location"
 [ "$location" = "/setup" ] || fail "the web UI redirects to '$location', expected /setup"
-docker logs "$container" 2>&1 | grep -E '^posh-samba: setup token: [0-9a-f]{32}$' >/dev/null ||
+docker logs "$container" 2>&1 | grep -E '^sambadrome: setup token: [0-9a-f]{32}$' >/dev/null ||
   fail "the setup token is not in the log"
 echo "ok: the web UI is in setup mode"
 

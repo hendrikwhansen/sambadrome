@@ -1,4 +1,4 @@
-# posh-samba – vision
+# Sambadrome – vision
 
 > A Docker image that runs Samba together with a small web UI for creating and managing SMB shares and users in the browser.
 
@@ -8,7 +8,9 @@ Make it easy to run an SMB file server on a home server. Shares and users are cr
 
 The project does not implement SMB. It **configures Samba** as packaged by the Linux distribution, and ships it all as one image.
 
-posh-samba is open source under the MIT license, and the image is published to a public container registry so anyone can use it.
+Sambadrome is open source under the MIT license, and the image is published to a public container registry so anyone can use it.
+
+The name comes from the Sambadrome in Rio de Janeiro, the arena built for the samba schools' parades. Samba is the show, and this project is the arena around it. In text the name is written Sambadrome. The image, the container, the command and paths use `sambadrome`.
 
 ## Background
 
@@ -56,12 +58,12 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 | Shares | Create, edit (comment, visible/hidden, read-only), delete. Deleting removes only the definition, never data: that is always done by hand on the server. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
-| Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `posh-samba status`. The dashboard also says whether network discovery is on, and the server's name. |
+| Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `sambadrome status`. The dashboard also says whether network discovery is on, and the server's name. |
 | Administration | First-run wizard for the admin password, login and logout, change admin password, audit log of changes and logins. |
 
 ## Protocols and network discovery
 
-posh-samba is an SMB server first. Other protocols are only added when they serve the same users and shares without making the image complex or privileged.
+Sambadrome is an SMB server first. Other protocols are only added when they serve the same users and shares without making the image complex or privileged.
 
 | Protocol | Status | Reason |
 |---|---|---|
@@ -90,7 +92,7 @@ The container stops at once, with an error in its log, when a value is invalid, 
 | Mode | Discovery | How ports are kept on the LAN |
 |---|---|---|
 | Bridge (default) | Off | Docker publishes the ports on the LAN address only (`${LAN_IP}:445:445`). |
-| Host network (opt-in) | On | Docker cannot restrict host-network ports, so posh-samba does it itself: `smbd` gets `interfaces = <LAN address>` and `bind interfaces only = yes`, and the web UI listens only on the LAN address. `wsdd` listens on the LAN address and its multicast group. Avahi announces and answers only on the LAN interface, but its socket is on every address. |
+| Host network (opt-in) | On | Docker cannot restrict host-network ports, so Sambadrome does it itself: `smbd` gets `interfaces = <LAN address>` and `bind interfaces only = yes`, and the web UI listens only on the LAN address. `wsdd` listens on the LAN address and its multicast group. Avahi announces and answers only on the LAN interface, but its socket is on every address. |
 
 Enabling discovery is a deliberate choice that the documentation explains, including what it means for which interfaces the services listen on.
 
@@ -127,7 +129,7 @@ flowchart LR
   - `user-del <name>` – deletes the Samba password, closes the user's connections and deletes the Linux user.
   - `share-mkdir <path>` – creates the folder of a new share under `/shares`, owned by `shareowner`, or reports the owner and mode of one that exists. It never changes an existing folder.
   - `share-disconnect <name>` – closes all open connections to a share.
-  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that posh-samba does not write itself and every folder outside `/shares`, demands the LAN address that `init-samba` has checked, if there is one, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
+  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that Sambadrome does not write itself and every folder outside `/shares`, demands the LAN address that `init-samba` has checked, if there is one, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, removes the Linux users that are no longer in `config.json`, recreates the others, and enables or disables the Samba accounts. If only the case of a name has changed, the user may need a new password, and a warning says so.
   - `status` – first checks that `smbd` runs and answers `smbcontrol smbd ping`, and otherwise exits with code 4 and `smbd is not running`. Then it returns `smbstatus --json`.
 
@@ -143,7 +145,7 @@ flowchart LR
 | Share deleted or made read-only | All connections to that share are closed at once. |
 | Access raised to read/write, or a share no longer read-only | Nobody is disconnected. Connected clients get the new access when they reconnect. |
 
-Samba keeps the old access on an open connection, so posh-samba closes it. Clients normally reconnect by themselves.
+Samba keeps the old access on an open connection, so Sambadrome closes it. Clients normally reconnect by themselves.
 
 ### Example: creating a share
 
@@ -165,7 +167,7 @@ Samba keeps the old access on an open connection, so posh-samba closes it. Clien
 ### At startup
 
 1. `init-samba` creates `shareowner` with `PUID`/`PGID` (default 1000) and the folders Samba needs, and sets the owner of `/data/config`.
-2. The settings are checked. With `LAN_IP`, the address must exist in the container. `init-samba` writes the checked address, the server name and Avahi's configuration to `/run/posh-samba-network`, where only root can change them.
+2. The settings are checked. With `LAN_IP`, the address must exist in the container. `init-samba` writes the checked address, the server name and Avahi's configuration to `/run/sambadrome-network`, where only root can change them.
 3. As `webui`, `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
 4. As `webui`, `smb.conf` is generated from `config.json` and installed with `smbctl apply`.
 5. `smbd` and `webui` start, and `wsdd` and `avahi-daemon` when `DISCOVERY` asks for them.
@@ -174,13 +176,13 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 
 ### Command line
 
-`posh-samba` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it posh-samba posh-samba <command>`.
+`sambadrome` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it sambadrome sambadrome <command>`.
 
 - `user list|add|passwd|enable|disable|del`
 - `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden` and `--read-only`; `share edit` changes only the comment, visible/hidden and read-only/writable.
 - `access grant|revoke`
 - `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run.
-- `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). `reset-admin` and `status` are the only commands of one word, and `docker exec posh-samba reset-admin` works as well.
+- `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). `reset-admin` and `status` are the only commands of one word, and `docker exec sambadrome reset-admin` works as well.
 
 It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. Deleting does not ask for confirmation, so the commands work in scripts.
 
@@ -282,7 +284,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 - The image is published to the **GitHub Container Registry** as a **public** package:
 
   ```
-  ghcr.io/hendrikwhansen/posh-samba
+  ghcr.io/hendrikwhansen/sambadrome
   ```
 
 - Anyone can pull it without logging in.
@@ -335,14 +337,14 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── etc/sudoers.d/webui
 │   └── usr/local/bin/
 │       ├── smbctl
-│       ├── posh-samba           # starts src/cli.ts as webui
-│       └── reset-admin          # short for posh-samba reset-admin
+│       ├── sambadrome           # starts src/cli.ts as webui
+│       └── reset-admin          # short for sambadrome reset-admin
 ├── src/
 │   ├── server.ts                # starts the web server
 │   ├── app.ts                   # builds the web server
 │   ├── security-headers.ts      # the headers every response gets
 │   ├── settings.ts              # environment variables of the web UI
-│   ├── cli.ts                   # the posh-samba command
+│   ├── cli.ts                   # the sambadrome command
 │   ├── cli/                     # argument parsing, password input and text output
 │   ├── startup.ts               # run by init-samba
 │   ├── startup-network.ts       # checks LAN_IP, DISCOVERY and SERVER_NAME at startup
@@ -378,8 +380,8 @@ Every page and action in the web UI requires login, except the login page itself
 
 There is no default password and no admin password in environment variables or Docker secrets. The admin password is set in a wizard the first time the web UI is opened:
 
-1. When the container starts and `admin.json` does not exist, posh-samba is in **setup mode**. Every page redirects to `/setup`.
-2. The container generates a random **setup token** and writes it to its log together with the setup URL. The administrator reads it with `docker logs posh-samba`. The environment variable `WEBUI_URL` (optional, such as `http://192.168.1.10:8445`) is only used for this: the log then shows a clickable link, and otherwise a general text.
+1. When the container starts and `admin.json` does not exist, Sambadrome is in **setup mode**. Every page redirects to `/setup`.
+2. The container generates a random **setup token** and writes it to its log together with the setup URL. The administrator reads it with `docker logs sambadrome`. The environment variable `WEBUI_URL` (optional, such as `http://192.168.1.10:8445`) is only used for this: the log then shows a clickable link, and otherwise a general text.
 3. The wizard asks for the setup token and the new admin password (twice, at least 12 characters).
 4. When the wizard completes, the password is saved as a scrypt hash in `admin.json`, the token stops working and the administrator is logged in.
 
@@ -398,29 +400,29 @@ The setup token makes sure that only someone with access to the server's Docker 
 The password can only be reset by someone with access to the server:
 
 ```
-docker exec posh-samba reset-admin
+docker exec sambadrome reset-admin
 ```
 
-The command deletes `admin.json`, logs out all sessions and puts posh-samba back into setup mode with a new setup token in the log. `docker exec posh-samba posh-samba reset-admin` does the same. It also helps when `admin.json` is damaged. Shares, users and SMB passwords are not touched, and connected SMB clients are not affected.
+The command deletes `admin.json`, logs out all sessions and puts Sambadrome back into setup mode with a new setup token in the log. `docker exec sambadrome sambadrome reset-admin` does the same. It also helps when `admin.json` is damaged. Shares, users and SMB passwords are not touched, and connected SMB clients are not affected.
 
 ### TLS
 
-posh-samba serves plain HTTP. The LAN port in `compose.example.yaml` is the default, so passwords are sent unencrypted on the LAN. The [README](README.md#reverse-proxy-with-tls) shows how to put the web UI behind a reverse proxy with TLS instead, which is recommended. Whether the image should be able to serve TLS itself is an open question.
+Sambadrome serves plain HTTP. The LAN port in `compose.example.yaml` is the default, so passwords are sent unencrypted on the LAN. The [README](README.md#reverse-proxy-with-tls) shows how to put the web UI behind a reverse proxy with TLS instead, which is recommended. Whether the image should be able to serve TLS itself is an open question.
 
 `TRUSTED_PROXY` is an optional environment variable with the reverse proxy's address or network, such as `172.20.0.0/16` (one IPv4 or IPv6 address or network, no host names or lists). Only requests from there are believed when they say who the visitor is (`X-Forwarded-For`) and whether the browser uses HTTPS (`X-Forwarded-Proto`). The session cookie is then marked `Secure` behind HTTPS. Without `TRUSTED_PROXY`, nothing is trusted and those headers are ignored. Behind a proxy that is not trusted, all visitors share the proxy's address, so one of them can block the login for all.
 
 ## Security
 
-- **Network:** Bind port 445 and the web UI to the host's LAN address only. With published ports, Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. With host networking, posh-samba does the binding itself (`LAN_IP`). Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
+- **Network:** Bind port 445 and the web UI to the host's LAN address only. With published ports, Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. With host networking, Sambadrome does the binding itself (`LAN_IP`). Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
 - **Web UI access:** login, the first-run wizard with a setup token, sessions and password reset are described under [Authentication](#authentication).
 - **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks, `%`, `"` or `\`, which Samba would interpret. Share paths are restricted in the same way. This makes it impossible to inject lines into `smb.conf`.
 - **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
 - **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers.
-- **Host networking:** Docker no longer limits which interfaces the ports are on. With `LAN_IP`, posh-samba binds `smbd` and the web UI to that address itself, and the host's firewall applies to the ports, unlike with published ports. `smbctl apply` demands the address that `init-samba` has checked, so the web UI cannot change the binding. `wsdd` runs as the user `wsdd`, and Avahi drops root by itself. Avahi's socket is on every address, but it only answers on the LAN interface (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
+- **Host networking:** Docker no longer limits which interfaces the ports are on. With `LAN_IP`, Sambadrome binds `smbd` and the web UI to that address itself, and the host's firewall applies to the ports, unlike with published ports. `smbctl apply` demands the address that `init-samba` has checked, so the web UI cannot change the binding. `wsdd` runs as the user `wsdd`, and Avahi drops root by itself. Avahi's socket is on every address, but it only answers on the LAN interface (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
 - **Audit log:** who did what and when, but never passwords.
   - **Format:** JSON Lines in `/data/config/audit.log` (mode `0640`, owner and mode put back by `init-samba` at every start). Fields: `time` (UTC, ISO 8601), `actor` (`admin` or `cli`), `source` (`web` or `cli`), `address` (web only), `action`, `target`, `level`, `result`, `error` and `original` (Samba's own error text).
   - **Logged:** every change to users, shares and access that reached Samba, also one that was rolled back, and login, failed login, logout, setup, a wrong setup token, a changed or refused admin password and `reset-admin`. Not logged: changes refused before Samba, and attempts refused by the rate limit or before the password or token was compared.
-  - **Rotation:** at `AUDIT_LOG_MAX_MB` (default 10) the file becomes `audit.log.1`, and one old file is kept. The web UI and the CLI write under a lock in `/run/posh-samba` (`audit.lock`), so lines are never mixed or cut.
+  - **Rotation:** at `AUDIT_LOG_MAX_MB` (default 10) the file becomes `audit.log.1`, and one old file is kept. The web UI and the CLI write under a lock in `/run/sambadrome` (`audit.lock`), so lines are never mixed or cut.
   - **Never written:** passwords, password hashes, setup tokens, session IDs and CSRF tokens. If an entry cannot be written, the action stays done, the failure goes to the container's log and a warning is shown.
 - **Vulnerability reports:** handled privately via GitHub's security advisories, as described in `SECURITY.md`.
 
@@ -430,9 +432,9 @@ posh-samba serves plain HTTP. The LAN port in `compose.example.yaml` is the defa
 
 ```yaml
 services:
-  posh-samba:
-    image: ghcr.io/hendrikwhansen/posh-samba:1
-    container_name: posh-samba
+  sambadrome:
+    image: ghcr.io/hendrikwhansen/sambadrome:1
+    container_name: sambadrome
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -452,7 +454,7 @@ Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge`
 
 With network discovery, use `compose.discovery.example.yaml` instead: it has `network_mode: host`, no `ports:`, and `LAN_IP`, `DISCOVERY` and optionally `SERVER_NAME`. The README's section [Network discovery](README.md#network-discovery) explains the ports, the firewall, a host that already runs Avahi or `wsdd`, and the reverse proxy.
 
-`LAN_IP` is set in `.env` to the host's LAN address, for example `192.168.1.10`. After the first `docker compose up -d`, open the web UI and complete the wizard with the setup token from `docker logs posh-samba`. `docker compose` refuses to start without `LAN_IP`, so that the ports are never published on every address of the host. With a reverse proxy and TLS, the web UI has no port of its own and `TRUSTED_PROXY` names the proxy: the [README](README.md#reverse-proxy-with-tls) has an example with Caddy.
+`LAN_IP` is set in `.env` to the host's LAN address, for example `192.168.1.10`. After the first `docker compose up -d`, open the web UI and complete the wizard with the setup token from `docker logs sambadrome`. `docker compose` refuses to start without `LAN_IP`, so that the ports are never published on every address of the host. With a reverse proxy and TLS, the web UI has no port of its own and `TRUSTED_PROXY` names the proxy: the [README](README.md#reverse-proxy-with-tls) has an example with Caddy.
 
 | Volume | Contents | Back up? |
 |---|---|---|
@@ -460,13 +462,13 @@ With network discovery, use `compose.discovery.example.yaml` instead: it has `ne
 | `./samba-state` | Samba's `passdb.tdb` and related files | Yes |
 | `./shares` | The data itself, one subfolder per share | Yes |
 
-When a share is created for a folder that already exists, posh-samba leaves the folder as it is and warns if `PUID`/`PGID` cannot use it.
+When a share is created for a folder that already exists, Sambadrome leaves the folder as it is and warns if `PUID`/`PGID` cannot use it.
 
 ## Migrating from dockurr/samba
 
 1. Stop the existing Samba container.
 2. Move its data folder (the one mounted at `/shared` or `/storage`) to `shares/<name>` in the new stack. Change the owner to `PUID`/`PGID` with `chown -R` if it is another one.
-3. Start posh-samba, create the same user with the same password, and create a share with the same name and `path: <name>`, with the CLI or the web UI.
+3. Start Sambadrome, create the same user with the same password, and create a share with the same name and `path: <name>`, with the CLI or the web UI.
 4. Clients connect to `\\<server>\<share>` as before. Neither path nor login changes.
 
 ## Roadmap

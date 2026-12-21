@@ -1,6 +1,6 @@
 <?xml version="1.0" standalone="no"?>
 <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
-<!-- The only thing posh-samba announces: that this server has SMB. Never the names of shares. -->
+<!-- The only thing Sambadrome announces: that this server has SMB. Never the names of shares. -->
 <service-group>
   <name replace-wildcards="yes">%h</name>
   <service>

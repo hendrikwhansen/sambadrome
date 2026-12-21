@@ -2,4 +2,4 @@
 # Lets macOS and Linux find the server with mDNS. avahi-daemon drops root by itself.
 # A daemon that was killed leaves a file with its process number, which can stop a new one.
 rm -rf /run/avahi-daemon
-exec avahi-daemon --file=/run/posh-samba-network/avahi-daemon.conf
+exec avahi-daemon --file=/run/sambadrome-network/avahi-daemon.conf

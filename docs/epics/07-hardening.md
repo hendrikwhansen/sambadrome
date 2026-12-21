@@ -10,7 +10,7 @@ status: planned
 
 ## Goal
 
-Make posh-samba safe to recommend to others before v1.0. The container gets as few privileges as possible, the privileged parts are reviewed, the security rules in CLAUDE.md are checked by tests, and the whole product is covered by an integration test suite that runs in CI.
+Make Sambadrome safe to recommend to others before v1.0. The container gets as few privileges as possible, the privileged parts are reviewed, the security rules in CLAUDE.md are checked by tests, and the whole product is covered by an integration test suite that runs in CI.
 
 ## Scope
 
@@ -31,7 +31,7 @@ Make posh-samba safe to recommend to others before v1.0. The container gets as f
 - **`HEALTHCHECK`** in the Dockerfile that checks both `smbd` and the web UI. It must ask the web UI on the address it listens on, because with `LAN_IP` that is not `127.0.0.1`.
 - **Clean shutdown:** check that `docker stop` and `docker compose down` stop `smbd` cleanly and that the container exits with code 0. In epic 01, s6-rc stopped `smbd` cleanly, but on Docker 29 a plain `docker stop` reported exit code 137, while `docker stop -t 10` and `docker kill -s TERM` reported 0. Find the cause, and fix it if it comes from the image.
 - **Dependency and image scanning in CI:** `npm audit` for production dependencies and a scan of the image for known vulnerabilities. Severe findings fail the build.
-- **Threat model** in `docs/security.md`: what posh-samba protects, against whom, and what it expects of the network and the reverse proxy.
+- **Threat model** in `docs/security.md`: what Sambadrome protects, against whom, and what it expects of the network and the reverse proxy.
 
 ## Out of scope
 
