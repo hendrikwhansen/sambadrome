@@ -11,6 +11,7 @@ The project's own code is MIT licensed (see `LICENSE`). The Docker image also co
 | sudo | ISC, with parts under other permissive licenses | Alpine package |
 | wsdd | MIT | Alpine package |
 | Python (`python3`), used by wsdd | PSF-2.0, with bundled third-party components under their own licenses | Alpine package |
+| Avahi (`avahi`) | LGPL-2.1-or-later | Alpine package |
 | zod | MIT | npm package, in `/app/node_modules` |
 | Fastify and the npm packages it uses | MIT, ISC and BSD-3-Clause | npm packages, in `/app/node_modules` |
 | @fastify/secure-session, @fastify/csrf-protection, @fastify/rate-limit and the npm packages they use | MIT, BSD-3-Clause, ISC and Apache-2.0 | npm packages, in `/app/node_modules` |

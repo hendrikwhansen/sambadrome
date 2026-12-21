@@ -207,6 +207,23 @@ describe("DISCOVERY", () => {
     });
   });
 
+  it("turns mDNS on, and both protocols with all", () => {
+    assert.deepEqual(readSettings({ ...lan, DISCOVERY: "mdns" }, "nas").discovery?.protocols, [
+      "mdns",
+    ]);
+    assert.deepEqual(readSettings({ ...lan, DISCOVERY: "all" }, "nas").discovery?.protocols, [
+      "wsd",
+      "mdns",
+    ]);
+  });
+
+  it("refuses ALL and names the values", () => {
+    assert.throws(
+      () => readSettings({ ...lan, DISCOVERY: "ALL" }, "nas"),
+      /DISCOVERY must be one of off, all, wsd, mdns/,
+    );
+  });
+
   for (const bad of ["true", "WSD", "1", "constructor"]) {
     it(`refuses '${bad}'`, () => {
       assert.throws(

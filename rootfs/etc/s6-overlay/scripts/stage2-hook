@@ -11,4 +11,9 @@ add() {
 
 case "${DISCOVERY:-off}" in
   wsd) add wsdd ;;
+  mdns) add avahi ;;
+  all)
+    add wsdd
+    add avahi
+    ;;
 esac

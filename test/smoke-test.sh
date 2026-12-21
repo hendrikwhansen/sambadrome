@@ -113,6 +113,9 @@ echo "ok: the web UI is in setup mode"
 docker exec "$container" ls /run/service | grep -q wsdd &&
   fail "wsdd runs although DISCOVERY is not set"
 docker exec "$container" wsdd --version >/dev/null 2>&1 || fail "wsdd does not start in the image"
+docker exec "$container" ls /run/service | grep -q avahi &&
+  fail "avahi runs although DISCOVERY is not set"
+docker exec "$container" avahi-daemon --version >/dev/null 2>&1 || fail "avahi does not start in the image"
 echo "ok: discovery is off by default, and its daemons are in the image"
 
 echo "Smoke test passed: $image"

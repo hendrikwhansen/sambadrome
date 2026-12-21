@@ -5,6 +5,26 @@ set -eu
 PUID="${PUID:-1000}"
 PGID="${PGID:-1000}"
 
+# Avahi would announce every address of the interface. Only the LAN address is named in its hosts
+# file, and publish-addresses=no leaves out the others.
+write_avahi_config() {
+  cat >/run/posh-samba-network/avahi-daemon.conf <<END
+[server]
+host-name=$name
+use-ipv4=yes
+use-ipv6=no
+allow-interfaces=$interface
+enable-dbus=no
+
+[publish]
+publish-addresses=no
+publish-aaaa-on-ipv4=no
+publish-hinfo=no
+publish-workstation=no
+END
+  echo "$address $name.local" >/etc/avahi/hosts
+}
+
 fail() {
   echo "posh-samba: error: $1" >&2
   exit 1
@@ -75,7 +95,12 @@ END
   case "$name" in
     '') ;; # discovery is off
     *[!A-Za-z0-9-]*) fail "unexpected server name '$name'" ;;
-    *) echo "$name" >/run/posh-samba-network/server-name ;;
+    *)
+      # An empty name here would let Avahi use every interface.
+      case "$interface" in '' | *[!A-Za-z0-9._-]*) fail "unexpected interface '$interface'" ;; esac
+      echo "$name" >/run/posh-samba-network/server-name
+      write_avahi_config
+      ;;
   esac
   echo "posh-samba: SMB only listens on $address (interface $interface)"
 fi

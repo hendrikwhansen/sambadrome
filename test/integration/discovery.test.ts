@@ -17,6 +17,7 @@ async function processOf(stack: LanStack, pattern: string): Promise<{ user: stri
 }
 
 const WSDD = "^python3 /usr/bin/wsdd";
+const AVAHI = "^avahi-daemon: running";
 const SMBD = "^smbd --foreground";
 
 describe("DISCOVERY=wsd", () => {
@@ -64,5 +65,83 @@ describe("DISCOVERY=wsd", () => {
     await stack.restart();
     await waitFor("wsdd", async () => (await found()).length > 0);
     assert.deepEqual(await found(), expected);
+  });
+});
+
+describe("DISCOVERY=all", () => {
+  const stack = new LanStack({ TEST_DISCOVERY: "all", TEST_SERVER_NAME: "Test-NAS" });
+  const browse = () => stack.probe("neighbour", "browse", "_smb._tcp.local");
+  const expected = () => [
+    "Test-NAS._smb._tcp.local SRV 445 Test-NAS.local",
+    `Test-NAS.local A ${stack.address}`,
+    "_smb._tcp.local PTR Test-NAS._smb._tcp.local",
+  ];
+
+  before(async () => {
+    await stack.up();
+    await waitFor("avahi", async () => (await browse()).length > 0);
+  });
+  after(() => stack.destroy());
+
+  it("announces only SMB, to the LAN only", async () => {
+    assert.deepEqual(await browse(), expected());
+    assert.deepEqual(await stack.probe("neighbour", "browse", "_services._dns-sd._udp.local"), [
+      "_services._dns-sd._udp.local PTR _smb._tcp.local",
+    ]);
+    assert.deepEqual(await stack.probe("stranger", "browse", "_smb._tcp.local"), []);
+    assert.deepEqual(await stack.probe("neighbour", "wsd"), [
+      `${stack.address} Test-NAS/Workgroup:WORKGROUP`,
+    ]);
+  });
+
+  it("runs both daemons without root", async () => {
+    assert.deepEqual(await services(stack), ["avahi", "smbd", "webui", "wsdd"]);
+    assert.equal((await processOf(stack, AVAHI)).user, "avahi");
+    assert.equal((await processOf(stack, WSDD)).user, "wsdd");
+    const elsewhere = (await stack.listening()).filter(
+      (line) => !line.includes(` ${stack.address}:`),
+    );
+    assert.deepEqual(elsewhere, ["udp 0.0.0.0:5353", "udp 239.255.255.250:3702"]);
+  });
+
+  it("announces only the LAN address when the interface has another one", async () => {
+    const second = stack.address.replace(/\d+$/, (last) => String(Number(last) + 2));
+    const links = (await stack.samba("ip", "-4", "-o", "addr")).stdout;
+    const device = links.split("\n").find((line) => line.includes(` ${stack.address}/`));
+    const name = device?.split(/\s+/)[1] ?? "";
+    const add = ["ip", "addr", "add", `${second}/28`, "dev", name];
+    const added = await stack.compose(["exec", "-T", "--privileged", "samba", ...add]);
+    assert.equal(added.code, 0, added.stderr);
+    assert.deepEqual(await stack.probe("neighbour", "address", "Test-NAS.local"), [
+      `Test-NAS.local A ${stack.address}`,
+    ]);
+  });
+
+  it("starts Avahi again when it is killed", async () => {
+    const { pid } = await processOf(stack, AVAHI);
+    await stack.samba("kill", "-9", pid);
+    await waitFor("a new avahi-daemon", async () => {
+      const now = (await processOf(stack, AVAHI)).pid;
+      return now !== "" && now !== pid;
+    });
+    await waitFor("avahi to answer", async () => (await browse()).length > 0);
+    assert.deepEqual(await browse(), expected());
+  });
+});
+
+describe("DISCOVERY=mdns", () => {
+  const stack = new LanStack({ TEST_DISCOVERY: "mdns", TEST_SERVER_NAME: "Test-NAS" });
+  const browse = () => stack.probe("neighbour", "browse", "_smb._tcp.local");
+
+  before(async () => {
+    await stack.up();
+    await waitFor("avahi", async () => (await browse()).length > 0);
+  });
+  after(() => stack.destroy());
+
+  it("runs Avahi and not wsdd", async () => {
+    assert.deepEqual(await services(stack), ["avahi", "smbd", "webui"]);
+    assert.ok((await browse()).includes(`Test-NAS.local A ${stack.address}`));
+    assert.deepEqual(await stack.probe("neighbour", "wsd"), []);
   });
 });

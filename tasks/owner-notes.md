@@ -169,8 +169,8 @@ Open items for the owner:
 | 05.9 | done | e81d4b8 | 2 |
 | 06.1 | done | b19bcd7 | 1 |
 | 06.2 | done | 8a8855b | 1 |
-| 06.3 | in progress |  |  |
-| 06.4 | pending |  |  |
+| 06.3 | done | 8a77797 | 1 |
+| 06.4 | in progress |  |  |
 | 06.5 | pending |  |  |
 | 06.6 | pending |  |  |
 
@@ -522,3 +522,9 @@ Open items for the owner:
 [open low] F1: no test checks the startup log line "network discovery is on: ..." (test/integration/discovery.test.ts)
 [note] Recorded, awaiting commit.
 - [note] 06.3: git push failed (no access to origin); commit 8a77797 is local, next push retries.
+
+## Task 06.4
+
+[assumption] The new `discovery/avahi/run` is not staged with the executable bit (the worker must not stage); the Dockerfile's `chmod 0755 /etc/s6-overlay/discovery/*/run` makes it executable in the image. Run `git add rootfs/etc && git update-index --chmod=+x rootfs/etc/s6-overlay/discovery/avahi/run` when committing.
+[open low] F1: the test for a second address on the LAN interface asks before Avahi has registered it, so it passes also without `publish-addresses=no` (test/integration/discovery.test.ts)
+[note] Recorded, awaiting commit.

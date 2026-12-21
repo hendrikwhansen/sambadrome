@@ -41,6 +41,7 @@ describe("LAN_IP", () => {
   it("runs no discovery service, because DISCOVERY is not set", async () => {
     const list = (await stack.samba("ls", "/run/service")).stdout;
     assert.doesNotMatch(list, /wsdd/);
+    assert.doesNotMatch(list, /avahi/);
   });
 
   it("writes the address where only root can change it", async () => {

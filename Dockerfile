@@ -15,8 +15,10 @@ LABEL org.opencontainers.image.title="posh-samba" \
       org.opencontainers.image.source="https://github.com/hendrikwhansen/posh-samba" \
       org.opencontainers.image.licenses="MIT"
 
+# The Avahi package announces SSH and SFTP, which the image does not have.
 # s6-overlay comes from Alpine's package. It has no /command/execlineb, so s6 scripts use #!/bin/sh.
-RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay sudo tzdata wsdd
+RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay sudo tzdata wsdd avahi \
+ && rm /etc/avahi/services/ssh.service /etc/avahi/services/sftp-ssh.service
 
 # webui runs the Node.js code. smbusers holds the Linux accounts that smbctl creates for SMB users.
 RUN addgroup -g 64000 webui \
@@ -30,6 +32,7 @@ COPY public/ /app/public/
 COPY rootfs/ /
 RUN chmod -R a=rX,u+w /app \
  && chmod 0644 /etc/samba/smb.conf \
+      /etc/avahi/services/smb.service \
       /etc/s6-overlay/s6-rc.d/*/type \
       /etc/s6-overlay/s6-rc.d/init-samba/up \
       /etc/s6-overlay/s6-rc.d/*/dependencies.d/init-samba \

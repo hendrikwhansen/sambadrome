@@ -68,7 +68,9 @@ export function lanAddress(env: Environment): string | undefined {
 
 /** The values of DISCOVERY that turn it on. The stage2-hook script has the same list. */
 const DISCOVERY: Readonly<Record<string, readonly Protocol[]>> = {
+  all: ["wsd", "mdns"],
   wsd: ["wsd"],
+  mdns: ["mdns"],
 };
 
 /** The name becomes a DNS name, and it is written to the configuration of the discovery services. */

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { emptyConfig } from "../../src/config/schema.ts";
@@ -184,4 +184,23 @@ test("the stage2 hook adds the discovery services", () => {
     read("rootfs/etc/s6-overlay/scripts/stage2-hook").startsWith("#!/command/with-contenv sh"),
   );
   assert.ok(dockerfile.includes("ENV S6_STAGE2_HOOK=/etc/s6-overlay/scripts/stage2-hook"));
+});
+
+test("avahi runs from the discovery folder and announces only SMB", () => {
+  const dir = "rootfs/etc/s6-overlay/discovery/avahi";
+  assert.ok(read(`${dir}/run`).startsWith("#!/bin/sh"));
+  assert.equal(read(`${dir}/type`).trim(), "longrun");
+  assert.equal(read(`${dir}/dependencies.d/init-samba`), "");
+  assert.ok(!existsSync(join(root, "rootfs/etc/s6-overlay/s6-rc.d/avahi")));
+  assert.ok(!existsSync(join(root, "rootfs/etc/s6-overlay/user-bundles.d/user/contents.d/avahi")));
+  assert.deepEqual(readdirSync(join(root, "rootfs/etc/avahi/services")), ["smb.service"]);
+  const service = read("rootfs/etc/avahi/services/smb.service");
+  assert.deepEqual(service.match(/<type>[^<]*<\/type>/g), ["<type>_smb._tcp</type>"]);
+  assert.ok(service.includes("<port>445</port>"));
+  assert.ok(
+    dockerfile.includes("rm /etc/avahi/services/ssh.service /etc/avahi/services/sftp-ssh.service"),
+  );
+  const init = read("rootfs/etc/s6-overlay/scripts/init-samba");
+  assert.ok(init.includes("publish-addresses=no"));
+  assert.ok(init.includes("allow-interfaces=$interface"));
 });

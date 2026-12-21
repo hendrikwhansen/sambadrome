@@ -1,5 +1,8 @@
 // Looks for servers on the network the way clients do. Runs in a container, which gets it on stdin
-// (see LanStack.probe in harness.ts), so it can only import what Node.js has. Usage: wsd
+// (see LanStack.probe in harness.ts), so it can only import what Node.js has. Usage:
+//   wsd              the address and name of each computer
+//   browse <name>    the mDNS records for a service, such as _smb._tcp.local
+//   address <name>   the mDNS addresses of a name, such as nas.local
 // Prints what it found as a JSON array.
 import { randomUUID } from "node:crypto";
 import { createSocket, type RemoteInfo } from "node:dgram";
@@ -61,4 +64,60 @@ async function wsDiscovery(): Promise<string[]> {
   return [...found];
 }
 
-console.log(JSON.stringify(await wsDiscovery()));
+const PTR = 12;
+const SRV = 33;
+const A = 1;
+
+/** Reads the name at an offset in a DNS message. Returns it with the offset after it. */
+function readName(message: Buffer, start: number): [string, number] {
+  const labels: string[] = [];
+  let at = start;
+  let end: number | undefined;
+  for (;;) {
+    const length = message.readUInt8(at);
+    if (length === 0) return [labels.join("."), end ?? at + 1];
+    if (length >= 0xc0) {
+      end ??= at + 2;
+      at = message.readUInt16BE(at) & 0x3fff;
+    } else {
+      labels.push(message.toString("utf8", at + 1, at + 1 + length));
+      at += length + 1;
+    }
+  }
+}
+
+/** The PTR, SRV and A records of an answer, such as "nas.local A 192.168.1.10". */
+function records(message: Buffer): string[] {
+  let at = 12;
+  for (let i = 0; i < message.readUInt16BE(4); i++) at = readName(message, at)[1] + 4;
+  const count = message.readUInt16BE(6) + message.readUInt16BE(8) + message.readUInt16BE(10);
+  const found: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const [name, after] = readName(message, at);
+    const type = message.readUInt16BE(after);
+    const data = after + 10;
+    at = data + message.readUInt16BE(after + 8);
+    if (type === PTR) found.push(`${name} PTR ${readName(message, data)[0]}`);
+    if (type === SRV) {
+      const port = message.readUInt16BE(data + 4);
+      found.push(`${name} SRV ${port} ${readName(message, data + 6)[0]}`);
+    }
+    if (type === A) found.push(`${name} A ${message.subarray(data, data + 4).join(".")}`);
+  }
+  return found;
+}
+
+/** Asks one mDNS question. */
+async function mdns(name: string, type: number): Promise<string[]> {
+  const labels = name
+    .split(".")
+    .flatMap((label) => [Buffer.from([label.length]), Buffer.from(label)]);
+  const header = Buffer.from([0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
+  const question = Buffer.concat([header, ...labels, Buffer.from([0, 0, type, 0, 1])]);
+  const answers = await ask(question, 5353, "224.0.0.251");
+  return [...new Set(answers.flatMap(([answer]) => records(answer)))].sort();
+}
+
+const [what, name = ""] = process.argv.slice(2);
+const found = what === "wsd" ? await wsDiscovery() : await mdns(name, what === "address" ? A : PTR);
+console.log(JSON.stringify(found));

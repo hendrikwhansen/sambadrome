@@ -66,7 +66,7 @@ test("names: accepted and rejected forms", () => {
 
 test("reserved names are rejected without regard to case", () => {
   for (const name of ["global", "Homes", "PRINTERS"]) assert.ok(!ok(shareNameSchema, name), name);
-  for (const name of ["root", "Root", "webui", "shareowner", "wsdd", "WSDD"]) {
+  for (const name of ["root", "Root", "webui", "shareowner", "wsdd", "WSDD", "avahi", "Avahi"]) {
     assert.ok(!ok(userNameSchema, name), name);
   }
 });
