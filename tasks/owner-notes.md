@@ -199,6 +199,7 @@ Open items for the owner:
 | 06.4 | done | 065a2ed | 1 |
 | 06.5 | done | a8ef577 | 1 |
 | 06.6 | done | 1778fb6 | 2 |
+| 06.7 | in progress |  |  |
 
 ## Orchestration
 
@@ -222,6 +223,7 @@ Open items for the owner:
 - [note] The owner asked for the open low findings of epic 05 to be fixed. The orchestrator wrote them up as task 05.9, as was done with 04.9.
 
 - [note] Epic 06 run: there is still no git remote, so commits stay local and pushing is left to the owner.
+- [note] The owner asked for the open low findings of epic 06 to be fixed. The orchestrator wrote them up as task 06.7, as was done with 05.9.
 
 ## Task 01.1
 
