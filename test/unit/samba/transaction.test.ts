@@ -43,6 +43,18 @@ test("a changed configuration is saved before apply is called", async () => {
   }
 });
 
+test("smb.conf is bound to the LAN address", async () => {
+  const ctx = await context(base);
+  try {
+    ctx.lanAddress = "192.168.1.10";
+    const next = changed();
+    await saveAndApply(ctx, base, next);
+    assert.equal(ctx.calls[0]?.stdin, renderSmbConf(next, "192.168.1.10"));
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
 test("an unchanged configuration is applied and never saved", async () => {
   const ctx = await context(base);
   try {

@@ -1,10 +1,12 @@
-import { isIP } from "node:net";
+import { isIP, isIPv4 } from "node:net";
 
 /** The web UI's settings, from the container's environment variables. */
 export interface Settings {
   /** The address inside the container that the web UI listens on. */
   address: string;
   port: number;
+  /** The only address that smbd listens on, and the web UI too unless WEBUI_ADDRESS is set. */
+  lanAddress: string | undefined;
   /** A session ends after this long without a request. */
   sessionIdleMinutes: number;
   /** A session ends this long after the login, also when it is in use. */
@@ -39,8 +41,20 @@ export function auditLogMaxBytes(env: Environment): number {
   return wholeNumber(env, "AUDIT_LOG_MAX_MB", { min: 1, max: 1024, standard: 10 }) * 1024 * 1024;
 }
 
+/** The server's own address on the LAN, from LAN_IP. Also used by the service layer. */
+export function lanAddress(env: Environment): string | undefined {
+  const text = env.LAN_IP;
+  if (!text) return undefined;
+  const first = Number(text.split(".", 1)[0]);
+  // Not "every address" (0), this computer itself (127), or multicast, reserved and broadcast (224-255).
+  if (isIPv4(text) && first > 0 && first !== 127 && first < 224) return text;
+  throw new Error(
+    `LAN_IP must be the server's own IPv4 address on the LAN, such as 192.168.1.10, not '${text}'`,
+  );
+}
+
 function listenAddress(env: Environment): string {
-  const address = env.WEBUI_ADDRESS || "0.0.0.0";
+  const address = env.WEBUI_ADDRESS || lanAddress(env) || "0.0.0.0";
   if (isIP(address) !== 0) return address;
   throw new Error(`WEBUI_ADDRESS must be an IP address, not '${address}'`);
 }
@@ -79,6 +93,7 @@ export function readSettings(env: Environment): Settings {
     address: listenAddress(env),
     // Ports below 1024 may need root, which the web UI does not have.
     port: wholeNumber(env, "WEBUI_PORT", { min: 1024, max: 65535, standard: 8080 }),
+    lanAddress: lanAddress(env),
     sessionIdleMinutes: wholeNumber(env, "SESSION_IDLE_MINUTES", {
       min: 1,
       max: THIRTY_DAYS,

@@ -7,14 +7,14 @@ import { Smbctl } from "./samba/smbctl.ts";
 import { readSettings } from "./settings.ts";
 
 async function main(): Promise<void> {
-  // Only checked here, so that a wrong value stops the container instead of only the web UI.
-  readSettings(process.env);
+  // Read here, so that a wrong value stops the container instead of only the web UI.
+  const { lanAddress } = readSettings(process.env);
   const store = new ConfigStore("/data/config");
   const smbctl = new Smbctl();
   const config = await store.loadOrCreate();
   for (const warning of await smbctl.syncUsers(config.users))
     console.warn(`posh-samba: ${warning}`);
-  await smbctl.apply(renderSmbConf(config));
+  await smbctl.apply(renderSmbConf(config, lanAddress));
   for (const share of config.shares) {
     const folder = `/shares/${share.path}`;
     const missing = await stat(folder).then(

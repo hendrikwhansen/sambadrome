@@ -1,0 +1,35 @@
+# Like compose.yaml, with a fixed address for posh-samba and a second network. This stands in for a
+# host with a LAN and other networks. The addresses come from harness.ts and are not real ones.
+services:
+  samba:
+    image: ${POSH_SAMBA_IMAGE:-posh-samba:dev}
+    environment:
+      PUID: "1234"
+      PGID: "100"
+      LAN_IP: ${TEST_LAN_IP}
+    volumes:
+      - { type: volume, source: config, target: /data/config, volume: { nocopy: true } }
+      - { type: volume, source: state, target: /var/lib/samba, volume: { nocopy: true } }
+      - { type: volume, source: shares, target: /shares, volume: { nocopy: true } }
+    networks:
+      lan:
+        ipv4_address: ${TEST_LAN_IP}
+      other:
+  client:
+    image: alpine:3.25
+    init: true
+    command: sh -c "apk add --no-cache samba-client curl && exec sleep infinity"
+    volumes:
+      - shares:/shares
+    networks:
+      - lan
+networks:
+  lan:
+    ipam:
+      config:
+        - subnet: ${TEST_LAN_SUBNET}
+  other:
+volumes:
+  config:
+  state:
+  shares:

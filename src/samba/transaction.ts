@@ -14,6 +14,8 @@ export interface ServiceContext {
   lock: FileLock;
   /** PUID and PGID, which own the files in the shares. */
   owner: { uid: number; gid: number };
+  /** The only address smbd listens on. Undefined without LAN_IP: then it listens on all of them. */
+  lanAddress: string | undefined;
 }
 
 /** The revision a change is based on. Left out, the change is made whatever the revision is. */
@@ -43,7 +45,7 @@ export async function saveAndApply(
   previous: Config,
   next: Config,
 ): Promise<void> {
-  const apply = () => ctx.smbctl.apply(renderSmbConf(next));
+  const apply = () => ctx.smbctl.apply(renderSmbConf(next, ctx.lanAddress));
   if (isDeepStrictEqual(previous, next)) return apply();
   next.revision = previous.revision + 1;
   await ctx.store.save(next);

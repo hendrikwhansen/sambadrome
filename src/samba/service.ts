@@ -1,5 +1,6 @@
 import { FileLock } from "../config/lock.ts";
 import { ConfigStore } from "../config/store.ts";
+import { lanAddress } from "../settings.ts";
 import { Smbctl } from "./smbctl.ts";
 import type { ServiceContext } from "./transaction.ts";
 
@@ -12,5 +13,6 @@ export function containerService(
     smbctl: new Smbctl(),
     lock: new FileLock("/run/posh-samba"),
     owner: { uid: Number(env.PUID || 1000), gid: Number(env.PGID || 1000) },
+    lanAddress: lanAddress(env),
   };
 }

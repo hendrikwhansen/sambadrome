@@ -53,6 +53,7 @@ export async function context(initial: Config = emptyConfig()): Promise<TestCont
     smbctl: new Smbctl(run),
     lock: new FileLock(dir),
     owner: { uid: 1000, gid: 1000 },
+    lanAddress: undefined,
     calls,
     dir,
     commands: () => calls.map((call) => call.command),

@@ -1,9 +1,7 @@
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-
-const composeFile = join(import.meta.dirname, "compose.yaml");
 
 export interface Result {
   code: number;
@@ -11,9 +9,9 @@ export interface Result {
   stderr: string;
 }
 
-function docker(args: readonly string[], stdin = ""): Promise<Result> {
+function docker(args: readonly string[], stdin = "", env = process.env): Promise<Result> {
   return new Promise((resolve) => {
-    const child = execFile("docker", args, { encoding: "utf8" }, (error, stdout, stderr) => {
+    const child = execFile("docker", args, { encoding: "utf8", env }, (error, stdout, stderr) => {
       const code = error === null ? 0 : typeof error.code === "number" ? error.code : -1;
       resolve({ code, stdout, stderr: stderr || (error?.message ?? "") });
     });
@@ -44,10 +42,18 @@ export function runInImage(script: string, stdin = ""): Promise<Result> {
 
 /** A running posh-samba container and a client container, with volumes of their own. */
 export class Stack {
-  readonly #project = `posh-samba-test-${randomUUID().slice(0, 8)}`;
+  readonly #args: readonly string[];
+  readonly #env: NodeJS.ProcessEnv;
+
+  /** Another compose file in this folder, and the variables it uses. */
+  constructor(file = "compose.yaml", env: Record<string, string> = {}) {
+    const project = `posh-samba-test-${randomUUID().slice(0, 8)}`;
+    this.#args = ["compose", "-p", project, "-f", join(import.meta.dirname, file)];
+    this.#env = { ...process.env, ...env };
+  }
 
   compose(args: readonly string[], stdin?: string): Promise<Result> {
-    return docker(["compose", "-p", this.#project, "-f", composeFile, ...args], stdin);
+    return docker([...this.#args, ...args], stdin, this.#env);
   }
 
   async #mustCompose(...args: string[]): Promise<Result> {
@@ -130,10 +136,41 @@ export class Stack {
   /** Connects and stays connected. Options are more arguments for smbclient. */
   async connect(share: string, login: string, ...options: string[]): Promise<OpenClient> {
     const args = ["exec", "-T", "client", "smbclient", `//samba/${share}`, "-U", login, ...options];
-    const child = spawn("docker", ["compose", "-p", this.#project, "-f", composeFile, ...args]);
+    const child = spawn("docker", [...this.#args, ...args], { env: this.#env });
     const client = new OpenClient(this, child);
     if (!(await client.run("pwd"))) throw new Error(`could not connect to ${share}`);
     return client;
+  }
+}
+
+/** A posh-samba container that is on two networks and has LAN_IP set to its address on one of them. */
+export class LanStack extends Stack {
+  /** The address in LAN_IP. The client container is on the same network. */
+  readonly address: string;
+
+  constructor(env: Record<string, string> = {}) {
+    // 198.18.0.0/15 is reserved for tests. A random part of it, because test files run in parallel.
+    const net = `198.${randomInt(18, 20)}.${randomInt(256)}`;
+    const start = 16 * randomInt(16);
+    const address = `${net}.${start + 10}`;
+    super("compose.lan.yaml", {
+      TEST_LAN_SUBNET: `${net}.${start}/28`,
+      TEST_LAN_IP: address,
+      ...env,
+    });
+    this.address = address;
+  }
+
+  /** What the posh-samba container listens on, such as "tcp 198.18.7.10:445", sorted. */
+  async listening(): Promise<string[]> {
+    const result = await this.samba("netstat", "-ltun");
+    if (result.code !== 0) throw new Error(result.stderr);
+    const lines = result.stdout.split("\n").map((line) => line.trim().split(/\s+/));
+    return lines
+      .filter(([protocol = ""]) => /^(tcp|udp)$/.test(protocol))
+      .map(([protocol, , , address = ""]) => `${protocol} ${address}`)
+      .filter((line) => !line.includes(" 127.0.0.11:")) // Docker's own DNS server
+      .sort();
   }
 }
 

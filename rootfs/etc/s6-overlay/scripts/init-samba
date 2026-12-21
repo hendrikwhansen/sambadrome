@@ -61,4 +61,18 @@ s6-setuidgid webui test -w /data/config ||
 rm -rf /run/posh-samba
 install -d -o webui -g webui -m 0750 /run/posh-samba
 
+# What the network looks like in this container. Only root can write here: smbctl demands the LAN
+# address in it, so a web process that was taken over cannot make smbd listen anywhere else.
+rm -rf /run/posh-samba-network
+install -d -m 0755 /run/posh-samba-network
+network="$(s6-setuidgid webui node /app/src/startup-network.ts)" || exit 1
+if [ -n "$network" ]; then
+  read -r address interface <<END
+$network
+END
+  case "$address" in '' | *[!0-9.]*) fail "unexpected LAN address '$address'" ;; esac
+  echo "$address" >/run/posh-samba-network/lan-address
+  echo "posh-samba: SMB only listens on $address (interface $interface)"
+fi
+
 exec s6-setuidgid webui node /app/src/startup.ts

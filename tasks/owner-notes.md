@@ -167,8 +167,8 @@ Open items for the owner:
 | 05.7 | done | f0fe773 | 1 |
 | 05.8 | done | bb09a32 | 2 |
 | 05.9 | done | e81d4b8 | 2 |
-| 06.1 | in progress |  |  |
-| 06.2 | pending |  |  |
+| 06.1 | done | b19bcd7 | 1 |
+| 06.2 | in progress |  |  |
 | 06.3 | pending |  |  |
 | 06.4 | pending |  |  |
 | 06.5 | pending |  |  |
@@ -504,4 +504,11 @@ Open items for the owner:
 ## Task 06.1
 
 [open low] F1: `lan_address` accepts malformed addresses such as `999` or `1.2.3.4.5`, because it only checks for digits and dots (rootfs/usr/local/bin/smbctl)
+[note] Recorded, awaiting commit.
+
+- [note] Push of 06.1 failed (no usable remote or access); commit b19bcd7 is local.
+
+## Task 06.2
+
+[open low] F1: the comment above `readSettings` is no longer true, because `init-samba` already stops the container on a wrong value (src/startup.ts)
 [note] Recorded, awaiting commit.

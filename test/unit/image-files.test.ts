@@ -162,3 +162,9 @@ test("the Dockerfile deletes the sodium-native builds that are not for Alpine", 
     /npm ci --omit=dev --ignore-scripts[^\n]*\\\n\s*&& find node_modules -path '\*\/prebuilds\/\*' -prune ! -name '\*-musl' -exec rm -rf \{\} \+/,
   );
 });
+
+test("init-samba writes the LAN address where smbctl reads it", () => {
+  const path = "/run/posh-samba-network/lan-address";
+  assert.ok(read("rootfs/etc/s6-overlay/scripts/init-samba").includes(path));
+  assert.ok(read("rootfs/usr/local/bin/smbctl").includes(path));
+});

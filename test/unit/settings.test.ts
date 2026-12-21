@@ -37,6 +37,7 @@ describe("readSettings", () => {
     assert.deepEqual(readSettings({}), {
       address: "0.0.0.0",
       port: 8080,
+      lanAddress: undefined,
       sessionIdleMinutes: 60,
       sessionMaxMinutes: 720,
       trustedProxy: undefined,
@@ -56,6 +57,7 @@ describe("readSettings", () => {
       {
         address: "0.0.0.0",
         port: 8080,
+        lanAddress: undefined,
         sessionIdleMinutes: 60,
         sessionMaxMinutes: 720,
         trustedProxy: undefined,
@@ -135,6 +137,49 @@ describe("AUDIT_LOG_MAX_MB", () => {
         () => readSettings({ AUDIT_LOG_MAX_MB: bad }),
         new Error(`AUDIT_LOG_MAX_MB must be a whole number from 1 to 1024, not '${bad}'`),
       );
+    });
+  }
+});
+
+describe("LAN_IP", () => {
+  it("is accepted and is also the web UI's address", () => {
+    for (const address of ["192.168.1.10", "10.0.0.5"]) {
+      const settings = readSettings({ LAN_IP: address });
+      assert.equal(settings.lanAddress, address);
+      assert.equal(settings.address, address);
+    }
+  });
+
+  it("is beaten by WEBUI_ADDRESS", () => {
+    for (const address of ["127.0.0.1", "0.0.0.0"]) {
+      const settings = readSettings({ LAN_IP: "192.168.1.10", WEBUI_ADDRESS: address });
+      assert.equal(settings.address, address);
+      assert.equal(settings.lanAddress, "192.168.1.10");
+    }
+  });
+
+  it("counts an empty value as not set", () => {
+    const settings = readSettings({ LAN_IP: "" });
+    assert.equal(settings.lanAddress, undefined);
+    assert.equal(settings.address, "0.0.0.0");
+  });
+
+  for (const bad of [
+    "nas",
+    "eth0",
+    "192.168.1",
+    "192.168.1.256",
+    "192.168.001.010",
+    "192.168.1.10/24",
+    "192.168.1.10 192.168.1.11",
+    "0.0.0.0",
+    "127.0.0.1",
+    "224.0.0.251",
+    "255.255.255.255",
+    "fd00::1",
+  ]) {
+    it(`refuses '${bad}'`, () => {
+      assert.throws(() => readSettings({ LAN_IP: bad }), /LAN_IP/);
     });
   }
 });

@@ -19,6 +19,12 @@ describe("startup with empty volumes", () => {
     assert.equal((await stack.samba("smbcontrol", "smbd", "ping")).code, 0);
   });
 
+  it("writes no LAN address without LAN_IP", async () => {
+    const result = await stack.samba("ls", "-A", "/run/posh-samba-network");
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout, "");
+  });
+
   it("writes the empty configuration", async () => {
     const result = await stack.samba("cat", "/data/config/config.json");
     assert.equal(result.code, 0, result.stderr);
@@ -82,6 +88,12 @@ describe("invalid settings", () => {
     ["PUID=abc", "PUID=abc", "PUID"],
     ["PGID=64001", "PGID=64001", "PGID"],
     ["WEBUI_PORT=80", "WEBUI_PORT=80", "WEBUI_PORT"],
+    ["LAN_IP=nas", "LAN_IP=nas", "LAN_IP must be"],
+    [
+      "a LAN_IP that the container does not have",
+      "LAN_IP=192.168.1.10",
+      "LAN_IP is 192\\.168\\.1\\.10.*network_mode: host",
+    ],
   ];
   for (const [name, setting, variable] of cases) {
     it(`refuses ${name}`, async () => {
