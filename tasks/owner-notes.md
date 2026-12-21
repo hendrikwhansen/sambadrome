@@ -6,7 +6,7 @@ Branch: main
 
 ## Summary (epic 06)
 
-All six tasks of epic 06 are done. Commits are local only.
+All seven tasks of epic 06 are done. Commits are local only.
 
 - 06.1 smb.conf LAN binding: done, b19bcd7
 - 06.2 LAN address: done, 8a8855b
@@ -14,16 +14,17 @@ All six tasks of epic 06 are done. Commits are local only.
 - 06.4 mDNS: done, 065a2ed
 - 06.5 Dashboard line: done, a8ef577
 - 06.6 Documentation: done, 1778fb6
+- 06.7 Open low findings (the five left open in 06.1-06.6): done, 293c8d4
 
 Open items for the owner:
 
 - **Not verified:** that the server appears under "Network" in Windows and in Finder on macOS. The steps are in `tasks/06.6-documentation.md` under "Check by hand". They need a Linux host where TCP 445 is free. The item in epic 06 is unticked.
 - **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 06 is unticked.
-- **Scripts that run as root were changed:** `smbctl` in 06.1 and `init-samba` in 06.2-06.4, and `stage2-hook` and the two discovery `run` scripts are new. The sudoers rule was not changed. ShellCheck has no findings on any of the five scripts.
+- **Scripts that run as root were changed:** `smbctl` in 06.1 and 06.7 (a stricter check of the LAN address) and `init-samba` in 06.2-06.4, and `stage2-hook` and the two discovery `run` scripts are new. The sudoers rule was not changed. ShellCheck has no findings on any of the five scripts.
 - **Open low findings:** none. The five were fixed in 06.7.
 - **Assumptions:** one in 06.4, about the executable bit on `discovery/avahi/run`. It was set in the commit, so nothing is left to do.
 - No disagreements or rulings were recorded.
-- Final check by the orchestrator on 1778fb6: lint, typecheck, unit tests (637 passed, 1 skipped on Windows), image build, smoke test and integration tests (200 passed) pass.
+- Final check by the orchestrator on 01c14cd: lint, typecheck, unit tests (637 passed, 1 skipped on Windows), image build, smoke test and integration tests (201 passed) pass. Only these notes changed after it.
 
 ## Summary (epic 05)
 
@@ -194,7 +195,7 @@ Open items for the owner:
 | 06.4 | done | 065a2ed | 1 |
 | 06.5 | done | a8ef577 | 1 |
 | 06.6 | done | 1778fb6 | 2 |
-| 06.7 | in progress |  |  |
+| 06.7 | done | 293c8d4 | 1 |
 
 ## Orchestration
 
