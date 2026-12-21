@@ -69,3 +69,27 @@ test("if apply fails the error is passed on and config.json is as before", async
     }
   }
 });
+
+test("undoOnError keeps both originals when the step and its undo fail", async () => {
+  const { undoOnError } = await import("../../../src/samba/transaction.ts");
+  const { detailOf } = await import("../../../src/errors.ts");
+  const { SmbctlError } = await import("../../../src/samba/smbctl.ts");
+  await assert.rejects(
+    undoOnError(
+      async () => {
+        throw new SmbctlError("plain step", 1, "step original");
+      },
+      async () => {
+        throw new SmbctlError("plain undo", 1, "undo original");
+      },
+    ),
+    (error) => {
+      assert.match(
+        (error as Error).message,
+        /^plain step\. The change could not be undone either: plain undo\./,
+      );
+      assert.equal(detailOf(error), "step original\nundo original");
+      return true;
+    },
+  );
+});

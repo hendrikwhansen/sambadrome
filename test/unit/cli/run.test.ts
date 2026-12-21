@@ -460,6 +460,22 @@ test("a known error is printed in plain words, with Samba's text as detail", () 
     async (ctx) => ctx.fail("apply", 1, "testparm rejected smb.conf: bad line"),
   ));
 
+test("an original of several lines gets one detail line each", () =>
+  cli(
+    ["share", "add", "Media"],
+    ({ code, stderr }) => {
+      assert.equal(code, 1);
+      assert.deepEqual(
+        stderr.filter((line) => line.startsWith("detail:")),
+        ["detail: testparm rejected smb.conf: bad line", "detail: line 2 of the output"],
+      );
+    },
+    undefined,
+    undefined,
+    async (ctx) =>
+      ctx.fail("apply", 1, "testparm rejected smb.conf: bad line\nline 2 of the output"),
+  ));
+
 test("an unknown error is printed as it is, without detail", () =>
   cli(
     ["share", "add", "Media"],
@@ -535,7 +551,7 @@ test("status passes on a plain error from sudo", () =>
     ["status"],
     ({ code, stderr }) => {
       assert.equal(code, 1);
-      assert.match(stderr.join("\n"), /^error: /);
+      assert.match(stderr.join("\n"), /^error: sudo refused to run smbctl as root\. /);
       assert.doesNotMatch(stderr.join("\n"), /smbd is not running/);
     },
     undefined,

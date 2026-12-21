@@ -67,6 +67,36 @@ describe("status and audit log", () => {
     }
   });
 
+  it("shows a client without encryption as off and an encrypting client as not off", async () => {
+    const encryptionOf = async (): Promise<string | undefined> => {
+      const result = await cli("", "status");
+      assert.equal(result.code, 0, result.stderr);
+      return /^alice\s+\S+\s+SMB3_\d+\s+(\S+)\s+data\s/m.exec(result.stdout)?.[1];
+    };
+    const plain = await stack.connect("data", `alice%${passwords.alice}`);
+    try {
+      assert.equal(await encryptionOf(), "off");
+    } finally {
+      plain.close();
+    }
+    await waitFor("the plain client to be gone", async () => (await encryptionOf()) === undefined);
+    const encrypted = await stack.connect(
+      "data",
+      `alice%${passwords.alice}`,
+      "--client-protection=encrypt",
+    );
+    try {
+      const shown = await encryptionOf();
+      assert.ok(shown !== undefined && shown !== "off", `encryption shown as ${shown}`);
+    } finally {
+      encrypted.close();
+    }
+    await waitFor(
+      "the encrypting client to be gone",
+      async () => (await encryptionOf()) === undefined,
+    );
+  });
+
   it("shows a change made with the CLI on the audit log page", async () => {
     const added = await cli("", "share", "add", "audited");
     assert.equal(added.code, 0, added.stderr);

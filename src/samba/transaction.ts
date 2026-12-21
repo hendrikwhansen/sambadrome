@@ -66,7 +66,7 @@ export async function undoOnError<T>(
       throw new ServiceError(
         "failed",
         `${messageOf(error)}. The change could not be undone either: ${messageOf(undoError)}. Restart the container to apply config.json again`,
-        { cause: error },
+        { cause: error, undoCause: undoError },
       );
     }
     throw error;

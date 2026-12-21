@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import type { Config } from "../../../src/config/schema.ts";
-import { ServiceError } from "../../../src/errors.ts";
+import { detailOf, ServiceError } from "../../../src/errors.ts";
 import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
+import { SmbctlError } from "../../../src/samba/smbctl.ts";
 import { addUser, changePassword, deleteUser, setUserEnabled } from "../../../src/samba/users.ts";
 import { content, context, type TestContext } from "./context.ts";
 
@@ -290,6 +291,23 @@ test("deleteUser gives advice that works when the undo fails too", async () => {
     // The user is not in config.json, so another delete would only give "not-found".
     assert.deepEqual((await ctx.store.load()).users, [alice]);
     await rejectsWith(deleteUser(ctx, { name: "tv" }), "not-found");
+  });
+});
+
+test("deleteUser keeps both originals when the step and its undo both fail", async () => {
+  await withContext(initial, async (ctx) => {
+    const apply = ctx.smbctl.apply.bind(ctx.smbctl);
+    let applies = 0;
+    ctx.smbctl.apply = (conf) => {
+      applies++;
+      if (applies === 2) throw new SmbctlError("apply failed", 1, "UNDO ORIGINAL");
+      return apply(conf);
+    };
+    ctx.smbctl.userDel = () => {
+      throw new SmbctlError("user-del failed", 1, "STEP ORIGINAL");
+    };
+    const error = await rejectsWith(deleteUser(ctx, { name: "tv" }), "failed");
+    assert.equal(detailOf(error), "STEP ORIGINAL\nUNDO ORIGINAL");
   });
 });
 

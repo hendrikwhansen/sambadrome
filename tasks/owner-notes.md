@@ -22,8 +22,7 @@ Open items for the owner:
 - **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 05 is unticked.
 - **Scripts that run as root were changed:** `smbctl` in 05.2 and `init-samba` in 05.4. The sudoers rule was not changed. ShellCheck has no findings on either script.
 - **Assumptions:** the rotation test in 05.4 uses other sizes than the plan, and in 05.5 any start-up error in the CLI prints `error: <message>` with exit code 1. Details under the tasks below.
-- **Open low findings that a user can notice:** an encrypted client is shown as "off" until its first request on the share (05.2 F1), and the dashboard refresh closes an opened "Details" within 10 seconds (05.3 F2).
-- **Other open low findings:** 05.1 F1 and F2, 05.2 F2, 05.4 F4, 05.5 F1, 05.7 F1.
+- **Open low findings:** all eight were fixed in 05.9.
 - No disagreements or rulings were recorded.
 - Final check by the orchestrator on bb09a32: lint, typecheck, unit tests (564 passed, 1 skipped on Windows), image build, smoke test and integration tests (176 passed) pass.
 
@@ -165,6 +164,7 @@ Open items for the owner:
 | 05.6 | done | bd7fcd7 | 2 |
 | 05.7 | done | f0fe773 | 1 |
 | 05.8 | done | bb09a32 | 2 |
+| 05.9 | in progress | | |
 
 ## Orchestration
 
@@ -185,6 +185,7 @@ Open items for the owner:
 - [note] Epic 05 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 - [note] `smbctl` was extended in task 05.2 (8601a7d). ShellCheck was not run in the task; the orchestrator ran it on `smbctl` from that commit through stdin: no findings.
 - [note] The orchestrator also ran ShellCheck (`-s sh`) on `init-samba`, changed in task 05.4 (47530ef): no findings.
+- [note] The owner asked for the open low findings of epic 05 to be fixed. The orchestrator wrote them up as task 05.9, as was done with 04.9.
 
 ## Task 01.1
 
@@ -438,34 +439,34 @@ Open items for the owner:
 
 ## Task 05.1
 
-[open low] F1: when both a step and its undo fail, the original text of a translated undo error is lost from the details and the log (src/samba/transaction.ts, src/errors.ts)
-[open low] F2: the test for rule 1 does not compare the full message, and no CLI test covers an original of several lines (test/unit/samba/error-text.test.ts, test/unit/cli/run.test.ts)
+[closed, fixed in 05.9] F1: when both a step and its undo fail, the original text of a translated undo error is lost from the details and the log (src/samba/transaction.ts, src/errors.ts)
+[closed, fixed in 05.9] F2: the test for rule 1 does not compare the full message, and no CLI test covers an original of several lines (test/unit/samba/error-text.test.ts, test/unit/cli/run.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 05.2
 
 [note] Implemented as planned. Lint, typecheck, unit tests (478, 477 passed, 1 skipped on Windows), image build, smoke test and integration tests (169 passed) pass. shellcheck is not installed.
-[open low] F1: an encrypted client is shown as "off" until it sends its first request on the share (src/samba/status.ts)
-[open low] F2: no tests for the sort order, encryption from the session and a session found by its record key, and the sudo test does not match the plain message (test/unit/samba/status.test.ts, test/unit/cli/run.test.ts)
+[closed, fixed in 05.9] F1: an encrypted client is shown as "off" until it sends its first request on the share (src/samba/status.ts)
+[closed, fixed in 05.9] F2: no tests for the sort order, encryption from the session and a session found by its record key, and the sudo test does not match the plain message (test/unit/samba/status.test.ts, test/unit/cli/run.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 05.3
 
 [note] Implemented as planned. Lint, typecheck, unit tests (489, 488 passed, 1 skipped on Windows), image build, smoke test and integration tests (169 passed) pass.
-[open low] F2: the refresh closes an opened "Details" within 10 seconds (src/views/status.eta)
+[closed, fixed in 05.9] F2: the refresh closes an opened "Details" within 10 seconds (src/views/status.eta)
 [note] Recorded, awaiting commit.
 
 ## Task 05.4
 
 [assumption] Review fix: the rotation concurrency test uses maxBytes 30000 (one rotation, all 400 lines checked) instead of the plan's 4000; a separate 4000 case checks only that each writer has no gaps. append now starts with a newline when audit.log ends in a cut line.
-[open low] F4: the newline that ends a cut line is not counted in the size check, so audit.log can end one byte over the limit (src/audit/audit-log.ts)
+[closed, fixed in 05.9] F4: the newline that ends a cut line is not counted in the size check, so audit.log can end one byte over the limit (src/audit/audit-log.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 05.5
 
 [note] Implemented as planned. Lint, typecheck, unit tests (540, 539 passed, 1 skipped on Windows), image build, smoke test and integration tests (170 passed) pass.
 [assumption] src/cli.ts wraps the whole start (also containerService) in the try, so any start-up error prints `error: <message>` with exit code 1.
-[open low] F1: the "POST" column of the routes table is never used (test/unit/routes/audit-changes.test.ts)
+[closed, fixed in 05.9] F1: the "POST" column of the routes table is never used (test/unit/routes/audit-changes.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 05.6
@@ -475,9 +476,17 @@ Open items for the owner:
 ## Task 05.7
 
 [note] Implemented as planned. Lint, typecheck, unit tests (565, 564 passed, 1 skipped on Windows), image build, smoke test and integration tests (170 passed) pass.
-[open low] F1: with a single page of entries, the page navigation is rendered as a landmark with an empty list (src/views/audit.eta)
+[closed, fixed in 05.9] F1: with a single page of entries, the page navigation is rendered as a landmark with an empty list (src/views/audit.eta)
 [note] Recorded, awaiting commit.
 
 ## Task 05.8
 
+[note] Recorded, awaiting commit.
+
+## Task 05.9
+
+[note] The real `smbstatus --json` (Samba 4.23.14) for an encrypting `smbclient` (`--client-protection=encrypt`) has a session with a cipher and degree "partial" throughout. The tcon says cipher "-" and degree "none" until the first request on the share (such as `ls`), and then has the cipher with degree "full". The page shows "unknown" until then and the cipher after, never "off". A client without encryption is "off" before and after.
+[assumption] The ids of the "Details" on the dashboard are `status-detail-` and the first 12 hex digits of a SHA-256 of the text, with `hx-preserve`. Checked in the built-in browser with the real htmx 2.0.11: the opened "Details" is kept over refreshes, a new text shows a closed one, and it goes when the error goes.
+[note] An integration test connects `smbclient` with and without encryption and checks `posh-samba status`.
+[open low] F4: a test comment says the tcon of an encrypting client says "none", without "before its first request on the share" (test/unit/samba/status.test.ts)
 [note] Recorded, awaiting commit.

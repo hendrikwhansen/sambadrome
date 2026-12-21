@@ -8,8 +8,10 @@ const SUDO_REFUSED =
 test("rule 1: no-new-privileges wins over the general sudo rule", () => {
   const text =
     'sudo: The "no new privileges" flag is set, which prevents sudo from running as root.';
-  assert.match(plainError(text) ?? "", /^the web UI may not run smbctl as root, because/);
-  assert.match(plainError(text) ?? "", /Remove no-new-privileges from security_opt/);
+  assert.equal(
+    plainError(text),
+    'the web UI may not run smbctl as root, because the container runs with "no-new-privileges". Remove no-new-privileges from security_opt in compose.yaml and create the container again',
+  );
 });
 
 test("rule 2: other sudo errors", () => {

@@ -9,16 +9,19 @@ export class ServiceError extends Error {
   readonly code: ServiceErrorCode;
   /** The input field an "invalid" or "conflict" error is about, such as "name". */
   readonly field: string | undefined;
+  /** The error from undoing a failed step, when the undo failed too. */
+  readonly undoCause: unknown;
 
   constructor(
     code: ServiceErrorCode,
     message: string,
-    options: ErrorOptions & { field?: string } = {},
+    options: ErrorOptions & { field?: string; undoCause?: unknown } = {},
   ) {
     super(message, options);
     this.name = "ServiceError";
     this.code = code;
     this.field = options.field;
+    this.undoCause = options.undoCause;
   }
 }
 
@@ -39,8 +42,8 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Samba's own text from before a plain message replaced it, found along the cause chain. */
-export function detailOf(error: unknown): string | undefined {
+/** The first original text found along the cause chain of one error. */
+function originalAlong(error: unknown): string | undefined {
   let current = error;
   for (let step = 0; step < 10; step++) {
     if (current instanceof SmbctlError && current.original !== undefined) return current.original;
@@ -48,4 +51,22 @@ export function detailOf(error: unknown): string | undefined {
     current = current.cause;
   }
   return undefined;
+}
+
+/**
+ * Samba's own text from before a plain message replaced it, found along the cause chain. When a
+ * step and its undo both failed, the original of the step comes first, then that of the undo.
+ */
+export function detailOf(error: unknown): string | undefined {
+  const found = [originalAlong(error)];
+  let current = error;
+  for (let step = 0; step < 10 && current instanceof Error; step++) {
+    if (current instanceof ServiceError && current.undoCause !== undefined) {
+      found.push(originalAlong(current.undoCause));
+      break;
+    }
+    current = current.cause;
+  }
+  const texts = found.filter((text): text is string => text !== undefined);
+  return texts.length === 0 ? undefined : texts.join("\n");
 }

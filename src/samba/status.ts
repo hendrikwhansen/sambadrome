@@ -72,12 +72,29 @@ const text = (value: string | undefined): string => value ?? UNKNOWN;
 const same = (a: string | number | undefined, b: string | number | undefined): boolean =>
   a !== undefined && b !== undefined && String(a) === String(b);
 
+// Observed with smbstatus --json (Samba 4.23.14) and smbclient against the image:
+//   no encryption:      session { cipher "-", degree "none" },        tcon { cipher "-", degree "none" }
+//   --client-protection=encrypt, before the first request on the share:
+//                       session { cipher "AES-128-GCM", degree "partial" }, tcon { cipher "-", degree "none" }
+//   the same, after the first request (such as ls) on the share:
+//                       session { cipher "AES-128-GCM", degree "partial" }, tcon { cipher "AES-128-GCM", degree "full" }
+// So the tcon says "none" until the first request on the share and then has the cipher with degree
+// "full", while the session stays "partial": it is not known whether all of its traffic is
+// encrypted. The tcon's cipher is shown when it has one, "partial" is shown as unknown, never as off.
 function describeEncryption(value: z.infer<typeof encryption> | undefined): string | undefined {
   if (value === undefined || (value.cipher === undefined && value.degree === undefined)) {
     return undefined;
   }
   if (value.cipher === "-" || value.degree === "none") return "off";
+  if (value.degree === "partial") return UNKNOWN;
   return value.cipher ?? UNKNOWN;
+}
+
+/** The tcon decides, unless it says "none": then the session does, which may be encrypted. */
+function encryptionOf(tconn: Tcon, owner: Session | undefined): string {
+  const ofTcon = describeEncryption(tconn.encryption);
+  if (ofTcon !== undefined && ofTcon !== "off") return ofTcon;
+  return describeEncryption(owner?.encryption) ?? ofTcon ?? UNKNOWN;
 }
 
 /** Turns the answer of smbstatus --json into connections and open files. */
@@ -103,8 +120,7 @@ export function parseStatus(json: string, config: Config): RunningStatus {
       user: text(owner?.username),
       address: text(owner?.remote_machine ?? tconn.machine),
       protocol: text(owner?.session_dialect),
-      encryption:
-        describeEncryption(tconn.encryption) ?? describeEncryption(owner?.encryption) ?? UNKNOWN,
+      encryption: encryptionOf(tconn, owner),
       share: text(tconn.service),
       since: connected !== undefined && !Number.isNaN(connected.getTime()) ? connected : undefined,
     };

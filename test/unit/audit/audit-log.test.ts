@@ -234,3 +234,20 @@ test("a folder in place of the file makes append reject and is never rotated", a
     await assert.rejects(stat(join(dir, "audit.log.1")), { code: "ENOENT" });
   });
 });
+
+test("the newline that ends a cut line counts in the size check", async () => {
+  await withDir(async (dir) => {
+    const probe = logIn(join(dir));
+    await probe.append(entry("Data/a"));
+    const lineBytes = (await stat(probe.file)).size;
+    await rm(probe.file);
+    const cut = '{"time":"2026-12-20T10:00:00.000Z","actor":"adm';
+    // The entry fits exactly if the cut line is not ended, but not with the newline that ends it.
+    const log = logIn(dir, Buffer.byteLength(cut) + lineBytes);
+    await writeFile(log.file, cut);
+    await log.append(entry("Data/a"));
+    assert.equal((await lines(log.rotated)).length, 1);
+    assert.equal((await lines(log.file)).length, 1);
+    assert.ok((await stat(log.file)).size <= Buffer.byteLength(cut) + lineBytes);
+  });
+});

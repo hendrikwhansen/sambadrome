@@ -193,13 +193,35 @@ describe("status", () => {
         assert.equal(page.status, 200);
         assert.match(page.body, /Samba's status could not be read\./);
         assert.match(page.body, /Sudo refused to run smbctl as root\./);
-        assert.match(page.body, /<details>[\s\S]*sudo: a password is required/);
+        assert.match(
+          page.body,
+          /<details id="status-detail-[0-9a-f]{12}" hx-preserve>[\s\S]*sudo: a password is required/,
+        );
         if (url === "/") {
           assert.match(page.body, /0 shares/);
           assert.match(page.body, /0 users/);
         }
       }
       assert.match(log(), /sudo: a password is required/);
+    });
+  });
+
+  it("keeps an opened Details over a refresh only while the text is the same", async () => {
+    await withWeb(async ({ app, service }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      const idOf = async (): Promise<string | undefined> =>
+        /<details id="([^"]+)" hx-preserve>/.exec((await browser.get("/status", HX)).body)?.[1];
+      service.fail("status", 1, "sudo: a password is required");
+      const first = await idOf();
+      assert.ok(first);
+      assert.equal(await idOf(), first);
+      service.fail("status", 1, "sudo: a different text");
+      const second = await idOf();
+      assert.ok(second);
+      assert.notEqual(second, first);
+      service.succeed("status");
+      assert.equal(await idOf(), undefined);
     });
   });
 

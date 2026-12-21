@@ -15,6 +15,7 @@ Context files: `VISION.md`, `CLAUDE.md`
 | [05.6](05.6-audit-logins.md) | Audit entries for logins and the admin account | 05.5 | Login, failed login, logout, setup, the admin password and `reset-admin` write one entry each, rate-limited attempts none (D4), and tests show no password or token is ever written. |
 | [05.7](05.7-audit-log-page.md) | Audit log page | 05.2, 05.5, 05.6 | `/audit` lists the entries of both files newest first, 50 per page, with a filter by action and target, without JavaScript and with times in `TZ` (D1, D8). |
 | [05.8](05.8-end-to-end-and-docs.md) | End-to-end tests and documentation | 05.3, 05.6, 05.7 | Integration tests with a real `smbclient`, a stopped `smbd` and a CLI change on the audit page; README, VISION.md, CLAUDE.md and the epic are brought up to date. |
+| [05.9](05.9-open-low-findings.md) | Fix the open low findings of epic 05 | 05.8 | The eight low findings left open in 05.1 to 05.7: both originals of a failed undo, encryption of a client, the open "Details", and smaller faults in the audit log, the page navigation and the tests. |
 
 ## Decisions
 

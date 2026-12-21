@@ -127,9 +127,9 @@ export class Stack {
     return this.client("smbclient", `//samba/${share}`, "-U", login, "-c", command);
   }
 
-  /** Connects and stays connected. */
-  async connect(share: string, login: string): Promise<OpenClient> {
-    const args = ["exec", "-T", "client", "smbclient", `//samba/${share}`, "-U", login];
+  /** Connects and stays connected. Options are more arguments for smbclient. */
+  async connect(share: string, login: string, ...options: string[]): Promise<OpenClient> {
+    const args = ["exec", "-T", "client", "smbclient", `//samba/${share}`, "-U", login, ...options];
     const child = spawn("docker", ["compose", "-p", this.#project, "-f", composeFile, ...args]);
     const client = new OpenClient(this, child);
     if (!(await client.run("pwd"))) throw new Error(`could not connect to ${share}`);

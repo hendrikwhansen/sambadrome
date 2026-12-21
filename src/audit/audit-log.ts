@@ -92,11 +92,13 @@ export class AuditLog {
       const info = await stat(this.file).catch(() => undefined);
       let text = line;
       if (info?.isFile() && info.size > 0) {
-        if (info.size + Buffer.byteLength(line) > this.#maxBytes) {
+        // A cut write left a partial line: end it so this entry stays on its own line. The
+        // newline that does so counts in the size, too.
+        const ending = (await endsWithNewline(this.file, info.size)) ? "" : "\n";
+        if (info.size + Buffer.byteLength(ending) + Buffer.byteLength(line) > this.#maxBytes) {
           await rename(this.file, this.rotated);
-        } else if (!(await endsWithNewline(this.file, info.size))) {
-          // A cut write left a partial line: end it so this entry stays on its own line.
-          text = `\n${line}`;
+        } else {
+          text = `${ending}${line}`;
         }
       }
       await appendFile(this.file, text, { mode: 0o640 });

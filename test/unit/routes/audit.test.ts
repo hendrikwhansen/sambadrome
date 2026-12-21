@@ -57,6 +57,18 @@ describe("the audit log page", () => {
     });
   });
 
+  it("shows no page navigation when there is a single page", async () => {
+    await withWeb(async (web) => {
+      const browser = await loggedIn(web);
+      for (let i = 0; i < 3; i++) await web.audit.append({ ...web1, target: `t-${i}` });
+      const body = (await browser.get("/audit")).body;
+      assert.match(body, /Page 1 of 1 \(4 entries\)\./);
+      assert.doesNotMatch(body, /<nav aria-label="Pages">/);
+      for (let i = 3; i < 60; i++) await web.audit.append({ ...web1, target: `t-${i}` });
+      assert.match((await browser.get("/audit")).body, /<nav aria-label="Pages">/);
+    });
+  });
+
   it("filters by action and by target and keeps the filter in the links", async () => {
     await withWeb(async (web) => {
       const browser = await loggedIn(web);

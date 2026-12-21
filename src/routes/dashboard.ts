@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Config } from "../config/schema.ts";
 import { detailOf, messageOf } from "../errors.ts";
@@ -31,7 +32,12 @@ async function statusPart(request: FastifyRequest, service: ServiceContext, conf
     const detail = detailOf(error);
     if (detail === undefined) request.log.warn(messageOf(error));
     else request.log.warn({ original: detail }, messageOf(error));
-    return { error: sentence(messageOf(error)), detail, updated };
+    // The id changes with the text, so htmx keeps an opened "Details" only for the same text.
+    const detailId =
+      detail === undefined
+        ? undefined
+        : `status-detail-${createHash("sha256").update(detail).digest("hex").slice(0, 12)}`;
+    return { error: sentence(messageOf(error)), detail, detailId, updated };
   }
 }
 

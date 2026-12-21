@@ -3,7 +3,7 @@
 <% if (it.error !== undefined) { %>
 <p><strong>Samba's status could not be read.</strong> <%= it.error %></p>
 <% if (it.detail) { %>
-<details><summary>Details</summary><pre><code><%= it.detail %></code></pre></details>
+<details id="<%= it.detailId %>" hx-preserve><summary>Details</summary><pre><code><%= it.detail %></code></pre></details>
 <% } %>
 <% } else if (!it.running) { %>
 <p><strong>smbd is not running.</strong> Clients cannot connect. Look in the container's log for the reason, or restart the container.</p>

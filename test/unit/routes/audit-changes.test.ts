@@ -41,31 +41,25 @@ async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Pr
 
 const passwords = { password: "secret123", repeat: "secret123" };
 
-const routes: [string, string, Record<string, string>, object][] = [
-  ["/users", "POST", { name: "carol", ...passwords }, { action: "user.add", target: "carol" }],
-  ["/users/alice/password", "POST", passwords, { action: "user.passwd", target: "alice" }],
-  ["/users/alice/enable", "POST", {}, { action: "user.enable", target: "alice" }],
-  ["/users/alice/disable", "POST", {}, { action: "user.disable", target: "alice" }],
-  ["/users/alice/delete", "POST", {}, { action: "user.del", target: "alice" }],
-  ["/shares", "POST", { name: "Media" }, { action: "share.add", target: "Media" }],
-  ["/shares/Data/edit", "POST", { comment: "x" }, { action: "share.edit", target: "Data" }],
-  ["/shares/Data/delete", "POST", {}, { action: "share.del", target: "Data" }],
+const routes: [string, Record<string, string>, object][] = [
+  ["/users", { name: "carol", ...passwords }, { action: "user.add", target: "carol" }],
+  ["/users/alice/password", passwords, { action: "user.passwd", target: "alice" }],
+  ["/users/alice/enable", {}, { action: "user.enable", target: "alice" }],
+  ["/users/alice/disable", {}, { action: "user.disable", target: "alice" }],
+  ["/users/alice/delete", {}, { action: "user.del", target: "alice" }],
+  ["/shares", { name: "Media" }, { action: "share.add", target: "Media" }],
+  ["/shares/Data/edit", { comment: "x" }, { action: "share.edit", target: "Data" }],
+  ["/shares/Data/delete", {}, { action: "share.del", target: "Data" }],
   [
     "/shares/Data/access",
-    "POST",
     { user: "alice", level: "rw" },
     { action: "access.grant", target: "Data/alice", level: "rw" },
   ],
-  [
-    "/shares/Data/access/remove",
-    "POST",
-    { user: "bob" },
-    { action: "access.revoke", target: "Data/bob" },
-  ],
+  ["/shares/Data/access/remove", { user: "bob" }, { action: "access.revoke", target: "Data/bob" }],
 ];
 
 describe("audit entries for web changes", () => {
-  for (const [url, , fields, expected] of routes) {
+  for (const [url, fields, expected] of routes) {
     it(`${url} writes one entry`, async () => {
       await start(async (browser, { audit }) => {
         const page = await browser.post(url, { ...fields, revision: "4" });

@@ -29,10 +29,12 @@
 </table>
 </div>
 <p>Page <%= it.page %> of <%= it.pages %> (<%= it.total %> entries).</p>
+<% if (it.newer || it.older) { %>
 <nav aria-label="Pages">
 <ul>
 <% if (it.newer) { %><li><a href="<%= it.newer %>">Newer entries</a></li><% } %>
 <% if (it.older) { %><li><a href="<%= it.older %>">Older entries</a></li><% } %>
 </ul>
 </nav>
+<% } %>
 <% } %>
