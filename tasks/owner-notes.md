@@ -569,3 +569,4 @@ Open items for the owner:
 ## Task 06.7
 
 [note] Recorded, awaiting commit.
+- [note] 06.7: git push failed (access rights / remote); commit 293c8d4 stays local.
