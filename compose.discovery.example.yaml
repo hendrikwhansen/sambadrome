@@ -1,0 +1,21 @@
+# With network discovery: Windows, macOS and Linux find the server by themselves. Needs a Linux host.
+# The container is on the host's own network. Read "Network discovery" in the README first.
+services:
+  posh-samba:
+    image: ghcr.io/hendrikwhansen/posh-samba:edge   # use :1 once v1.0 is released
+    container_name: posh-samba
+    network_mode: host   # no published ports: posh-samba itself only listens on LAN_IP
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "Europe/Copenhagen"
+      LAN_IP: "${LAN_IP:?Set LAN_IP in .env to the host's LAN address}"
+      DISCOVERY: "all"   # or "wsd" (only Windows) or "mdns" (only macOS and Linux)
+      # SERVER_NAME: "nas"   # the name clients see. Left out, it is the host's name
+      WEBUI_PORT: "8445"   # the web UI, unencrypted. See the README for a reverse proxy with TLS
+      WEBUI_URL: "http://${LAN_IP}:8445"   # shown in the log, together with the setup token
+    volumes:
+      - ./config:/data/config
+      - ./samba-state:/var/lib/samba
+      - ./shares:/shares
+    restart: unless-stopped

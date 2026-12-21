@@ -4,7 +4,7 @@ A Docker image that runs Samba together with a small web UI for creating and man
 
 ## Status
 
-Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`posh-samba status`). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. The next step is in the [roadmap](VISION.md#roadmap).
+Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`posh-samba status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. The next step is in the [roadmap](VISION.md#roadmap).
 
 ## Documentation
 
@@ -106,7 +106,7 @@ It exits with 1 when `smbd` is not running or its status cannot be read. A faile
 
 The user name is `admin`. The password is set the first time the web UI is opened, with the setup token that the container writes to its log. A new token is written each time the container starts, until the password is set.
 
-- **Dashboard:** shows whether `smbd` runs, the Samba version, the connections and the open files. The status refreshes every 10 seconds and does not keep your login alive. When `smbd` is not running, the dashboard says so and the rest of the page still works.
+- **Dashboard:** shows whether `smbd` runs, the Samba version, the connections and the open files, and whether network discovery is on, with the server's name. The status refreshes every 10 seconds and does not keep your login alive. When `smbd` is not running, the dashboard says so and the rest of the page still works.
 - **Audit log:** every change to users, shares and access (also one that was rolled back), every login, failed login and logout, the setup (also a wrong setup token), a changed or refused admin password, and `reset-admin` are written to `./config/audit.log` as JSON Lines, and the page "Audit log" shows them, newest first, with a filter by action and target and 50 entries per page. When the file reaches `AUDIT_LOG_MAX_MB` it is moved to `audit.log.1`, and the older `audit.log.1` is deleted. Times are shown in `TZ`. Passwords and the setup token are never written. If an entry cannot be written, the change stays made and a warning is shown.
 - **Errors:** known errors from Samba are explained in plain words, with Samba's own text in a closed "Details" element. The original text is also in the container's log.
 - **Changed in the meantime:** if shares or users have been changed since a page was opened, in another tab or on the command line, the page refuses to save and asks you to load it again. Nothing is overwritten.
@@ -127,8 +127,11 @@ Set these in `environment:` in `compose.yaml`. An invalid value stops the contai
 | `TRUSTED_PROXY` | none | The address or network of the reverse proxy, such as `172.30.0.2`. Only requests from there are believed for the visitor's address and HTTPS. Left out, nothing is trusted. |
 | `SESSION_IDLE_MINUTES` | `60` | A login ends after this long without use. |
 | `SESSION_MAX_MINUTES` | `720` | A login ends this long after it began. |
-| `WEBUI_ADDRESS` | `0.0.0.0` | The address the web UI listens on inside the container. |
+| `WEBUI_ADDRESS` | `LAN_IP`, or `0.0.0.0` without it | The address the web UI listens on inside the container. |
 | `WEBUI_PORT` | `8080` | The port the web UI listens on inside the container. |
+| `LAN_IP` | none | The server's own IPv4 address on the LAN, for host networking. SMB and the web UI then only listen there. The container stops when it does not have the address. |
+| `DISCOVERY` | `off` | `all`, `wsd` (Windows), `mdns` (macOS and Linux) or `off`. Needs `LAN_IP`. See [Network discovery](#network-discovery). |
+| `SERVER_NAME` | the host's name | The name that discovery shows: 1–63 letters, digits and `-`. |
 | `AUDIT_LOG_MAX_MB` | `10` | The audit log is rotated at this size in MiB (1–1024). One old file, `audit.log.1`, is kept. |
 
 ### Reverse proxy with TLS
@@ -190,6 +193,89 @@ nas.example.com {
 - Caddy sends the visitor's address and HTTPS to posh-samba by itself.
 - `TRUSTED_PROXY` is the proxy's address. Without it, all visitors look like the proxy, so one of them can block the login for all, and the cookie is not marked `Secure`. Do not set it to a network where others than the proxy can connect.
 - The web UI must be at the root of its address, not under a path.
+
+**With host networking:** posh-samba is then the service from `compose.discovery.example.yaml`, with `WEBUI_PORT: "8445"` (the port used below), and has no `networks:`, and the proxy cannot use the name `posh-samba`. Give the network `web` a fixed gateway, set `WEBUI_ADDRESS: "172.30.0.1"` (that gateway) for posh-samba, use `reverse_proxy 172.30.0.1:8445` in the `Caddyfile`, and keep `TRUSTED_PROXY` as it is. The gateway must be written out, because Docker otherwise chooses another address from `ip_range` and the web UI cannot start. A network that already exists only gets the new gateway when it is created again: run `docker compose down` and then `docker compose up -d`. The network:
+
+```yaml
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24       # choose one that is not in use
+          ip_range: 172.30.0.128/25   # other containers get addresses from here
+          gateway: 172.30.0.1         # the same address as WEBUI_ADDRESS
+```
+
+The web UI is then only reachable from the host itself and its containers, and not on the LAN. The host's firewall must let the proxy in, for example `sudo ufw allow from 172.30.0.2 to 172.30.0.1 port 8445 proto tcp`.
+
+## Network discovery
+
+Discovery lets clients find the server without typing its address: Windows shows it under "Network" (WS-Discovery, with `wsdd`), and macOS and Linux show it too (mDNS/Bonjour, with Avahi). Only SMB, the name and the LAN address are announced, never shares or users. It is off by default, because it needs host networking, and that needs a Linux host. Docker Desktop does not work: its host network is a virtual machine where the computer's LAN address does not exist, so the container stops.
+
+To turn it on, use `compose.discovery.example.yaml` instead of `compose.example.yaml` (the volumes are the same), set `LAN_IP` in `.env` and run `docker compose up -d`. The dashboard and the container's log say under which name the server is announced.
+
+`DISCOVERY` has four values:
+
+- `all`: WS-Discovery and mDNS. The easiest choice.
+- `wsd`: WS-Discovery only, for Windows. `wsdd` only gives Windows the name, so Windows must find the address of the name itself, with mDNS, LLMNR or DNS. With `wsd` alone and a name that is not in DNS, the server can be shown and still not open.
+- `mdns`: mDNS only, for macOS and Linux.
+- `off`: nothing is announced.
+
+`SERVER_NAME` is the name that clients see. Left out, the first part of the host's name is used. The name must be unique on the network. With two servers of the same name, Avahi on the second one logs `Host name conflict for "nas.local", not established.`, and only the first one is found with mDNS. Windows shows both with the same name. Choose another name with `SERVER_NAME`.
+
+### What host networking means
+
+Docker does not publish ports with `network_mode: host`, so posh-samba keeps SMB and the web UI on `LAN_IP` itself. These ports are used:
+
+| Port | Used by | Listens on |
+|---|---|---|
+| TCP 445 | SMB | `LAN_IP` |
+| TCP `WEBUI_PORT` | The web UI | `LAN_IP`, or `WEBUI_ADDRESS` |
+| UDP 3702 | WS-Discovery (`wsd`, `all`) | `LAN_IP` and the multicast group `239.255.255.250` |
+| TCP 5357 | WS-Discovery (`wsd`, `all`) | `LAN_IP` |
+| UDP 5353 | mDNS (`mdns`, `all`) | Every address, but it only sends and answers on the LAN interface |
+
+`wsdd` also uses one random UDP port on `LAN_IP` for its own messages.
+
+The host's firewall now applies to these ports, unlike with published ports, which Docker lets past it. Open them for your network, for example with ufw and the network `192.168.1.0/24`:
+
+```sh
+sudo ufw allow from 192.168.1.0/24 to any port 445,5357,8445 proto tcp
+sudo ufw allow from 192.168.1.0/24 to any port 3702,5353 proto udp
+```
+
+### When the host already runs Avahi or wsdd
+
+Two daemons of the same kind on one host disturb each other, and SMB and the web UI are not affected:
+
+- When the host already runs Avahi, posh-samba's Avahi logs `*** WARNING: Detected another IPv4 mDNS stack running on this host.` The server may get another name or not be found.
+- When TCP 5357 is taken, `wsdd` logs an error that ends in `Address in use`, keeps running and is not found.
+
+Either stop the host's daemon, or leave that protocol out and let the host announce the server: `DISCOVERY: "wsd"` when the host runs Avahi, and `"mdns"` when it runs a WS-Discovery daemon. For Avahi, put this in `/etc/avahi/services/smb.service` on the host:
+
+```xml
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_smb._tcp</type>
+    <port>445</port>
+  </service>
+</service-group>
+```
+
+The log line `WARNING: No NSS support for mDNS detected` is harmless.
+
+### If the container stops
+
+With `LAN_IP`, the container stops at once, with an error in `docker logs posh-samba` that lists the addresses it does have, when `LAN_IP` does not exist in it. The reasons are:
+
+- `network_mode: host` is missing.
+- `LAN_IP` is not the host's own address.
+- The network was not ready yet after a reboot. Docker starts the container again by itself (`restart: unless-stopped`), and the log shows the error a few times.
+
+Do not pass `LAN_IP` to the container with the ordinary setup of `compose.example.yaml`, for example with `env_file: .env`: that setup has no host networking, so the container stops.
 
 ## Good to know
 

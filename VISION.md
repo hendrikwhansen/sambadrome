@@ -56,7 +56,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 | Shares | Create, edit (comment, visible/hidden, read-only), delete. Deleting removes only the definition, never data: that is always done by hand on the server. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
-| Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `posh-samba status`. |
+| Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `posh-samba status`. The dashboard also says whether network discovery is on, and the server's name. |
 | Administration | First-run wizard for the admin password, login and logout, change admin password, audit log of changes and logins. |
 
 ## Protocols and network discovery
@@ -66,8 +66,8 @@ posh-samba is an SMB server first. Other protocols are only added when they serv
 | Protocol | Status | Reason |
 |---|---|---|
 | SMB 2/3 | v1 | The core of the project. Works natively on Windows, macOS and Linux. |
-| WS-Discovery (`wsdd`) | Planned, opt-in | NetBIOS is disabled, so Windows does not show the server under "Network" without it. |
-| mDNS/Bonjour (Avahi) | Planned, opt-in | Lets macOS and Linux find the server. Also needed for Time Machine. |
+| WS-Discovery (`wsdd`) | v0.4, opt-in | NetBIOS is disabled, so Windows does not show the server under "Network" without it. |
+| mDNS/Bonjour (Avahi) | v0.4, opt-in | Lets macOS and Linux find the server. Also needed for Time Machine. |
 | SFTP | Maybe later | Secure and handy for Linux, macOS and scripts. Needs an extra port and its own password store, because Samba and SSH cannot share passwords. |
 | WebDAV | Maybe later | Works over HTTP and suits phones and apps without SMB. Most useful together with remote access, which is a non-goal in v1. |
 | NFS | Not planned | Needs the kernel NFS server and a privileged container, or the less common NFS-Ganesha. Breaks the least-privilege principle. |
@@ -77,12 +77,20 @@ posh-samba is an SMB server first. Other protocols are only added when they serv
 
 ### Network discovery and Docker networking
 
-Discovery uses multicast, which does not pass through Docker's default bridge network. It therefore needs `network_mode: host` (or macvlan), and is off by default.
+Discovery uses multicast, which does not pass through Docker's default bridge network. It therefore needs `network_mode: host`, which only works on a Linux host, and is off by default. Docker Desktop's host network is its virtual machine, where the computer's LAN address does not exist.
+
+Three environment variables control it:
+
+- `LAN_IP`: the server's own IPv4 address on the LAN, the same name and value as in `.env`. When it is set, `smbd` and the web UI listen only there, also with discovery off. `WEBUI_ADDRESS` still wins for the web UI.
+- `DISCOVERY`: `off` (default), `all`, `wsd` or `mdns`. The protocols can be chosen one by one, because many Linux hosts already run Avahi and two of them disturb each other. It needs `LAN_IP`.
+- `SERVER_NAME`: the name that is announced, 1–63 letters, digits and `-`, not starting or ending with `-`. Left out, the first part of the host name is used.
+
+The container stops at once, with an error in its log, when a value is invalid, when discovery is on without `LAN_IP`, or when `LAN_IP` is not on any interface in the container. The error mentions `network_mode: host`. If the address is not ready yet after a reboot, Docker's `restart: unless-stopped` tries again. Only SMB, the name and the LAN address are announced, never shares or users.
 
 | Mode | Discovery | How ports are kept on the LAN |
 |---|---|---|
 | Bridge (default) | Off | Docker publishes the ports on the LAN address only (`${LAN_IP}:445:445`). |
-| Host network (opt-in) | On | Docker cannot restrict host-network ports, so posh-samba does it itself: `smbd` gets `interfaces = <LAN interface>` and `bind interfaces only = yes`, and the web UI listens only on the LAN address. |
+| Host network (opt-in) | On | Docker cannot restrict host-network ports, so posh-samba does it itself: `smbd` gets `interfaces = <LAN address>` and `bind interfaces only = yes`, and the web UI listens only on the LAN address. `wsdd` listens on the LAN address and its multicast group. Avahi announces and answers only on the LAN interface, but its socket is on every address. |
 
 Enabling discovery is a deliberate choice that the documentation explains, including what it means for which interfaces the services listen on.
 
@@ -109,7 +117,7 @@ flowchart LR
 
 ### Components
 
-- **s6-overlay** starts and supervises `smbd` and `webui`, and runs an init step before the two services start.
+- **s6-overlay** starts and supervises `smbd` and `webui`, and runs an init step before the two services start. When discovery is on, it also starts `wsdd` and `avahi-daemon`. With discovery off they are left out completely, with no supervisor process either: the stage 2 hook (`stage2-hook`) only adds the services that `DISCOVERY` asks for.
 - **webui** (Node.js) handles HTTP, login, validation and templates. It writes `config.json`, generates a candidate `smb.conf` and calls `smbctl`. It runs as the user `webui`.
 - **smbctl** is a small shell script with a few subcommands. It is the only thing `webui` may run with `sudo`:
   - `user-add <name>` – creates a Linux user without login and a Samba user. The password is read from stdin.
@@ -157,11 +165,12 @@ Samba keeps the old access on an open connection, so posh-samba closes it. Clien
 ### At startup
 
 1. `init-samba` creates `shareowner` with `PUID`/`PGID` (default 1000) and the folders Samba needs, and sets the owner of `/data/config`.
-2. As `webui`, `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
-3. As `webui`, `smb.conf` is generated from `config.json` and installed with `smbctl apply`.
-4. `smbd` and `webui` start.
+2. The settings are checked. With `LAN_IP`, the address must exist in the container. `init-samba` writes the checked address, the server name and Avahi's configuration to `/run/posh-samba-network`, where only root can change them.
+3. As `webui`, `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
+4. As `webui`, `smb.conf` is generated from `config.json` and installed with `smbctl apply`.
+5. `smbd` and `webui` start, and `wsdd` and `avahi-daemon` when `DISCOVERY` asks for them.
 
-If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` is invalid, the container stops with an error in its log.
+If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` or `LAN_IP` is invalid, the container stops with an error in its log.
 
 ### Command line
 
@@ -309,17 +318,20 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── Dockerfile
 ├── .dockerignore                # allowlist for the build context
 ├── compose.example.yaml
+├── compose.discovery.example.yaml   # host networking with network discovery
 ├── .env.example
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
 ├── .github/workflows/           # ci.yml, release.yml
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # no shares; replaced at startup
+│   ├── etc/avahi/services/      # smb.service: the only service Avahi announces
 │   ├── etc/s6-overlay/s6-rc.d/
 │   │   ├── init-samba/          # startup: sync-users + generate smb.conf
 │   │   ├── smbd/
 │   │   └── webui/
+│   ├── etc/s6-overlay/discovery/   # wsdd and avahi: only added to s6 when DISCOVERY asks for them
 │   ├── etc/s6-overlay/user-bundles.d/user/contents.d/   # services started at boot
-│   ├── etc/s6-overlay/scripts/  # the init-samba script
+│   ├── etc/s6-overlay/scripts/  # the init-samba script and stage2-hook
 │   ├── etc/sudoers.d/webui
 │   └── usr/local/bin/
 │       ├── smbctl
@@ -333,6 +345,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── cli.ts                   # the posh-samba command
 │   ├── cli/                     # argument parsing, password input and text output
 │   ├── startup.ts               # run by init-samba
+│   ├── startup-network.ts       # checks LAN_IP, DISCOVERY and SERVER_NAME at startup
+│   ├── network.ts               # LAN address, server name and discovery settings
 │   ├── errors.ts                # errors shown to the administrator
 │   ├── time.ts                  # times shown in the container's time zone
 │   ├── audit/                   # the audit log file and its entries
@@ -397,12 +411,12 @@ posh-samba serves plain HTTP. The LAN port in `compose.example.yaml` is the defa
 
 ## Security
 
-- **Network:** Bind port 445 and the web UI to the host's LAN address only. Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
+- **Network:** Bind port 445 and the web UI to the host's LAN address only. With published ports, Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. With host networking, posh-samba does the binding itself (`LAN_IP`). Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
 - **Web UI access:** login, the first-run wizard with a setup token, sessions and password reset are described under [Authentication](#authentication).
 - **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks, `%`, `"` or `\`, which Samba would interpret. Share paths are restricted in the same way. This makes it impossible to inject lines into `smb.conf`.
 - **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
 - **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers.
-- **Host networking:** when discovery is enabled, Docker no longer limits which interfaces the ports are on. posh-samba then binds `smbd` and the web UI to the LAN interface itself (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
+- **Host networking:** Docker no longer limits which interfaces the ports are on. With `LAN_IP`, posh-samba binds `smbd` and the web UI to that address itself, and the host's firewall applies to the ports, unlike with published ports. `smbctl apply` demands the address that `init-samba` has checked, so the web UI cannot change the binding. `wsdd` runs as the user `wsdd`, and Avahi drops root by itself. Avahi's socket is on every address, but it only answers on the LAN interface (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
 - **Audit log:** who did what and when, but never passwords.
   - **Format:** JSON Lines in `/data/config/audit.log` (mode `0640`, owner and mode put back by `init-samba` at every start). Fields: `time` (UTC, ISO 8601), `actor` (`admin` or `cli`), `source` (`web` or `cli`), `address` (web only), `action`, `target`, `level`, `result`, `error` and `original` (Samba's own error text).
   - **Logged:** every change to users, shares and access that reached Samba, also one that was rolled back, and login, failed login, logout, setup, a wrong setup token, a changed or refused admin password and `reset-admin`. Not logged: changes refused before Samba, and attempts refused by the rate limit or before the password or token was compared.
@@ -435,6 +449,8 @@ services:
 ```
 
 Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge` tag, which follows `main`. It switches to `:1` with the v1.0 release (epic 08).
+
+With network discovery, use `compose.discovery.example.yaml` instead: it has `network_mode: host`, no `ports:`, and `LAN_IP`, `DISCOVERY` and optionally `SERVER_NAME`. The README's section [Network discovery](README.md#network-discovery) explains the ports, the firewall, a host that already runs Avahi or `wsdd`, and the reverse proxy.
 
 `LAN_IP` is set in `.env` to the host's LAN address, for example `192.168.1.10`. After the first `docker compose up -d`, open the web UI and complete the wizard with the setup token from `docker logs posh-samba`. `docker compose` refuses to start without `LAN_IP`, so that the ports are never published on every address of the host. With a reverse proxy and TLS, the web UI has no port of its own and `TRUSTED_PROXY` names the proxy: the [README](README.md#reverse-proxy-with-tls) has an example with Caddy.
 
@@ -478,5 +494,4 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 
 - Should the image be able to serve TLS itself (for example with a self-signed certificate), or always rely on a reverse proxy?
 - Should the image also be mirrored to Docker Hub from v1.0, or only later?
-- For discovery: host networking or macvlan as the documented setup? Macvlan gives the container its own LAN address, but the host itself cannot reach it without extra setup.
 - If SFTP is added: how should SSH passwords be stored alongside Samba's, and should users get SSH keys instead?

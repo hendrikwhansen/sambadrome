@@ -15,9 +15,9 @@ Make posh-samba safe to recommend to others before v1.0. The container gets as f
 ## Scope
 
 - **Container privileges:**
-  - Find the smallest set of Linux capabilities that `smbd`, s6-overlay and `smbctl` need.
+  - Find the smallest set of Linux capabilities that `smbd`, s6-overlay and `smbctl` need. Avahi starts as root and needs to change user and chroot.
   - Document `cap_drop: [ALL]` with the needed `cap_add` in `compose.example.yaml`.
-  - Find out whether the root filesystem can be read-only with `tmpfs` where Samba and s6 need to write.
+  - Find out whether the root filesystem can be read-only with `tmpfs` where Samba and s6 need to write. `init-samba` writes to `/etc/passwd`, `/etc/group`, `/etc/shadow` and `/etc/avahi/hosts`, and `stage2-hook` writes under `/etc/s6-overlay`.
 - **The privilege boundary:**
   - Review `smbctl` and the sudoers rule.
   - Decide whether `sudo` stays. Docker's `no-new-privileges` option blocks `sudo`, so the alternative is a small root process under s6 that `webui` talks to over a Unix socket (see the question below).
@@ -28,7 +28,7 @@ Make posh-samba safe to recommend to others before v1.0. The container gets as f
   - Rejected configuration and rollback.
   - Setup mode and `reset-admin`.
   - Read-only users.
-- **`HEALTHCHECK`** in the Dockerfile that checks both `smbd` and the web UI.
+- **`HEALTHCHECK`** in the Dockerfile that checks both `smbd` and the web UI. It must ask the web UI on the address it listens on, because with `LAN_IP` that is not `127.0.0.1`.
 - **Clean shutdown:** check that `docker stop` and `docker compose down` stop `smbd` cleanly and that the container exits with code 0. In epic 01, s6-rc stopped `smbd` cleanly, but on Docker 29 a plain `docker stop` reported exit code 137, while `docker stop -t 10` and `docker kill -s TERM` reported 0. Find the cause, and fix it if it comes from the image.
 - **Dependency and image scanning in CI:** `npm audit` for production dependencies and a scan of the image for known vulnerabilities. Severe findings fail the build.
 - **Threat model** in `docs/security.md`: what posh-samba protects, against whom, and what it expects of the network and the reverse proxy.

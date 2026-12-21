@@ -171,8 +171,8 @@ Open items for the owner:
 | 06.2 | done | 8a8855b | 1 |
 | 06.3 | done | 8a77797 | 1 |
 | 06.4 | done | 065a2ed | 1 |
-| 06.5 | in progress |  |  |
-| 06.6 | pending |  |  |
+| 06.5 | done | a8ef577 | 1 |
+| 06.6 | in progress |  |  |
 
 ## Orchestration
 
@@ -532,4 +532,12 @@ Open items for the owner:
 
 ## Task 06.5
 
+[note] Recorded, awaiting commit.
+- [note] 06.5: git push failed (no remote configured); commit stays local.
+
+## Task 06.6
+
+[note] Documentation only. Lint, typecheck, unit tests (637 passed, 1 skipped), image build, smoke test and integration tests (200 passed) pass. The compose example passes `docker compose config --quiet` with LAN_IP and fails without it. The epic item for the check by hand and for CI stay open, as the task says.
+[note] Epic 06 "Done when" items were ticked except the check by hand and CI; the epic front matter `status` was left as it was.
+[open low] F3: The host networking paragraph says to keep `TRUSTED_PROXY` as it is, but `compose.discovery.example.yaml` has none, and its `WEBUI_URL` does not fit a proxy (README.md)
 [note] Recorded, awaiting commit.

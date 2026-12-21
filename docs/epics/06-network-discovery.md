@@ -69,26 +69,26 @@ Tried in containers with Alpine 3.25 while writing this epic:
 
 ## Done when
 
-- [ ] With discovery off and no LAN address set, the image behaves as before, with the same ports and no extra processes.
-- [ ] With a LAN address set, `smbd` and the web UI listen only on that address, also after a change from the web UI or the CLI.
-- [ ] With discovery on, `wsdd` listens only on the LAN address and its multicast group, and Avahi announces and answers only on the LAN interface.
-- [ ] With discovery on and host networking, the server appears under "Network" in Windows and in Finder on macOS, and opening it there leads to the shares. This is checked by hand.
-- [ ] The container refuses to start, and says why, when discovery is on without a LAN address or the LAN address does not exist in the container.
-- [ ] `smbctl apply` still refuses every `[global]` line that posh-samba does not write itself.
-- [ ] The image builds for `linux/amd64` and `linux/arm64` with both daemons, and `THIRD_PARTY_NOTICES.md` lists them.
-- [ ] VISION.md, the README and CLAUDE.md describe discovery, host networking and the new environment variables.
-- [ ] Tests pass in CI.
+- [x] With discovery off and no LAN address set, the image behaves as before, with the same ports and no extra processes.
+- [x] With a LAN address set, `smbd` and the web UI listen only on that address, also after a change from the web UI or the CLI.
+- [x] With discovery on, `wsdd` listens only on the LAN address and its multicast group, and Avahi announces and answers only on the LAN interface.
+- [ ] With discovery on and host networking, the server appears under "Network" in Windows and in Finder on macOS, and opening it there leads to the shares. This is checked by hand. (Not checked yet. The steps are in tasks/06.6-documentation.md.)
+- [x] The container refuses to start, and says why, when discovery is on without a LAN address or the LAN address does not exist in the container.
+- [x] `smbctl apply` still refuses every `[global]` line that posh-samba does not write itself.
+- [x] The image builds for `linux/amd64` and `linux/arm64` with both daemons, and `THIRD_PARTY_NOTICES.md` lists them.
+- [x] VISION.md, the README and CLAUDE.md describe discovery, host networking and the new environment variables.
+- [ ] Tests pass in CI. (Passes locally. CI has not run yet.)
 
 ## Questions to settle when planning
 
 - Which WS-Discovery daemon: settled, `wsdd` from Alpine. It stays on the LAN address, and Alpine maintains the package. The price is Python, which makes the image about 38 MB larger for everyone, also with discovery off.
-- Host networking or macvlan as the documented setup? This is an open question in VISION.md. (Recommendation: host networking, because with macvlan the host itself cannot reach the server without extra setup. The startup check only looks for the address in the container, so macvlan is not blocked.)
-- Is the LAN given as an address or as an interface name? (Recommendation: an IPv4 address in the variable `LAN_IP`, the same name as in `.env`. posh-samba finds the interface for Avahi. IPv6 is not supported at first.)
-- One switch, or one per protocol? Some hosts already run Avahi. (Recommendation: one variable, `DISCOVERY`, with the values `off`, `all`, `wsd` and `mdns`.)
-- Which name is announced? (Recommendation: the host name, which with host networking is the host's own, and an optional variable to choose another one. The name is validated, because it ends up in Avahi's configuration.)
+- Host networking or macvlan: settled, host networking. With macvlan the host itself cannot reach the server without extra setup, so macvlan is not documented as a setup.
+- The LAN as an address or an interface name: settled, an IPv4 address in the variable `LAN_IP`, the same name as in `.env`. posh-samba finds the interface for Avahi. IPv6 is not supported.
+- One switch or one per protocol: settled, one variable, `DISCOVERY`, with the values `off`, `all`, `wsd` and `mdns`, because some hosts already run Avahi.
+- The announced name: settled, the host name, which with host networking is the host's own, or the optional `SERVER_NAME`. The name is validated, because it ends up in Avahi's configuration.
 - How `smbctl` knows the right LAN address: settled, `init-samba` writes the checked address to `/run/posh-samba-network/lan-address`, which only root can change, and `smbctl apply` demands exactly that address. Without the file it refuses both lines.
-- How are the services left out when discovery is off? (Recommendation: decide it before s6-rc builds its list of services, with s6-overlay's `S6_STAGE2_HOOK`, so that no supervisor process is left either. To be tried first.)
-- What happens if the LAN address is not ready yet when the host starts? (Recommendation: the container stops, and Docker's `restart: unless-stopped` tries again.)
+- How the services are left out when discovery is off: settled, `S6_STAGE2_HOOK` decides it before s6-rc builds its list of services, so that no supervisor process is left either.
+- An address that is not ready when the host starts: settled, the container stops at once, and Docker's `restart: unless-stopped` starts it again.
 - Discovery on the dashboard: settled, one line with the name, the address and the protocols, or that discovery is off. It comes from the settings and does not say whether other machines find the server. The line in the container's log at startup is still written.
 
 ## References
