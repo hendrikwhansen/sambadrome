@@ -38,6 +38,7 @@ describe("readSettings", () => {
       address: "0.0.0.0",
       port: 8080,
       lanAddress: undefined,
+      discovery: undefined,
       sessionIdleMinutes: 60,
       sessionMaxMinutes: 720,
       trustedProxy: undefined,
@@ -58,6 +59,7 @@ describe("readSettings", () => {
         address: "0.0.0.0",
         port: 8080,
         lanAddress: undefined,
+        discovery: undefined,
         sessionIdleMinutes: 60,
         sessionMaxMinutes: 720,
         trustedProxy: undefined,
@@ -180,6 +182,71 @@ describe("LAN_IP", () => {
   ]) {
     it(`refuses '${bad}'`, () => {
       assert.throws(() => readSettings({ LAN_IP: bad }), /LAN_IP/);
+    });
+  }
+});
+
+describe("DISCOVERY", () => {
+  const lan = { LAN_IP: "192.168.1.10" };
+
+  it("is off by default, for an empty value and for off", () => {
+    for (const env of [{}, { DISCOVERY: "" }, { DISCOVERY: "off" }, { ...lan, DISCOVERY: "off" }]) {
+      assert.equal(readSettings(env, "nas").discovery, undefined);
+    }
+  });
+
+  it("ignores an unusable SERVER_NAME or host name when it is off", () => {
+    assert.equal(readSettings({ SERVER_NAME: "a_b" }, "my_nas").discovery, undefined);
+    assert.equal(readSettings({ DISCOVERY: "off", SERVER_NAME: "-a" }, "").discovery, undefined);
+  });
+
+  it("turns WS-Discovery on with LAN_IP", () => {
+    assert.deepEqual(readSettings({ ...lan, DISCOVERY: "wsd" }, "nas").discovery, {
+      name: "nas",
+      protocols: ["wsd"],
+    });
+  });
+
+  for (const bad of ["true", "WSD", "1", "constructor"]) {
+    it(`refuses '${bad}'`, () => {
+      assert.throws(
+        () => readSettings({ ...lan, DISCOVERY: bad }, "nas"),
+        /DISCOVERY must be one of/,
+      );
+    });
+  }
+
+  it("needs LAN_IP", () => {
+    assert.throws(() => readSettings({ DISCOVERY: "wsd" }, "nas"), /DISCOVERY needs LAN_IP/);
+  });
+});
+
+describe("SERVER_NAME", () => {
+  const env = { LAN_IP: "192.168.1.10", DISCOVERY: "wsd" };
+  const name = (extra: Record<string, string>, hostName: string) =>
+    readSettings({ ...env, ...extra }, hostName).discovery?.name;
+
+  it("uses the part of the host name before the first dot", () => {
+    assert.equal(name({}, "nas.example.com"), "nas");
+  });
+
+  it("prefers SERVER_NAME and keeps its case", () => {
+    assert.equal(name({ SERVER_NAME: "Test-NAS" }, "nas"), "Test-NAS");
+  });
+
+  it("accepts 63 characters", () => {
+    assert.equal(name({ SERVER_NAME: "a".repeat(63) }, "nas"), "a".repeat(63));
+  });
+
+  for (const bad of ["a".repeat(64), "a.b", "-a", "a-", "a_b", "a b", "abc\ndef"]) {
+    it(`refuses SERVER_NAME ${JSON.stringify(bad)}`, () => {
+      assert.throws(() => name({ SERVER_NAME: bad }, "nas"), /SERVER_NAME must be/);
+    });
+  }
+
+  for (const hostName of ["my_nas", ""]) {
+    it(`asks for SERVER_NAME when the host name is ${JSON.stringify(hostName)}`, () => {
+      assert.throws(() => name({}, hostName), /host name .* Set SERVER_NAME/);
     });
   }
 });

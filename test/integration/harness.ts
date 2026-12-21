@@ -1,5 +1,6 @@
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -171,6 +172,15 @@ export class LanStack extends Stack {
       .map(([protocol, , , address = ""]) => `${protocol} ${address}`)
       .filter((line) => !line.includes(" 127.0.0.11:")) // Docker's own DNS server
       .sort();
+  }
+
+  /** Runs probe.ts on another machine: "neighbour" is on the LAN, "stranger" on the other network. */
+  async probe(from: "neighbour" | "stranger", ...args: string[]): Promise<string[]> {
+    const script = await readFile(join(import.meta.dirname, "probe.ts"), "utf8");
+    const node = ["node", "--input-type=module-typescript", "-", ...args];
+    const result = await this.compose(["exec", "-T", from, ...node], script);
+    if (result.code !== 0) throw new Error(result.stderr);
+    return JSON.parse(result.stdout);
   }
 }
 

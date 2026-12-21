@@ -2,13 +2,14 @@
 import { stat } from "node:fs/promises";
 import { ConfigError, ConfigStore } from "./config/store.ts";
 import { detailOf } from "./errors.ts";
+import { protocolNames } from "./network.ts";
 import { renderSmbConf } from "./samba/smb-conf.ts";
 import { Smbctl } from "./samba/smbctl.ts";
 import { readSettings } from "./settings.ts";
 
 async function main(): Promise<void> {
   // Read here, so that a wrong value stops the container instead of only the web UI.
-  const { lanAddress } = readSettings(process.env);
+  const { lanAddress, discovery } = readSettings(process.env);
   const store = new ConfigStore("/data/config");
   const smbctl = new Smbctl();
   const config = await store.loadOrCreate();
@@ -30,6 +31,11 @@ async function main(): Promise<void> {
   console.log(
     `posh-samba: configuration loaded (shares: ${config.shares.length}, users: ${config.users.length})`,
   );
+  if (discovery !== undefined) {
+    console.log(
+      `posh-samba: network discovery is on: the server announces itself as ${discovery.name} with ${protocolNames(discovery.protocols)}`,
+    );
+  }
 }
 
 try {

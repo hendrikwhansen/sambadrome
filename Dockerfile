@@ -16,7 +16,7 @@ LABEL org.opencontainers.image.title="posh-samba" \
       org.opencontainers.image.licenses="MIT"
 
 # s6-overlay comes from Alpine's package. It has no /command/execlineb, so s6 scripts use #!/bin/sh.
-RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay sudo tzdata
+RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay sudo tzdata wsdd
 
 # webui runs the Node.js code. smbusers holds the Linux accounts that smbctl creates for SMB users.
 RUN addgroup -g 64000 webui \
@@ -33,9 +33,13 @@ RUN chmod -R a=rX,u+w /app \
       /etc/s6-overlay/s6-rc.d/*/type \
       /etc/s6-overlay/s6-rc.d/init-samba/up \
       /etc/s6-overlay/s6-rc.d/*/dependencies.d/init-samba \
+      /etc/s6-overlay/discovery/*/type \
+      /etc/s6-overlay/discovery/*/dependencies.d/init-samba \
       /etc/s6-overlay/user-bundles.d/user/contents.d/* \
  && chmod 0755 /etc/s6-overlay/s6-rc.d/*/run \
+      /etc/s6-overlay/discovery/*/run \
       /etc/s6-overlay/scripts/init-samba \
+      /etc/s6-overlay/scripts/stage2-hook \
       /usr/local/bin/smbctl \
       /usr/local/bin/posh-samba \
       /usr/local/bin/reset-admin \
@@ -43,6 +47,8 @@ RUN chmod -R a=rX,u+w /app \
 
 # Stop the container if a service or init step fails to start.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2
+# Adds the services for network discovery when DISCOVERY is on.
+ENV S6_STAGE2_HOOK=/etc/s6-overlay/scripts/stage2-hook
 
 EXPOSE 445 8080
 ENTRYPOINT ["/init"]

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { emptyConfig } from "../../src/config/schema.ts";
@@ -167,4 +167,21 @@ test("init-samba writes the LAN address where smbctl reads it", () => {
   const path = "/run/posh-samba-network/lan-address";
   assert.ok(read("rootfs/etc/s6-overlay/scripts/init-samba").includes(path));
   assert.ok(read("rootfs/usr/local/bin/smbctl").includes(path));
+});
+
+test("wsdd runs without root, and is not in the services that always start", () => {
+  const run = read("rootfs/etc/s6-overlay/discovery/wsdd/run");
+  assert.ok(run.startsWith("#!/bin/sh"));
+  assert.ok(run.includes("s6-setuidgid wsdd"));
+  assert.equal(read("rootfs/etc/s6-overlay/discovery/wsdd/type").trim(), "longrun");
+  assert.equal(read("rootfs/etc/s6-overlay/discovery/wsdd/dependencies.d/init-samba"), "");
+  assert.ok(!existsSync(join(root, "rootfs/etc/s6-overlay/s6-rc.d/wsdd")));
+  assert.ok(!existsSync(join(root, "rootfs/etc/s6-overlay/user-bundles.d/user/contents.d/wsdd")));
+});
+
+test("the stage2 hook adds the discovery services", () => {
+  assert.ok(
+    read("rootfs/etc/s6-overlay/scripts/stage2-hook").startsWith("#!/command/with-contenv sh"),
+  );
+  assert.ok(dockerfile.includes("ENV S6_STAGE2_HOOK=/etc/s6-overlay/scripts/stage2-hook"));
 });

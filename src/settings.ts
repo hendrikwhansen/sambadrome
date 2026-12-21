@@ -1,4 +1,15 @@
 import { isIP, isIPv4 } from "node:net";
+import { hostname } from "node:os";
+
+/** The ways clients can find the server: WS-Discovery for Windows, mDNS for macOS and Linux. */
+export type Protocol = "wsd" | "mdns";
+
+export interface Discovery {
+  /** The name the server is announced as. */
+  name: string;
+  /** At least one. */
+  protocols: readonly Protocol[];
+}
 
 /** The web UI's settings, from the container's environment variables. */
 export interface Settings {
@@ -7,6 +18,8 @@ export interface Settings {
   port: number;
   /** The only address that smbd listens on, and the web UI too unless WEBUI_ADDRESS is set. */
   lanAddress: string | undefined;
+  /** How the server announces itself on the LAN. Undefined when discovery is off. */
+  discovery: Discovery | undefined;
   /** A session ends after this long without a request. */
   sessionIdleMinutes: number;
   /** A session ends this long after the login, also when it is in use. */
@@ -53,6 +66,38 @@ export function lanAddress(env: Environment): string | undefined {
   );
 }
 
+/** The values of DISCOVERY that turn it on. The stage2-hook script has the same list. */
+const DISCOVERY: Readonly<Record<string, readonly Protocol[]>> = {
+  wsd: ["wsd"],
+};
+
+/** The name becomes a DNS name, and it is written to the configuration of the discovery services. */
+function serverName(env: Environment, hostName: string): string {
+  const name = env.SERVER_NAME || (hostName.split(".", 1)[0] ?? "");
+  if (/^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(name)) return name;
+  const rule = "1 to 63 letters, digits and '-', without '-' first or last";
+  throw new Error(
+    env.SERVER_NAME
+      ? `SERVER_NAME must be ${rule}, not '${name}'`
+      : `the host name '${hostName}' cannot be announced on the network. Set SERVER_NAME to a name of ${rule}`,
+  );
+}
+
+function discovery(env: Environment, hostName: string): Discovery | undefined {
+  const text = env.DISCOVERY || "off";
+  if (text === "off") return undefined;
+  const protocols = Object.hasOwn(DISCOVERY, text) ? DISCOVERY[text] : undefined;
+  if (protocols === undefined) {
+    throw new Error(
+      `DISCOVERY must be one of off, ${Object.keys(DISCOVERY).join(", ")}, not '${text}'`,
+    );
+  }
+  if (lanAddress(env) === undefined) {
+    throw new Error("DISCOVERY needs LAN_IP: the server's own IPv4 address on the LAN");
+  }
+  return { name: serverName(env, hostName), protocols };
+}
+
 function listenAddress(env: Environment): string {
   const address = env.WEBUI_ADDRESS || lanAddress(env) || "0.0.0.0";
   if (isIP(address) !== 0) return address;
@@ -88,12 +133,13 @@ function webuiUrl(env: Environment): string | undefined {
 }
 
 /** Throws on the first value that cannot be used. An empty value means the default. */
-export function readSettings(env: Environment): Settings {
+export function readSettings(env: Environment, hostName: string = hostname()): Settings {
   return {
     address: listenAddress(env),
     // Ports below 1024 may need root, which the web UI does not have.
     port: wholeNumber(env, "WEBUI_PORT", { min: 1024, max: 65535, standard: 8080 }),
     lanAddress: lanAddress(env),
+    discovery: discovery(env, hostName),
     sessionIdleMinutes: wholeNumber(env, "SESSION_IDLE_MINUTES", {
       min: 1,
       max: THIRTY_DAYS,

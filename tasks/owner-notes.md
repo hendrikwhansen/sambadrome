@@ -168,8 +168,8 @@ Open items for the owner:
 | 05.8 | done | bb09a32 | 2 |
 | 05.9 | done | e81d4b8 | 2 |
 | 06.1 | done | b19bcd7 | 1 |
-| 06.2 | in progress |  |  |
-| 06.3 | pending |  |  |
+| 06.2 | done | 8a8855b | 1 |
+| 06.3 | in progress |  |  |
 | 06.4 | pending |  |  |
 | 06.5 | pending |  |  |
 | 06.6 | pending |  |  |
@@ -511,4 +511,13 @@ Open items for the owner:
 ## Task 06.2
 
 [open low] F1: the comment above `readSettings` is no longer true, because `init-samba` already stops the container on a wrong value (src/startup.ts)
+[note] Recorded, awaiting commit.
+- [note] 06.2: git push failed (no remote or access); commit is local.
+
+## Task 06.3
+
+[note] Implemented as planned with the given code. Lint, typecheck, unit tests (630 passed, 1 skipped on Windows), image build, smoke test on amd64 and arm64, and integration tests (195 passed) pass. ShellCheck (`-s sh`) on init-samba, stage2-hook and wsdd/run: no findings.
+[note] `init-samba` (runs as root) was extended: it reads an optional third word and writes `/run/posh-samba-network/server-name`. `smbctl` and the sudoers rule were not changed.
+[note] Step 9 of the plan stages `rootfs/etc/s6-overlay` with `git add` and sets the executable bit; that was done and is the only staging.
+[open low] F1: no test checks the startup log line "network discovery is on: ..." (test/integration/discovery.test.ts)
 [note] Recorded, awaiting commit.

@@ -109,4 +109,10 @@ docker logs "$container" 2>&1 | grep -E '^posh-samba: setup token: [0-9a-f]{32}$
   fail "the setup token is not in the log"
 echo "ok: the web UI is in setup mode"
 
+# 10. discovery is off by default, and the daemons are in the image
+docker exec "$container" ls /run/service | grep -q wsdd &&
+  fail "wsdd runs although DISCOVERY is not set"
+docker exec "$container" wsdd --version >/dev/null 2>&1 || fail "wsdd does not start in the image"
+echo "ok: discovery is off by default, and its daemons are in the image"
+
 echo "Smoke test passed: $image"

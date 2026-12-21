@@ -7,6 +7,8 @@ services:
       PUID: "1234"
       PGID: "100"
       LAN_IP: ${TEST_LAN_IP}
+      DISCOVERY: ${TEST_DISCOVERY:-}
+      SERVER_NAME: ${TEST_SERVER_NAME:-}
     volumes:
       - { type: volume, source: config, target: /data/config, volume: { nocopy: true } }
       - { type: volume, source: state, target: /var/lib/samba, volume: { nocopy: true } }
@@ -23,6 +25,17 @@ services:
       - shares:/shares
     networks:
       - lan
+  # Other machines on the two networks. They use Node.js from the image to look for the server.
+  neighbour: &neighbour
+    image: ${POSH_SAMBA_IMAGE:-posh-samba:dev}
+    init: true
+    entrypoint: ["sleep", "infinity"]
+    networks:
+      - lan
+  stranger:
+    <<: *neighbour
+    networks:
+      - other
 networks:
   lan:
     ipam:

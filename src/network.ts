@@ -1,4 +1,5 @@
 import type { NetworkInterfaceInfo } from "node:os";
+import type { Protocol } from "./settings.ts";
 
 /** What os.networkInterfaces() returns: the addresses of every interface that is up. */
 export type Interfaces = Readonly<Record<string, readonly NetworkInterfaceInfo[] | undefined>>;
@@ -18,4 +19,14 @@ export function interfaceOf(address: string, interfaces: Interfaces): string {
   throw new Error(
     `LAN_IP is ${address}, but the container does not have that address. It has: ${found.join(", ") || "none"}. LAN_IP needs network_mode: host in compose.yaml and the host's own LAN address`,
   );
+}
+
+const PROTOCOL_NAMES: Readonly<Record<Protocol, string>> = {
+  wsd: "WS-Discovery (Windows)",
+  mdns: "mDNS (macOS and Linux)",
+};
+
+/** The protocols as text, such as "WS-Discovery (Windows) and mDNS (macOS and Linux)". */
+export function protocolNames(protocols: readonly Protocol[]): string {
+  return protocols.map((protocol) => PROTOCOL_NAMES[protocol]).join(" and ");
 }

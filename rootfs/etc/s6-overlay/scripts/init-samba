@@ -67,11 +67,16 @@ rm -rf /run/posh-samba-network
 install -d -m 0755 /run/posh-samba-network
 network="$(s6-setuidgid webui node /app/src/startup-network.ts)" || exit 1
 if [ -n "$network" ]; then
-  read -r address interface <<END
+  read -r address interface name <<END
 $network
 END
   case "$address" in '' | *[!0-9.]*) fail "unexpected LAN address '$address'" ;; esac
   echo "$address" >/run/posh-samba-network/lan-address
+  case "$name" in
+    '') ;; # discovery is off
+    *[!A-Za-z0-9-]*) fail "unexpected server name '$name'" ;;
+    *) echo "$name" >/run/posh-samba-network/server-name ;;
+  esac
   echo "posh-samba: SMB only listens on $address (interface $interface)"
 fi
 

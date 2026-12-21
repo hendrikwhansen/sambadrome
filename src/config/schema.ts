@@ -36,6 +36,7 @@ export const RESERVED_USER_NAMES: readonly string[] = [
   "guest",
   "nobody",
   "catchlog",
+  "wsdd",
   "webui",
   "shareowner",
 ];

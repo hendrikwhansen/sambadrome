@@ -94,6 +94,8 @@ describe("invalid settings", () => {
       "LAN_IP=192.168.1.10",
       "LAN_IP is 192\\.168\\.1\\.10.*network_mode: host",
     ],
+    ["DISCOVERY=true", "DISCOVERY=true", "DISCOVERY must be one of"],
+    ["discovery without LAN_IP", "DISCOVERY=wsd", "DISCOVERY needs LAN_IP"],
   ];
   for (const [name, setting, variable] of cases) {
     it(`refuses ${name}`, async () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { NetworkInterfaceInfo } from "node:os";
 import { describe, it } from "node:test";
-import { type Interfaces, interfaceOf } from "../../src/network.ts";
+import { type Interfaces, interfaceOf, protocolNames } from "../../src/network.ts";
 
 function info(address: string, family: "IPv4" | "IPv6" = "IPv4", internal = false) {
   return { address, family, internal } as NetworkInterfaceInfo;
@@ -48,5 +48,18 @@ describe("interfaceOf", () => {
 
   it("says none when there is no address", () => {
     assert.throws(() => interfaceOf("192.168.1.10", {}), /It has: none\./);
+  });
+});
+
+describe("protocolNames", () => {
+  it("names one protocol", () => {
+    assert.equal(protocolNames(["wsd"]), "WS-Discovery (Windows)");
+  });
+
+  it("joins two protocols", () => {
+    assert.equal(
+      protocolNames(["wsd", "mdns"]),
+      "WS-Discovery (Windows) and mDNS (macOS and Linux)",
+    );
   });
 });

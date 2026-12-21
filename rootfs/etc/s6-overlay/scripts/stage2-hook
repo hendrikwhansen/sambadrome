@@ -1,0 +1,14 @@
+#!/command/with-contenv sh
+# Run by s6-overlay before it reads the list of services (S6_STAGE2_HOOK). Adds the discovery
+# services that DISCOVERY asks for. A service that is not added has no process at all. A wrong value
+# adds nothing here, and init-samba then stops the container.
+set -eu
+
+add() {
+  cp -R "/etc/s6-overlay/discovery/$1" /etc/s6-overlay/s6-rc.d/
+  : >"/etc/s6-overlay/user-bundles.d/user/contents.d/$1"
+}
+
+case "${DISCOVERY:-off}" in
+  wsd) add wsdd ;;
+esac
