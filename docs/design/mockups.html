@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sambadrome mockups</title>
+<style>
+/* ---- The review bar around the mockup. Not part of the design. ---- */
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: #7d8187; }
+#review { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 14px; background: #33363b; color: #e8eaec; font: 13px/1.5 system-ui, sans-serif; }
+#review fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+#review legend { float: left; margin-right: 8px; color: #b9bec4; }
+#review button { font: inherit; color: inherit; background: #484c52; border: 0; padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+#review button[aria-pressed="true"] { background: #fff; color: #111; }
+#stage { flex: 1; overflow: auto; display: flex; justify-content: center; }
+#frame { container-type: inline-size; width: 100%; height: max-content; }
+#frame.phone { width: 375px; margin: 16px 0; }
+
+/* ---- The design. Everything below is meant for public/app.css. ---- */
+.app {
+  --bg: light-dark(#fcfcfc, #171717);
+  --panel: light-dark(#ffffff, #1f1f1f);
+  --raised: light-dark(#f3f3f3, #292929);
+  --line: light-dark(#e2e2e2, #2e2e2e);
+  --control: light-dark(#8c8c8c, #707070);
+  --ink: light-dark(#171717, #fafafa);
+  --muted: light-dark(#666666, #a0a0a0);
+  --accent: light-dark(#00774a, #3ecf8e);
+  --primary: light-dark(#72e3ad, #006239);
+  --primary-line: light-dark(#2aa872, #2f9e6c);
+  --on-primary: light-dark(#11181c, #ffffff);
+  --ok-bg: light-dark(#e3f8ed, #10291d);
+  --warn: light-dark(#8a5300, #ffb224); --warn-bg: light-dark(#fff3d9, #2f2206);
+  --bad: light-dark(#c0271b, #ff8a7a); --bad-bg: light-dark(#fff0ee, #2f1512);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+}
+.app[data-theme="light"] { color-scheme: light; }
+.app[data-theme="dark"] { color-scheme: dark; }
+.app, .app * { box-sizing: border-box; min-width: 0; }
+.app :where(h1, h2, p, dl, dd, ul) { margin: 0; padding: 0; }
+.app h1 { font-size: 24px; line-height: 1.25; font-weight: 500; letter-spacing: -.01em; }
+.app h2 { font-size: 14px; font-weight: 500; }
+.app svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.app a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--control); }
+.app a:hover { text-decoration-color: var(--accent); }
+.app :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app .muted { color: var(--muted); }
+.app .hint { color: var(--muted); font-size: 13px; }
+.app .mono { font-family: var(--mono); font-size: 13px; }
+
+/* Layout: a bar with the name and the account, and a menu on the left. */
+.shell { display: grid; grid-template: auto 1fr / 208px minmax(0, 1fr); min-height: 100%; }
+.bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.bar .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; text-decoration: none; }
+.bar .brand svg { width: 22px; height: 22px; stroke-width: 2; color: var(--accent); }
+.bar .slash { color: var(--muted); }
+.bar ul { list-style: none; display: flex; gap: 4px; margin-left: auto; }
+.menu { border-right: 1px solid var(--line); padding: 12px 8px; }
+.menu ul { list-style: none; display: grid; gap: 2px; }
+.menu a, .bar li a, .bar li button { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; text-decoration: none; cursor: pointer; }
+.menu a:hover, .bar li a:hover, .bar li button:hover { background: var(--raised); color: var(--ink); }
+.menu [aria-current] { background: var(--raised); color: var(--ink); font-weight: 500; }
+.menu [aria-current] svg { color: var(--accent); }
+.main { width: 100%; max-width: 1060px; margin: 0 auto; padding: 32px 28px 56px; display: grid; gap: 20px; align-content: start; }
+.main.narrow { max-width: 780px; }
+.head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.head .title { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.back { display: block; width: 100%; color: var(--muted); font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Panels and tables */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.panel > header { display: flex; flex-wrap: wrap; gap: 2px 16px; justify-content: space-between; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.panel > footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--line); }
+.scroll { overflow-x: auto; }
+.app table { width: 100%; border-collapse: collapse; }
+.app th, .app td { padding: 9px 16px; text-align: left; border-top: 1px solid var(--line); }
+.app thead th { padding-block: 7px; border: 0; background: var(--raised); color: var(--muted); font: 500 12px/1.5 var(--mono); white-space: nowrap; }
+.app tbody tr:first-child > * { border-top: 0; }
+.app tbody th { font-weight: 500; }
+.app tbody tr:hover { background: color-mix(in srgb, var(--raised) 45%, transparent); }
+.app td.end { text-align: right; }
+
+/* Labels and messages */
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--raised); font-size: 12px; line-height: 20px; white-space: nowrap; }
+.tag.ok { color: var(--accent); background: var(--ok-bg); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.tag.warn { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.tag.bad { color: var(--bad); background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.tag.dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.tags { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.msg { display: flex; gap: 10px; padding: 11px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--ok-bg); }
+.msg svg { color: var(--accent); margin-top: 1px; }
+.msg.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: var(--bad-bg); }
+.msg.bad svg { color: var(--bad); }
+
+/* Buttons and fields */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 14px; border: 1px solid var(--control); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+.btn:hover { background: var(--raised); }
+.btn.primary { background: var(--primary); border-color: var(--primary-line); color: var(--on-primary); }
+.btn.primary:hover { background: color-mix(in srgb, var(--primary) 85%, var(--primary-line)); }
+.btn.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
+.btn.small { min-height: 28px; padding: 2px 10px; font-size: 13px; }
+.seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--control); border-radius: 6px; }
+.seg button { min-height: 24px; padding: 1px 10px; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); font-weight: 500; }
+.app :is(input:not([type="checkbox"]), select), .prefix { width: 100%; min-height: 36px; padding: 6px 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
+.app input::placeholder { color: var(--muted); opacity: 1; }
+.app input[readonly] { background: var(--raised); color: var(--muted); }
+.app .prefix { display: flex; padding: 0; overflow: hidden; }
+.app .prefix span { display: flex; align-items: center; padding: 0 10px; background: var(--raised); border-right: 1px solid var(--line); color: var(--muted); }
+.app .prefix input { border: 0; border-radius: 0; min-height: 34px; background: none; }
+.prefix:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app .prefix input:focus-visible { outline: 0; }
+.app .invalid :is(input, .prefix) { border-color: var(--bad); }
+.app .invalid .prefix input { border: 0; }
+.err { color: var(--bad); font-size: 13px; }
+.app input[type="checkbox"] { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+
+/* A form is a panel with the label on the left and the field on the right. */
+.row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 6px 24px; padding: 18px 16px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row > label, .row > .label { font-weight: 500; padding-top: 7px; }
+.row > div { display: grid; gap: 6px; }
+.row .check { display: grid; grid-template-columns: 18px 1fr; gap: 2px 10px; }
+.row .check + .check { margin-top: 8px; }
+.row .check label { font-weight: 500; }
+.row .check .hint { grid-column: 2; }
+.inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 14px 16px; border-top: 1px solid var(--line); }
+.inline > div { flex: 1 1 160px; display: grid; gap: 4px; }
+.inline label { font-size: 13px; color: var(--muted); }
+.filter { padding: 0; border: 0; }
+
+/* Dashboard, details, the danger zone and an empty list */
+.figs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.fig { display: grid; gap: 10px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.app a.fig { text-decoration: none; }
+.app a.fig:hover { border-color: var(--control); }
+.fig span { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.fig b { font-size: 26px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 20px; padding: 14px 16px; }
+.facts dt { color: var(--muted); font-size: 13px; }
+.danger-zone { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); background: var(--bad-bg); border-radius: 8px; }
+.empty { display: grid; justify-items: center; gap: 8px; padding: 48px 20px; text-align: center; }
+.empty > svg { width: 28px; height: 28px; color: var(--muted); }
+.empty .btn { margin-top: 8px; }
+
+/* Log in and first-run setup */
+.center { display: grid; place-items: center; min-height: inherit; padding: 32px 16px; }
+.center .card { width: 100%; max-width: 380px; display: grid; gap: 20px; }
+.center .mark { display: grid; gap: 14px; }
+.center .mark svg { width: 40px; height: 40px; stroke-width: 1.8; color: var(--accent); }
+.center form { display: grid; gap: 14px; }
+.center form > div { display: grid; gap: 5px; }
+.center label { font-weight: 500; }
+
+/* Narrow. There is no menu button, so it works without JavaScript. */
+@container (max-width: 760px) {
+  .shell { display: block; }
+  .bar { height: 52px; padding: 0 8px 0 16px; }
+  .bar .slash, .bar .server { display: none; }
+  .bar li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bar li a, .bar li button { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .menu { border: 0; border-bottom: 1px solid var(--line); padding: 4px 8px; }
+  .menu ul { grid-template-columns: repeat(4, 1fr); }
+  .menu a { flex-direction: column; gap: 2px; padding: 7px 2px; font-size: 12px; }
+  .main { padding: 20px 16px 40px; }
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .row > label, .row > .label { padding-top: 0; }
+  .figs, .facts { grid-template-columns: 1fr 1fr; }
+  .btn { min-height: 44px; }
+  .btn.small, .seg button { min-height: 36px; }
+  .app :is(input:not([type="checkbox"]), select) { min-height: 44px; font-size: 16px; }
+  .stack thead { display: none; }
+  .stack tr { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .stack tr:first-child { border-top: 0; }
+  .app .stack :is(th, td) { padding: 0; border: 0; }
+  .app .stack th { flex: 1 0 100%; }
+  .stack td:empty { display: none; }
+  .stack td.end { margin-left: auto; }
+}
+</style>
+</head>
+<body>
+<div id="review"></div>
+<div id="stage"><div id="frame"></div></div>
+<script>
+{
+const logoPaths = '<ellipse cx="12" cy="6" rx="8.5" ry="3"/><path d="M3.5 6v12c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3V6"/><path d="M3.5 8 12 20.6 20.5 8"/>';
+/* The icons are from Lucide (ISC license). */
+const icons = {
+  home: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  log: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  bad: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+};
+const svg = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const icon = (name) => svg(icons[name]);
+const logo = () => svg(logoPaths);
+const tag = (text, kind = "") => `<span class="tag ${kind}">${text}</span>`;
+const go = (page, body, cls = "") => `<a href="#" data-page="${page}" class="${cls}">${body}</a>`;
+const table = (cols, rows) => `<div class="scroll"><table class="stack"><thead><tr>${cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+const tr = (first, ...rest) => `<tr><th scope="row">${first}</th>${rest.join("")}</tr>`;
+const td = (text, cls = "") => `<td class="${cls}">${text}</td>`;
+const head = (title, right = "", back = "") => `<div class="head"><div class="title">${back}<h1>${title}</h1></div>${right}</div>`;
+const msg = (text, bad) => `<div class="msg ${bad ? "bad" : ""}" role="${bad ? "alert" : "status"}">${icon(bad ? "bad" : "ok")}<div>${text}</div></div>`;
+const empty = (ic, title, text, button) => `<section class="panel empty">${icon(ic)}<h2>${title}</h2><p class="muted">${text}</p>${button}</section>`;
+
+const state = { theme: "dark", width: "wide", mode: "normal", page: "dashboard" };
+const options = {
+  page: ["Page", { dashboard: "Dashboard", shares: "Shares", share: "Share", create: "New share", users: "Users", user: "User", audit: "Audit log", login: "Log in", setup: "Setup" }],
+  theme: ["Mode", { dark: "Dark", light: "Light" }],
+  width: ["Width", { wide: "Computer", phone: "Phone" }],
+  mode: ["State", { normal: "Normal", problem: "Problem", empty: "Empty" }],
+};
+
+const pages = {
+  dashboard: (bad, none) => `
+${head("Dashboard", `<span class="hint">Updated 14:03:05</span>`)}
+${bad ? msg("<b>Samba is not running.</b> Clients cannot connect. Look in the container's log for the reason, or restart the container.", true) : ""}
+<div class="figs">
+${go("shares", `<span>${icon("folder")}Shares</span><b>${none ? 0 : 4}</b>`, "fig")}
+${go("users", `<span>${icon("users")}Users</span><b>${none ? 0 : 3}</b>`, "fig")}
+<div class="fig"><span>${icon("plug")}Connections</span><b>${bad ? "–" : none ? 0 : 3}</b></div>
+<div class="fig"><span>${icon("file")}Open files</span><b>${bad ? "–" : none ? 0 : 2}</b></div></div>
+<section class="panel"><header><h2>Server</h2>${bad ? tag("Stopped", "bad dot") : tag("Running", "ok dot")}</header><dl class="facts">
+<div><dt>Samba</dt><dd class="mono">${bad ? "–" : "4.23.14"}</dd></div><div><dt>Name on the network</dt><dd class="mono">nas</dd></div><div><dt>Address</dt><dd class="mono">192.168.1.10</dd></div><div><dt>Discovery</dt><dd>WS-Discovery, mDNS</dd></div></dl></section>
+${bad || none ? "" : `<section class="panel"><header><h2>Connections</h2></header>${table(["User", "Address", "Protocol", "Encryption", "Share", "Since"], [["alice", "192.168.1.20", "SMB3_11", "off", "Data", "14:03:05"], ["alice", "192.168.1.20", "SMB3_11", "off", "Photos", "13:40:51"], ["tv", "192.168.1.31", "SMB3_11", "off", "Films", "12:15:22"]].map(([a, b, c, d, e, g]) => tr(a, td(b, "mono"), td(c, "mono muted"), td(d, "muted"), td(e), td(g, "muted"))))}</section>
+<section class="panel"><header><h2>Open files</h2></header>${table(["File", "Share", "User"], [["budget.xlsx", "Data", "alice"], ["holiday.mkv", "Films", "tv"]].map(([a, b, c]) => tr(a, td(b), td(c))))}</section>`}`,
+
+  shares: (bad, none) => `
+${head("Shares", none ? "" : go("create", `${icon("plus")}New share`, "btn primary"))}
+${none ? empty("folder", "No shares yet", "A share is a folder that clients can open on the network.", go("create", `${icon("plus")}New share`, "btn primary"))
+: `<section class="panel">${table(["Name", "Folder", "Access", ""], [
+["Data", "/shares/data", "alice, tv", ""], ["Films", "/shares/media/films", "tv", tag("Read-only")], ["Photos", "/shares/Photos", "alice, bob", ""], ["Backup", "/shares/backup", tag("Nobody has access", "warn"), tag("Hidden")],
+].map(([a, b, c, d]) => tr(go("share", a), td(b, "mono muted"), td(c), td(d, "end"))))}</section>`}`,
+
+  share: (bad) => `
+${head("Data", `<button class="btn">Edit</button>`, go("shares", "Shares", "back"))}
+${bad ? msg("The change was not made. Samba did not accept the new configuration.", true) : msg("User 'tv' has read access to 'Data'.")}
+<section class="panel"><header><h2>Details</h2></header><dl class="facts">
+<div><dt>Folder</dt><dd class="mono">/shares/data</dd></div><div><dt>Comment</dt><dd>Shared files</dd></div><div><dt>In the list of shares</dt><dd>Visible</dd></div><div><dt>Writing</dt><dd>Allowed</dd></div></dl></section>
+<section class="panel"><header><h2>Access</h2><p class="hint">Changes take effect at once. A user who loses access is disconnected.</p></header>
+${table(["User", "Access", ""], [["alice", 1, ""], ["tv", 0, tag("Disabled", "warn")]].map(([u, rw, t]) => tr(`<span class="tags">${go("user", u)}${t}</span>`,
+td(`<span class="seg" role="group" aria-label="Access for ${u}"><button aria-pressed="${!rw}">Read</button><button aria-pressed="${!!rw}">Read/write</button></span>`),
+td(`<button class="btn small" aria-label="Remove ${u}">Remove</button>`, "end"))))}
+<div class="inline"><div><label for="u">Give a user access</label><select id="u"><option>bob</option></select></div>
+<div><label for="l">Access</label><select id="l"><option>Read</option><option>Read/write</option></select></div><button class="btn primary">Give access</button></div></section>
+<section class="danger-zone"><div><h2>Delete the share</h2><p class="muted">The folder and its files are kept.</p></div><button class="btn danger">Delete</button></section>`,
+
+  create: (bad) => `
+${head("New share", "", go("shares", "Shares", "back"))}
+<form class="panel">
+<div class="row"><label for="n">Name</label><div><input id="n" value="${bad ? "Films" : ""}" autocomplete="off"><p class="hint">Letters, digits, - and _. It cannot be changed later.</p></div></div>
+<div class="row ${bad ? "invalid" : ""}"><label for="f">Folder</label><div><div class="prefix"><span class="mono">/shares/</span><input id="f" value="${bad ? "../films" : ""}" placeholder="same as the name" autocomplete="off"></div>
+${bad ? `<p class="err">The folder must not contain . or ..</p>` : ""}<p class="hint">Leave it empty to use the name of the share. A folder that exists is used as it is.</p></div></div>
+<div class="row"><label for="c">Comment</label><div><input id="c" autocomplete="off"><p class="hint">Optional. Shown to the clients.</p></div></div>
+<div class="row"><span class="label">Options</span><div>
+<div class="check"><input type="checkbox" id="h"><label for="h">Hidden</label><p class="hint">Not in the list of shares, but clients can still connect by name.</p></div>
+<div class="check"><input type="checkbox" id="r"><label for="r">Read-only</label><p class="hint">Nobody can write, not even those with read/write access.</p></div></div></div>
+<footer>${go("shares", "Cancel", "btn")}<button type="button" class="btn primary">Create share</button></footer></form>`,
+
+  users: (bad, none) => `
+${head("Users", none ? "" : `<button class="btn primary">${icon("plus")}New user</button>`)}
+${none ? empty("users", "No users yet", "Clients log in as a user to open a share.", `<button class="btn primary">${icon("plus")}New user</button>`)
+: `<section class="panel">${table(["Name", "Status", "Shares"], [["alice", 1, "Data, Photos"], ["bob", 1, "Photos"], ["tv", 0, "Data, Films"]].map(([a, on, c]) => tr(go("user", a), td(on ? tag("Enabled", "ok dot") : tag("Disabled", "warn dot")), td(c))))}</section>`}`,
+
+  user: () => `
+${head(`tv ${tag("Disabled", "warn dot")}`, `<button class="btn">Enable</button>`, go("users", "Users", "back"))}
+<section class="panel"><header><h2>Shares</h2><p class="hint">Access is changed on the page of the share.</p></header>${table(["Share", "Access"], [["Data", "Read"], ["Films", "Read/write, but the share is read-only"]].map(([a, b]) => tr(go("share", a), td(b))))}</section>
+<form class="panel"><header><h2>Change password</h2><p class="hint">The user's connections are closed at once.</p></header>
+<div class="row"><label for="q1">New password</label><div><input id="q1" type="password"></div></div>
+<div class="row"><label for="q2">Repeat the password</label><div><input id="q2" type="password"></div></div>
+<footer><button type="button" class="btn primary">Change password</button></footer></form>
+<section class="danger-zone"><div><h2>Delete the user</h2><p class="muted">The user loses access to Data and Films. No files are deleted.</p></div><button class="btn danger">Delete</button></section>`,
+
+  audit: () => `
+${head("Audit log", `<span class="hint">Times are in the container's time zone</span>`)}
+<form class="inline filter"><div><label for="a">Action</label><select id="a"><option>All actions</option></select></div><div><label for="t">Target</label><input id="t" type="search"></div><button type="button" class="btn">Filter</button></form>
+<section class="panel">${table(["Time", "Action", "Target", "Who", "Result"], [
+["14:05:11", "access.grant r", "Data/tv", "admin, 192.168.1.20", 1], ["14:04:02", "share.edit", "Films", "admin, 192.168.1.20", 0], ["13:58:40", "user.add", "bob", "command line", 1], ["13:51:09", "login", "admin", "192.168.1.77", 0],
+].map(([a, b, c, d, ok]) => tr(`<span class="mono">2026-12-21 ${a}</span>`, td(b, "mono"), td(c), td(d, "muted"), td(ok ? tag("OK", "ok") : tag("Failed", "bad")))))}
+<footer><span class="hint">Page 1 of 3</span><a href="#" class="btn small">Older</a></footer></section>`,
+};
+
+const shell = (page, body) => {
+  const top = { share: "shares", create: "shares", user: "users" }[page] ?? page;
+  const link = (id, ic, text) => `<li><a href="#" data-page="${id}"${id === top ? ' aria-current="page"' : ""}>${icon(ic)}<span>${text}</span></a></li>`;
+  return `<header class="bar">${go("dashboard", `${logo()}Sambadrome`, "brand")}<span class="slash" aria-hidden="true">/</span><span class="server muted">nas</span>
+<ul><li><a href="#">${icon("key")}<span>Password</span></a></li><li><button data-page="login">${icon("out")}<span>Log out</span></button></li></ul></header>
+<nav class="menu" aria-label="Main"><ul>${link("dashboard", "home", "Dashboard")}${link("shares", "folder", "Shares")}${link("users", "users", "Users")}${link("audit", "log", "Audit log")}</ul></nav>
+<main class="main ${page === "create" ? "narrow" : ""}">${body}</main>`;
+};
+const field = (id, label, attrs, hint = "", err = "") => `<div class="${err ? "invalid" : ""}"><label for="${id}">${label}</label><input id="${id}" ${attrs}>${err ? `<p class="err">${err}</p>` : ""}${hint ? `<p class="hint">${hint}</p>` : ""}</div>`;
+const card = (title, text, body) => `<div class="card"><div class="mark">${logo()}<div><h1>${title}</h1><p class="muted">${text}</p></div></div><form>${body}</form></div>`;
+const cards = {
+  login: (bad) => card("Log in", "Sambadrome", `${field("un", "User name", 'value="admin" readonly')}${field("pw", "Password", 'type="password"', "", bad ? "The password is wrong." : "")}<button type="button" class="btn primary" data-page="dashboard">Log in</button>`),
+  setup: (bad) => card("Set up Sambadrome", "Choose the password for the administrator.", `${field("tk", "Setup token", 'autocomplete="off" class="mono"', 'It is in the container\'s log: <span class="mono">docker logs sambadrome</span>', bad ? "The setup token is wrong. Use the newest one in the log." : "")}${field("un", "User name", 'value="admin" readonly')}${field("p1", "New password", 'type="password"', "At least 12 characters.")}${field("p2", "Repeat the new password", 'type="password"')}<button type="button" class="btn primary" data-page="dashboard">Set the password</button>`),
+};
+
+const draw = () => {
+  const { theme, width, mode, page } = state;
+  document.getElementById("review").innerHTML = Object.entries(options).map(([key, [name, values]]) =>
+    `<fieldset><legend>${name}</legend>${Object.entries(values).map(([v, t]) => `<button data-key="${key}" data-value="${v}" aria-pressed="${state[key] === v}">${t}</button>`).join("")}</fieldset>`).join("") + "<span>Made-up data</span>";
+  const frame = document.getElementById("frame");
+  frame.className = width === "phone" ? "phone" : "";
+  const args = [mode === "problem", mode === "empty"];
+  frame.innerHTML = `<div class="app ${page in cards ? "center" : "shell"}" data-theme="${theme}">${page in cards ? cards[page](...args) : shell(page, pages[page](...args))}</div>`;
+  frame.firstElementChild.style.minHeight = width === "phone" ? "720px" : `${document.getElementById("stage").clientHeight}px`;
+};
+document.addEventListener("click", (event) => {
+  const el = event.target.closest("a, button");
+  if (!el) return;
+  event.preventDefault();
+  if (el.dataset.key) state[el.dataset.key] = el.dataset.value;
+  else if (el.dataset.page) state.page = el.dataset.page;
+  else return;
+  history.replaceState(null, "", `#${Object.values(state).join(",")}`);
+  draw();
+});
+const read = () => {
+  const parts = location.hash.slice(1).split(",");
+  Object.keys(state).forEach((key, i) => { if (options[key][1][parts[i]]) state[key] = parts[i]; });
+  draw();
+};
+addEventListener("hashchange", read);
+addEventListener("resize", draw);
+read();
+}
+</script>
+</body>
+</html>

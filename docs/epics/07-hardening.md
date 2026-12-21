@@ -2,7 +2,7 @@
 id: "07"
 title: Hardening
 milestone: v1.0
-depends_on: ["04", "05", "06"]
+depends_on: ["04", "05", "06", "09"]
 status: planned
 ---
 

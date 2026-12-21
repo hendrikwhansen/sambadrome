@@ -364,6 +364,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── integration/
 │   └── smoke-test.sh            # checks a built image
 ├── docs/
+│   ├── design/                  # the approved design of the web UI
 │   └── epics/                   # one file per epic
 ├── tasks/                       # task files planned from the epics
 ├── LICENSE
@@ -481,6 +482,7 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 | v0.2 | Web UI: first-run wizard, login, users, shares and access. | 03, 04 |
 | v0.3 | Status (`smbstatus`), audit log and better error messages. | 05 |
 | v0.4 | Opt-in network discovery (WS-Discovery and mDNS) with host networking and interface binding in `smb.conf`. | 06 |
+| v0.5 | A new look for the web UI, and a fix of the form for a new share. | 09 |
 | v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. | 07, 08 |
 | Later | Recycle bin (`vfs_recycle`), Time Machine share (`vfs_fruit`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. | – |
 
