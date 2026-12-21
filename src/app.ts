@@ -7,6 +7,7 @@ import type { SetupMode } from "./auth/setup-mode.ts";
 import { ConfigError } from "./config/store.ts";
 import { detailOf, ServiceError } from "./errors.ts";
 import { accountRoutes } from "./routes/account.ts";
+import { auditRoutes } from "./routes/audit.ts";
 import { dashboardRoutes } from "./routes/dashboard.ts";
 import { sentence } from "./routes/forms.ts";
 import { loginRoutes } from "./routes/login.ts";
@@ -139,5 +140,6 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   dashboardRoutes(app, options.service);
   shareRoutes(app, options.service);
   userRoutes(app, options.service);
+  auditRoutes(app);
   return app;
 }

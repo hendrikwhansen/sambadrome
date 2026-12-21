@@ -18,6 +18,7 @@
 <ul>
 <%~ include("./nav-link", { url: "/shares", text: "Shares", path: it.path }) %>
 <%~ include("./nav-link", { url: "/users", text: "Users", path: it.path }) %>
+<%~ include("./nav-link", { url: "/audit", text: "Audit log", path: it.path }) %>
 <%~ include("./nav-link", { url: "/account", text: "Change password", path: it.path }) %>
 <li>
 <form method="post" action="/logout">
