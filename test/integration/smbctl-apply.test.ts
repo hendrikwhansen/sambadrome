@@ -194,7 +194,21 @@ describe("smbctl apply with a LAN address", () => {
     });
 
     it("fails when the file does not hold an address", async () => {
-      for (const text of ["", "eth0", `${address} 0.0.0.0`, `${address}\n0.0.0.0`]) {
+      for (const text of [
+        "",
+        "eth0",
+        `${address} 0.0.0.0`,
+        `${address}\n0.0.0.0`,
+        ".",
+        "999",
+        "1.2.3",
+        "1.2.3.4.5",
+        "999.1.1.1",
+        "1..2.3",
+        ".1.2.3",
+        "1.2.3.",
+        "1.2.3.1000",
+      ]) {
         await stack.sambaInput(text, "sh", "-c", `cat > ${file}`);
         await refused(binding(text), 1, /does not hold an IPv4 address/);
       }

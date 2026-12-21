@@ -13,8 +13,9 @@ Context files: `VISION.md`, `CLAUDE.md`, `docs/epics/README.md`
 | [06.4](06.4-mdns.md) | mDNS for macOS and Linux | 06.3 | `DISCOVERY=mdns` and `all` (D3) with Avahi, which announces only SMB and only the LAN address. |
 | [06.5](06.5-dashboard-line.md) | Discovery on the dashboard | 06.4 | One line with the name, the address and the protocols, or that discovery is off (D7). |
 | [06.6](06.6-documentation.md) | Compose example and documentation | 06.5 | `compose.discovery.example.yaml` for host networking (D1), the README, VISION.md, CLAUDE.md and the epics, and the steps for the check by hand. |
+| [06.7](06.7-open-low-findings.md) | Fix the open low findings | 06.6 | The five low findings left open in 06.1, 06.2, 06.3, 06.4 and 06.6. |
 
-Scripts that run as root are changed in 06.1 (`smbctl`), 06.2 (`init-samba`), 06.3 (`init-samba` and the new `stage2-hook`) and 06.4 (both). The sudoers rule does not change.
+Scripts that run as root are changed in 06.1 (`smbctl`), 06.7 (`smbctl`, a stricter check of the LAN address only), 06.2 (`init-samba`), 06.3 (`init-samba` and the new `stage2-hook`) and 06.4 (both). The sudoers rule does not change.
 
 The code in the tasks was tried in a prototype outside the repository, on `linux/amd64`. All integration tests passed there, including the new files of 06.1–06.4, and so did the existing smoke test. The new unit tests and the README were not part of it. The test of `DISCOVERY=mdns` in 06.4, the test without `LAN_IP` in 06.2 and the reserved names in 06.3 and 06.4 were added after the first plan review and have not been run. That review also started an image with the code on the host network of a Docker Desktop virtual machine, and everything listened where the tasks say.
 

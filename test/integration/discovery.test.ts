@@ -36,6 +36,13 @@ describe("DISCOVERY=wsd", () => {
     assert.deepEqual(await stack.probe("stranger", "wsd"), []);
   });
 
+  it("logs what the server announces", async () => {
+    assert.match(
+      await stack.logs(),
+      /network discovery is on: the server announces itself as Test-NAS with WS-Discovery \(Windows\)/,
+    );
+  });
+
   it("runs only wsdd, without root, on the LAN address and its multicast group", async () => {
     assert.deepEqual(await services(stack), ["smbd", "webui", "wsdd"]);
     assert.equal((await processOf(stack, WSDD)).user, "wsdd");
@@ -112,6 +119,9 @@ describe("DISCOVERY=all", () => {
     const add = ["ip", "addr", "add", `${second}/28`, "dev", name];
     const added = await stack.compose(["exec", "-T", "--privileged", "samba", ...add]);
     assert.equal(added.code, 0, added.stderr);
+    // Avahi notices a new address after about 3 seconds. Asking sooner passes even when
+    // it would announce the new address too (publish-addresses=yes).
+    await new Promise((resolve) => setTimeout(resolve, 5000));
     assert.deepEqual(await stack.probe("neighbour", "address", "Test-NAS.local"), [
       `Test-NAS.local A ${stack.address}`,
     ]);

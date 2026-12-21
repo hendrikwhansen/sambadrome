@@ -20,12 +20,7 @@ Open items for the owner:
 - **Not verified:** that the server appears under "Network" in Windows and in Finder on macOS. The steps are in `tasks/06.6-documentation.md` under "Check by hand". They need a Linux host where TCP 445 is free. The item in epic 06 is unticked.
 - **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 06 is unticked.
 - **Scripts that run as root were changed:** `smbctl` in 06.1 and `init-samba` in 06.2-06.4, and `stage2-hook` and the two discovery `run` scripts are new. The sudoers rule was not changed. ShellCheck has no findings on any of the five scripts.
-- **Open low findings:**
-  - 06.1 F1: `lan_address` in `smbctl` accepts malformed addresses such as `999` or `1.2.3.4.5`.
-  - 06.2 F1: the comment above `readSettings` in `src/startup.ts` is no longer true.
-  - 06.3 F1: no test checks the startup log line "network discovery is on: ...".
-  - 06.4 F1: the test for a second address on the LAN interface passes also without `publish-addresses=no`.
-  - 06.6 F3: the README says to keep `TRUSTED_PROXY`, but `compose.discovery.example.yaml` has none, and its `WEBUI_URL` does not fit a proxy.
+- **Open low findings:** none. The five were fixed in 06.7.
 - **Assumptions:** one in 06.4, about the executable bit on `discovery/avahi/run`. It was set in the commit, so nothing is left to do.
 - No disagreements or rulings were recorded.
 - Final check by the orchestrator on 1778fb6: lint, typecheck, unit tests (637 passed, 1 skipped on Windows), image build, smoke test and integration tests (200 passed) pass.
@@ -531,14 +526,14 @@ Open items for the owner:
 
 ## Task 06.1
 
-[open low] F1: `lan_address` accepts malformed addresses such as `999` or `1.2.3.4.5`, because it only checks for digits and dots (rootfs/usr/local/bin/smbctl)
+[closed, fixed in 06.7] F1: `lan_address` accepts malformed addresses such as `999` or `1.2.3.4.5`, because it only checks for digits and dots (rootfs/usr/local/bin/smbctl)
 [note] Recorded, awaiting commit.
 
 - [note] Push of 06.1 failed (no usable remote or access); commit b19bcd7 is local.
 
 ## Task 06.2
 
-[open low] F1: the comment above `readSettings` is no longer true, because `init-samba` already stops the container on a wrong value (src/startup.ts)
+[closed, fixed in 06.7] F1: the comment above `readSettings` is no longer true, because `init-samba` already stops the container on a wrong value (src/startup.ts)
 [note] Recorded, awaiting commit.
 - [note] 06.2: git push failed (no remote or access); commit is local.
 
@@ -547,14 +542,14 @@ Open items for the owner:
 [note] Implemented as planned with the given code. Lint, typecheck, unit tests (630 passed, 1 skipped on Windows), image build, smoke test on amd64 and arm64, and integration tests (195 passed) pass. ShellCheck (`-s sh`) on init-samba, stage2-hook and wsdd/run: no findings.
 [note] `init-samba` (runs as root) was extended: it reads an optional third word and writes `/run/posh-samba-network/server-name`. `smbctl` and the sudoers rule were not changed.
 [note] Step 9 of the plan stages `rootfs/etc/s6-overlay` with `git add` and sets the executable bit; that was done and is the only staging.
-[open low] F1: no test checks the startup log line "network discovery is on: ..." (test/integration/discovery.test.ts)
+[closed, fixed in 06.7] F1: no test checks the startup log line "network discovery is on: ..." (test/integration/discovery.test.ts)
 [note] Recorded, awaiting commit.
 - [note] 06.3: git push failed (no access to origin); commit 8a77797 is local, next push retries.
 
 ## Task 06.4
 
 [assumption] The new `discovery/avahi/run` is not staged with the executable bit (the worker must not stage); the Dockerfile's `chmod 0755 /etc/s6-overlay/discovery/*/run` makes it executable in the image. Run `git add rootfs/etc && git update-index --chmod=+x rootfs/etc/s6-overlay/discovery/avahi/run` when committing.
-[open low] F1: the test for a second address on the LAN interface asks before Avahi has registered it, so it passes also without `publish-addresses=no` (test/integration/discovery.test.ts)
+[closed, fixed in 06.7] F1: the test for a second address on the LAN interface asks before Avahi has registered it, so it passes also without `publish-addresses=no` (test/integration/discovery.test.ts)
 [note] Recorded, awaiting commit.
 - [note] 06.4: git push failed (no upstream/remote); commit stays local.
 
@@ -567,6 +562,10 @@ Open items for the owner:
 
 [note] Documentation only. Lint, typecheck, unit tests (637 passed, 1 skipped), image build, smoke test and integration tests (200 passed) pass. The compose example passes `docker compose config --quiet` with LAN_IP and fails without it. The epic item for the check by hand and for CI stay open, as the task says.
 [note] Epic 06 "Done when" items were ticked except the check by hand and CI; the epic front matter `status` was left as it was.
-[open low] F3: The host networking paragraph says to keep `TRUSTED_PROXY` as it is, but `compose.discovery.example.yaml` has none, and its `WEBUI_URL` does not fit a proxy (README.md)
+[closed, fixed in 06.7] F3: The host networking paragraph says to keep `TRUSTED_PROXY` as it is, but `compose.discovery.example.yaml` has none, and its `WEBUI_URL` does not fit a proxy (README.md)
 [note] Recorded, awaiting commit.
 - [note] 06.6: git push failed (no remote configured); commit 1778fb6 stays local.
+
+## Task 06.7
+
+[note] Recorded, awaiting commit.

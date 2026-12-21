@@ -8,7 +8,6 @@ import { Smbctl } from "./samba/smbctl.ts";
 import { readSettings } from "./settings.ts";
 
 async function main(): Promise<void> {
-  // Read here, so that a wrong value stops the container instead of only the web UI.
   const { lanAddress, discovery } = readSettings(process.env);
   const store = new ConfigStore("/data/config");
   const smbctl = new Smbctl();

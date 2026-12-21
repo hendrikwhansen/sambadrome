@@ -68,8 +68,18 @@ lan_address() {
   [ -e "$LAN_ADDRESS" ] || return 0
   address="$(cat "$LAN_ADDRESS")"
   case "$address" in
-    '' | *[!0-9.]*) fail "$LAN_ADDRESS does not hold an IPv4 address" ;;
+    '' | *[!0-9.]* | .* | *. | *..*) fail "$LAN_ADDRESS does not hold an IPv4 address" ;;
   esac
+  # Exactly four parts, each 0-255. Plain sh, and the value never starts another program.
+  old_ifs="$IFS"
+  IFS=.
+  # shellcheck disable=SC2086 # splitting on the dots is the point
+  set -- $address
+  IFS="$old_ifs"
+  [ "$#" -eq 4 ] || fail "$LAN_ADDRESS does not hold an IPv4 address"
+  for part in "$@"; do
+    [ "${#part}" -le 3 ] && [ "$part" -le 255 ] || fail "$LAN_ADDRESS does not hold an IPv4 address"
+  done
   printf '%s\n' "$address"
 }
 
