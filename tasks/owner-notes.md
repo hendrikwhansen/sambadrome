@@ -170,8 +170,8 @@ Open items for the owner:
 | 06.1 | done | b19bcd7 | 1 |
 | 06.2 | done | 8a8855b | 1 |
 | 06.3 | done | 8a77797 | 1 |
-| 06.4 | in progress |  |  |
-| 06.5 | pending |  |  |
+| 06.4 | done | 065a2ed | 1 |
+| 06.5 | in progress |  |  |
 | 06.6 | pending |  |  |
 
 ## Orchestration
@@ -527,4 +527,9 @@ Open items for the owner:
 
 [assumption] The new `discovery/avahi/run` is not staged with the executable bit (the worker must not stage); the Dockerfile's `chmod 0755 /etc/s6-overlay/discovery/*/run` makes it executable in the image. Run `git add rootfs/etc && git update-index --chmod=+x rootfs/etc/s6-overlay/discovery/avahi/run` when committing.
 [open low] F1: the test for a second address on the LAN interface asks before Avahi has registered it, so it passes also without `publish-addresses=no` (test/integration/discovery.test.ts)
+[note] Recorded, awaiting commit.
+- [note] 06.4: git push failed (no upstream/remote); commit stays local.
+
+## Task 06.5
+
 [note] Recorded, awaiting commit.

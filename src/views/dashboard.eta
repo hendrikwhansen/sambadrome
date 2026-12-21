@@ -1,5 +1,10 @@
 <% layout("./layout", { title: "Dashboard" }) %>
 <%~ include("./status", it.status) %>
+<% if (it.discovery) { %>
+<p>Network discovery is on: this server announces itself as <strong><%= it.discovery.name %></strong> on <%= it.discovery.address %>, with <%= it.discovery.protocols %>.</p>
+<% } else { %>
+<p>Network discovery is off.</p>
+<% } %>
 <div class="grid">
 <article>
 <h2>Shares</h2>

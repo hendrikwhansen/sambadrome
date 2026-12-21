@@ -45,6 +45,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
   - They only run when discovery is on. Otherwise there are no extra processes.
   - They run without root, use only the LAN interface and are restarted if they stop. If they fail, `smbd` and the web UI keep running.
   - Both announce the same server name. Avahi announces only SMB on port 445, and Alpine's SSH and SFTP files are removed. Share names and user names are never announced.
+- **Dashboard:** one line that says whether discovery is on, and the name, the address and the protocols.
 - **Documentation:**
   - A compose example with `network_mode: host`, without `ports:` and with a `WEBUI_PORT` that is not likely to be taken.
   - What host networking means: which ports are used (TCP 445, the web UI's port, UDP 3702, TCP 5357 and UDP 5353), that the host's firewall now applies to them, and that Avahi's socket is on every address.
@@ -88,7 +89,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 - How `smbctl` knows the right LAN address: settled, `init-samba` writes the checked address to `/run/posh-samba-network/lan-address`, which only root can change, and `smbctl apply` demands exactly that address. Without the file it refuses both lines.
 - How are the services left out when discovery is off? (Recommendation: decide it before s6-rc builds its list of services, with s6-overlay's `S6_STAGE2_HOOK`, so that no supervisor process is left either. To be tried first.)
 - What happens if the LAN address is not ready yet when the host starts? (Recommendation: the container stops, and Docker's `restart: unless-stopped` tries again.)
-- Should the dashboard show whether discovery is on? (Recommendation: no. One line in the container's log at startup is enough.)
+- Discovery on the dashboard: settled, one line with the name, the address and the protocols, or that discovery is off. It comes from the settings and does not say whether other machines find the server. The line in the container's log at startup is still written.
 
 ## References
 

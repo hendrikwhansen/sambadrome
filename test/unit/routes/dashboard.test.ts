@@ -7,6 +7,7 @@ import { EMPTY_STATUS, SAMPLE_STATUS } from "../samba/status-sample.ts";
 import { Browser, withWeb } from "../web.ts";
 
 const NOW = "2026-01-01T00:00:00.000Z";
+const HX = { "hx-request": "true" };
 
 describe("navigation", () => {
   it("redirects /shares and /users to /login and shows no menu when logged out", async () => {
@@ -91,8 +92,61 @@ describe("dashboard", () => {
   });
 });
 
+describe("network discovery", () => {
+  const ON = { LAN_IP: "192.168.1.10", SERVER_NAME: "nas" };
+  const text = (body: string) => body.replace(/<[^>]*>/g, "");
+
+  async function dashboard(env: Record<string, string>): Promise<string> {
+    let body = "";
+    await withWeb(
+      async ({ app }) => {
+        const browser = new Browser(app);
+        await browser.logIn();
+        body = text((await browser.get("/")).body);
+      },
+      { env },
+    );
+    return body;
+  }
+
+  it("names the server, the address and all protocols", async () => {
+    const body = await dashboard({ ...ON, DISCOVERY: "all" });
+    assert.ok(
+      body.includes(
+        "Network discovery is on: this server announces itself as nas on 192.168.1.10, with WS-Discovery (Windows) and mDNS (macOS and Linux).",
+      ),
+    );
+  });
+
+  it("names only the protocol that is on", async () => {
+    const wsd = await dashboard({ ...ON, DISCOVERY: "wsd" });
+    assert.match(wsd, /with WS-Discovery/);
+    assert.doesNotMatch(wsd, /mDNS/);
+    const mdns = await dashboard({ ...ON, DISCOVERY: "mdns" });
+    assert.match(mdns, /with mDNS/);
+    assert.doesNotMatch(mdns, /WS-Discovery/);
+  });
+
+  it("says that discovery is off, also with a LAN address", async () => {
+    assert.match(await dashboard({}), /Network discovery is off\./);
+    assert.match(await dashboard({ LAN_IP: "192.168.1.10" }), /Network discovery is off\./);
+  });
+
+  it("is shown when smbd is not running and is not part of /status", async () => {
+    await withWeb(
+      async ({ app, service }) => {
+        service.fail("status", 4, "smbd is not running");
+        const browser = new Browser(app);
+        await browser.logIn();
+        assert.match((await browser.get("/")).body, /Network discovery is on/);
+        assert.doesNotMatch((await browser.get("/status", HX)).body, /Network discovery/);
+      },
+      { env: { ...ON, DISCOVERY: "all" } },
+    );
+  });
+});
+
 const MINUTE = 60_000;
-const HX = { "hx-request": "true" };
 
 describe("status", () => {
   afterEach(() => mock.timers.reset());

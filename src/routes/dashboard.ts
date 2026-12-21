@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Config } from "../config/schema.ts";
 import { detailOf, messageOf } from "../errors.ts";
+import { protocolNames } from "../network.ts";
 import {
   CONNECTION_COLUMNS,
   connectionCells,
@@ -10,6 +11,7 @@ import {
   readStatus,
 } from "../samba/status.ts";
 import type { ServiceContext } from "../samba/transaction.ts";
+import type { Settings } from "../settings.ts";
 import { localTime } from "../time.ts";
 import { sentence } from "./forms.ts";
 
@@ -41,7 +43,19 @@ async function statusPart(request: FastifyRequest, service: ServiceContext, conf
   }
 }
 
-export function dashboardRoutes(app: FastifyInstance, service: ServiceContext): void {
+export function dashboardRoutes(
+  app: FastifyInstance,
+  service: ServiceContext,
+  settings: Settings,
+): void {
+  // From the settings, so it never changes while the web UI runs. It does not say whether other
+  // machines really find the server.
+  const discovery = settings.discovery && {
+    name: settings.discovery.name,
+    address: settings.lanAddress,
+    protocols: protocolNames(settings.discovery.protocols),
+  };
+
   app.get("/", async (request, reply) => {
     const config = await service.store.load();
     const status = await statusPart(request, service, config);
@@ -49,6 +63,7 @@ export function dashboardRoutes(app: FastifyInstance, service: ServiceContext): 
       shares: config.shares.length,
       users: config.users.length,
       status,
+      discovery,
     });
   });
 

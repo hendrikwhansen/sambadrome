@@ -137,7 +137,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   setupRoutes(app, { setup: options.setup, attempts });
   loginRoutes(app, { admin: options.admin, attempts });
   accountRoutes(app, { admin: options.admin, attempts });
-  dashboardRoutes(app, options.service);
+  dashboardRoutes(app, options.service, options.settings);
   shareRoutes(app, options.service);
   userRoutes(app, options.service);
   auditRoutes(app);
