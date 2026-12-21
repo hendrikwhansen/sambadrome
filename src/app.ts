@@ -71,11 +71,14 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
   // Only these fields, so that form contents, cookies and query strings never reach the log.
   app.addHook("onResponse", async (request, reply) => {
-    if (request.url.startsWith("/public/") && reply.statusCode < 400) return;
+    const path = request.url.split("?", 1)[0];
+    // Static files and the status refresh of an open dashboard would fill the log.
+    if ((request.url.startsWith("/public/") || path === "/status") && reply.statusCode < 400)
+      return;
     request.log.info(
       {
         method: request.method,
-        path: request.url.split("?", 1)[0],
+        path,
         status: reply.statusCode,
         ms: Math.round(reply.elapsedTime),
         address: request.address,
@@ -125,7 +128,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   setupRoutes(app, { setup: options.setup, attempts });
   loginRoutes(app, { admin: options.admin, attempts });
   accountRoutes(app, { admin: options.admin, attempts });
-  dashboardRoutes(app, options.service.store);
+  dashboardRoutes(app, options.service);
   shareRoutes(app, options.service);
   userRoutes(app, options.service);
   return app;

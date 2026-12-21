@@ -1,4 +1,5 @@
 <% layout("./layout", { title: "Dashboard" }) %>
+<%~ include("./status", it.status) %>
 <div class="grid">
 <article>
 <h2>Shares</h2>

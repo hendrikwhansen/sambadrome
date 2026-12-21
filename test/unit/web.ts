@@ -7,6 +7,7 @@ import type { Config } from "../../src/config/schema.ts";
 import type { ConfigStore } from "../../src/config/store.ts";
 import { readSettings } from "../../src/settings.ts";
 import { context, type TestContext } from "./samba/context.ts";
+import { EMPTY_STATUS } from "./samba/status-sample.ts";
 
 export const PASSWORD = "correct horse battery";
 
@@ -30,6 +31,7 @@ export async function withWeb(
   const { dir, store } = service;
   try {
     service.output("share-mkdir", "created 1000:1000 775 ok\n");
+    service.output("status", EMPTY_STATUS);
     const lines: string[] = [];
     const settings = readSettings(options.env ?? {});
     const admin = new AdminStore(dir, service.lock);

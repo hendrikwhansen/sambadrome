@@ -135,8 +135,8 @@ Open items for the owner:
 | 04.8 | done | 20ade91 | 1 |
 | 04.9 | done | 852bdd8 | 1 |
 | 05.1 | done | 1f3cbcb | 1 |
-| 05.2 | in progress | | |
-| 05.3 | pending | | |
+| 05.2 | done | 8601a7d | 1 |
+| 05.3 | in progress | | |
 | 05.4 | pending | | |
 | 05.5 | pending | | |
 | 05.6 | pending | | |
@@ -160,6 +160,7 @@ Open items for the owner:
 - [note] Epic 04 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 
 - [note] Epic 05 run: there is still no git remote, so commits stay local and pushing is left to the owner.
+- [note] `smbctl` was extended in task 05.2 (8601a7d). ShellCheck was not run in the task; the orchestrator ran it on `smbctl` from that commit through stdin: no findings.
 
 ## Task 01.1
 
@@ -422,4 +423,10 @@ Open items for the owner:
 [note] Implemented as planned. Lint, typecheck, unit tests (478, 477 passed, 1 skipped on Windows), image build, smoke test and integration tests (169 passed) pass. shellcheck is not installed.
 [open low] F1: an encrypted client is shown as "off" until it sends its first request on the share (src/samba/status.ts)
 [open low] F2: no tests for the sort order, encryption from the session and a session found by its record key, and the sudo test does not match the plain message (test/unit/samba/status.test.ts, test/unit/cli/run.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 05.3
+
+[note] Implemented as planned. Lint, typecheck, unit tests (489, 488 passed, 1 skipped on Windows), image build, smoke test and integration tests (169 passed) pass.
+[open low] F2: the refresh closes an opened "Details" within 10 seconds (src/views/status.eta)
 [note] Recorded, awaiting commit.

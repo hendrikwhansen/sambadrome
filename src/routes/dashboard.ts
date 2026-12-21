@@ -1,9 +1,53 @@
-import type { FastifyInstance } from "fastify";
-import type { ConfigStore } from "../config/store.ts";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Config } from "../config/schema.ts";
+import { detailOf, messageOf } from "../errors.ts";
+import {
+  CONNECTION_COLUMNS,
+  connectionCells,
+  OPEN_FILE_COLUMNS,
+  openFileCells,
+  readStatus,
+} from "../samba/status.ts";
+import type { ServiceContext } from "../samba/transaction.ts";
+import { localTime } from "../time.ts";
+import { sentence } from "./forms.ts";
 
-export function dashboardRoutes(app: FastifyInstance, store: ConfigStore): void {
-  app.get("/", async (_request, reply) => {
-    const { shares, users } = await store.load();
-    return reply.page("dashboard", { shares: shares.length, users: users.length });
+/** The data for status.eta. A status that cannot be read is a result, not an error. */
+async function statusPart(request: FastifyRequest, service: ServiceContext, config?: Config) {
+  const updated = localTime(new Date());
+  try {
+    const status = await readStatus(service.smbctl, config ?? (await service.store.load()));
+    if (!status.running) return { running: false, updated };
+    return {
+      running: true,
+      version: status.version,
+      connectionColumns: CONNECTION_COLUMNS,
+      connections: status.connections.map(connectionCells),
+      openFileColumns: OPEN_FILE_COLUMNS,
+      openFiles: status.openFiles.map(openFileCells),
+      updated,
+    };
+  } catch (error) {
+    const detail = detailOf(error);
+    if (detail === undefined) request.log.warn(messageOf(error));
+    else request.log.warn({ original: detail }, messageOf(error));
+    return { error: sentence(messageOf(error)), detail, updated };
+  }
+}
+
+export function dashboardRoutes(app: FastifyInstance, service: ServiceContext): void {
+  app.get("/", async (request, reply) => {
+    const config = await service.store.load();
+    const status = await statusPart(request, service, config);
+    return reply.page("dashboard", {
+      shares: config.shares.length,
+      users: config.users.length,
+      status,
+    });
   });
+
+  // The page asks for this by itself, so it does not renew the session.
+  app.get("/status", { config: { touch: false } }, async (request, reply) =>
+    reply.part("status", await statusPart(request, service)),
+  );
 }

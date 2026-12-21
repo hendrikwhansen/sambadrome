@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import { emptyConfig } from "../../../src/config/schema.ts";
+import { EMPTY_STATUS, SAMPLE_STATUS } from "../samba/status-sample.ts";
 import { Browser, withWeb } from "../web.ts";
 
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -86,6 +87,184 @@ describe("dashboard", () => {
       assert.equal(page.status, 500);
       assert.match(page.body, /is not valid JSON/);
       assert.doesNotMatch(page.body, /\d+ shares/);
+    });
+  });
+});
+
+const MINUTE = 60_000;
+const HX = { "hx-request": "true" };
+
+describe("status", () => {
+  afterEach(() => mock.timers.reset());
+
+  async function withTimezone(run: () => Promise<void>): Promise<void> {
+    const before = process.env.TZ;
+    process.env.TZ = "UTC";
+    try {
+      await run();
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  }
+
+  it("shows who is connected and which files are open", async () => {
+    await withTimezone(async () => {
+      await withWeb(async ({ app, service }) => {
+        service.output("status", SAMPLE_STATUS);
+        const config = emptyConfig();
+        config.users.push({ name: "alice", enabled: true, createdAt: NOW });
+        config.shares.push({
+          name: "data",
+          path: "data",
+          comment: "",
+          browseable: true,
+          readOnly: false,
+          access: [],
+        });
+        await service.store.save(config);
+        const browser = new Browser(app);
+        await browser.logIn();
+        const page = await browser.get("/");
+        assert.equal(page.status, 200);
+        assert.match(page.body, /smbd is running \(Samba 4\.23\.14\)\./);
+        assert.match(
+          page.body,
+          /<td>alice<\/td><td>172\.19\.0\.3<\/td><td>SMB3_11<\/td><td>off<\/td><td>data<\/td><td>2026-12-20 23:26:12<\/td>/,
+        );
+        assert.match(page.body, /<td>data<\/td><td>a\.txt<\/td><td>alice<\/td>/);
+        assert.match(page.body, /hx-get="\/status"/);
+        assert.match(page.body, /hx-trigger="every 10s"/);
+        assert.match(page.body, /hx-swap="outerHTML"/);
+        assert.match(page.body, /1 share</);
+        assert.match(page.body, /1 user</);
+        assert.doesNotMatch(
+          page.body.slice(page.body.indexOf('id="status"'), page.body.indexOf("</section>")),
+          /<button|<form/,
+        );
+      });
+    });
+  });
+
+  it("says that nobody is connected", async () => {
+    await withWeb(async ({ app, service }) => {
+      service.output("status", EMPTY_STATUS);
+      const browser = new Browser(app);
+      await browser.logIn();
+      const page = await browser.get("/");
+      assert.match(page.body, /Nobody is connected\./);
+      assert.match(page.body, /No files are open\./);
+    });
+  });
+
+  it("answers /status with only the section and no cookie", async () => {
+    await withWeb(async ({ app }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      await browser.get("/");
+      const page = await browser.get("/status", HX);
+      assert.equal(page.status, 200);
+      assert.match(page.body, /^<section id="status"/);
+      assert.doesNotMatch(page.body, /<html|name="_csrf"|id="messages"/);
+      assert.equal(page.headers["set-cookie"], undefined);
+    });
+  });
+
+  it("says that smbd is not running and keeps the rest of the page", async () => {
+    await withWeb(async ({ app, service }) => {
+      service.fail("status", 4, "smbd is not running");
+      const browser = new Browser(app);
+      await browser.logIn();
+      const page = await browser.get("/");
+      assert.equal(page.status, 200);
+      assert.match(page.body, /smbd is not running\./);
+      assert.match(page.body, /0 shares/);
+      assert.match((await browser.get("/status", HX)).body, /smbd is not running\./);
+    });
+  });
+
+  it("shows a status that cannot be read, with the original text", async () => {
+    await withWeb(async ({ app, service, log }) => {
+      service.fail("status", 1, "sudo: a password is required");
+      const browser = new Browser(app);
+      await browser.logIn();
+      for (const url of ["/", "/status"]) {
+        const page = await browser.get(url, HX);
+        assert.equal(page.status, 200);
+        assert.match(page.body, /Samba's status could not be read\./);
+        assert.match(page.body, /Sudo refused to run smbctl as root\./);
+        assert.match(page.body, /<details>[\s\S]*sudo: a password is required/);
+        if (url === "/") {
+          assert.match(page.body, /0 shares/);
+          assert.match(page.body, /0 users/);
+        }
+      }
+      assert.match(log(), /sudo: a password is required/);
+    });
+  });
+
+  it("shows a status in a form that cannot be read", async () => {
+    await withWeb(async ({ app, service }) => {
+      service.output("status", "not json");
+      const browser = new Browser(app);
+      await browser.logIn();
+      const page = await browser.get("/");
+      assert.match(page.body, /Samba's status could not be read\./);
+      assert.match(page.body, /The answer from smbstatus is in a form posh-samba cannot read\./);
+    });
+  });
+
+  it("does not keep the session alive", async () => {
+    mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-21T10:00:00Z") });
+    await withWeb(async ({ app }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      await browser.get("/");
+      for (let minutes = 5; minutes <= 55; minutes += 5) {
+        mock.timers.tick(5 * MINUTE);
+        assert.equal((await browser.get("/status", HX)).status, 200, `after ${minutes} minutes`);
+      }
+      mock.timers.tick(6 * MINUTE);
+      const expired = await browser.get("/status", HX);
+      assert.equal(expired.status, 401);
+      assert.equal(expired.headers["hx-redirect"], "/login");
+      assert.equal((await browser.get("/")).status, 303);
+    });
+  });
+
+  it("keeps the session when the page itself is loaded", async () => {
+    mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-21T10:00:00Z") });
+    await withWeb(async ({ app }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      await browser.get("/");
+      mock.timers.tick(55 * MINUTE);
+      await browser.get("/");
+      mock.timers.tick(6 * MINUTE);
+      assert.equal((await browser.get("/status", HX)).status, 200);
+    });
+  });
+
+  it("needs the login", async () => {
+    await withWeb(async ({ app }) => {
+      const browser = new Browser(app);
+      const plain = await browser.get("/status");
+      assert.equal(plain.status, 303);
+      assert.equal(plain.location, "/login");
+      const htmx = await browser.get("/status", HX);
+      assert.equal(htmx.status, 401);
+      assert.equal(htmx.headers["hx-redirect"], "/login");
+    });
+  });
+
+  it("does not log a successful /status", async () => {
+    await withWeb(async ({ app, log }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      await browser.get("/");
+      await browser.get("/status", HX);
+      assert.doesNotMatch(log(), /"path":"\/status"/);
+      assert.match(log(), /"path":"\/"/);
     });
   });
 });

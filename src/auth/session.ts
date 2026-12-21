@@ -28,6 +28,11 @@ declare module "fastify" {
      * only in setup mode. "public": everyone, without a session.
      */
     access?: "guest" | "setup" | "public";
+    /**
+     * false: the request does not count as use, so the idle time goes on. For requests the page
+     * makes by itself, such as the status refresh.
+     */
+    touch?: false;
   }
   interface FastifyRequest {
     /** The content of admin.json when the request comes from the logged-in administrator. */
@@ -76,7 +81,7 @@ export async function addSessions(app: FastifyInstance, options: SessionOptions)
     } else if (isLoggedIn(request, admin)) {
       request.admin = admin;
       // Sends a new cookie, which starts the idle time over.
-      request.session.touch();
+      if (request.routeOptions.config?.touch !== false) request.session.touch();
       if (access === "guest") return reply.redirect("/", 303);
       if (access === "setup") return reply.code(404).page("not-found");
     } else if (access === "guest") {

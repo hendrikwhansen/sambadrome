@@ -7,6 +7,11 @@ declare module "fastify" {
   interface FastifyReply {
     /** Sends a page from src/views. The templates read the data, "csrf", "notice", "notices", "loggedIn" and "path" from "it". */
     page(view: string, data?: object): FastifyReply;
+    /**
+     * Sends a part of a page without layout, messages or CSRF token. It does not read or write the
+     * session, so the request does not renew it.
+     */
+    part(view: string, data?: object): FastifyReply;
   }
 }
 
@@ -38,5 +43,8 @@ export function addViews(app: FastifyInstance): void {
       }
     }
     return this.type("text/html; charset=utf-8").send(html);
+  });
+  app.decorateReply("part", function (this: FastifyReply, view, data = {}) {
+    return this.type("text/html; charset=utf-8").send(eta.render(`./${view}`, data));
   });
 }

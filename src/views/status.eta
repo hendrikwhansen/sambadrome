@@ -1,0 +1,44 @@
+<section id="status" hx-get="/status" hx-trigger="every 10s" hx-swap="outerHTML">
+<h2>Samba</h2>
+<% if (it.error !== undefined) { %>
+<p><strong>Samba's status could not be read.</strong> <%= it.error %></p>
+<% if (it.detail) { %>
+<details><summary>Details</summary><pre><code><%= it.detail %></code></pre></details>
+<% } %>
+<% } else if (!it.running) { %>
+<p><strong>smbd is not running.</strong> Clients cannot connect. Look in the container's log for the reason, or restart the container.</p>
+<% } else { %>
+<p>smbd is running (Samba <%= it.version %>).</p>
+<h3>Connections</h3>
+<% if (it.connections.length === 0) { %>
+<p>Nobody is connected.</p>
+<% } else { %>
+<div class="overflow-auto">
+<table>
+<thead><tr><% for (const column of it.connectionColumns) { %><th scope="col"><%= column %></th><% } %></tr></thead>
+<tbody>
+<% for (const row of it.connections) { %>
+<tr><% for (const cell of row) { %><td><%= cell %></td><% } %></tr>
+<% } %>
+</tbody>
+</table>
+</div>
+<% } %>
+<h3>Open files</h3>
+<% if (it.openFiles.length === 0) { %>
+<p>No files are open.</p>
+<% } else { %>
+<div class="overflow-auto">
+<table>
+<thead><tr><% for (const column of it.openFileColumns) { %><th scope="col"><%= column %></th><% } %></tr></thead>
+<tbody>
+<% for (const row of it.openFiles) { %>
+<tr><% for (const cell of row) { %><td><%= cell %></td><% } %></tr>
+<% } %>
+</tbody>
+</table>
+</div>
+<% } %>
+<% } %>
+<p><small>Updated <%= it.updated %>.</small></p>
+</section>
