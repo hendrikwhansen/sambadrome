@@ -66,7 +66,7 @@ posh-samba is an SMB server first. Other protocols are only added when they serv
 | Protocol | Status | Reason |
 |---|---|---|
 | SMB 2/3 | v1 | The core of the project. Works natively on Windows, macOS and Linux. |
-| WS-Discovery (`wsdd2`) | Planned, opt-in | NetBIOS is disabled, so Windows does not show the server under "Network" without it. |
+| WS-Discovery (`wsdd`) | Planned, opt-in | NetBIOS is disabled, so Windows does not show the server under "Network" without it. |
 | mDNS/Bonjour (Avahi) | Planned, opt-in | Lets macOS and Linux find the server. Also needed for Time Machine. |
 | SFTP | Maybe later | Secure and handy for Linux, macOS and scripts. Needs an extra port and its own password store, because Samba and SSH cannot share passwords. |
 | WebDAV | Maybe later | Works over HTTP and suits phones and apps without SMB. Most useful together with remote access, which is a non-goal in v1. |
@@ -243,7 +243,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 |---|---|---|
 | Base image | Alpine Linux, current stable release pinned by minor tag (now `alpine:3.25`) | Small image, and Samba and Node.js are available as packages for all target architectures. |
 | SMB server | Samba from Alpine's packages | Maintained by the distribution, so we do not build Samba ourselves. |
-| Network discovery (opt-in) | `wsdd2` for Windows, Avahi for macOS/Linux | Small, established daemons. Started by s6-overlay only when discovery is enabled. Package availability in Alpine for both architectures must be confirmed. |
+| Network discovery (opt-in) | `wsdd` for Windows, Avahi for macOS/Linux | Established daemons, packaged by Alpine for both architectures. Started by s6-overlay only when discovery is enabled. `wsdd` needs Python, which adds about 38 MB to the image. The smaller `wsdd2` is not in Alpine and listens on every address. |
 | Process supervision | s6-overlay (Alpine package `s6-overlay`) | Supervises several processes, gives ordered init steps and handles signals correctly. Service scripts use `#!/bin/sh`, because Alpine's package has no `/command/execlineb`. |
 | Runtime | Node.js, current LTS (Alpine package `nodejs`) | Well-known platform with built-in `node:crypto` and `node:test`. The local Node major is kept in line with the image through `.nvmrc` and `engines` in `package.json`. |
 | Language | TypeScript via Node's built-in type stripping | Types without a build step. Only erasable syntax: no `enum` and no `namespace`. |

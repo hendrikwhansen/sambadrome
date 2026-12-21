@@ -9,11 +9,11 @@ The epics break [VISION.md](../../VISION.md) into milestones. Each epic is a coh
 | [03](03-web-ui-and-authentication.md) | Web UI and authentication | v0.2 | 02 |
 | [04](04-user-and-share-management.md) | User and share management | v0.2 | 02, 03 |
 | [05](05-status-and-audit-log.md) | Status and audit log | v0.3 | 04 |
-| [06](06-network-discovery.md) | Network discovery | v0.4 | 02 |
+| [06](06-network-discovery.md) | Network discovery | v0.4 | 02, 03 |
 | [07](07-hardening.md) | Hardening | v1.0 | 04, 05, 06 |
 | [08](08-v1-release.md) | v1.0 release | v1.0 | 07 |
 
-Epic 06 only depends on 02, so it can be done in parallel with 03–05.
+Epic 06 only depends on 02 and 03 (the web UI must also stay on the LAN), so it can be done in parallel with 04 and 05.
 
 ## Breaking an epic into tasks
 
