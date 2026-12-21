@@ -158,7 +158,8 @@ test("a tcon that says none takes the cipher of a session that is encrypted as a
 });
 
 test("a partly encrypted session is shown as unknown, as smbclient with encryption gives it", () => {
-  // The real answer for an encrypting client: the session has a cipher, the tcon says none.
+  // The real answer for an encrypting client before its first request on the share: the session
+  // has a cipher, the tcon says none.
   const status = change((json) => {
     json.sessions[SESSION].encryption = { cipher: "AES-128-GCM", degree: "partial" };
   });

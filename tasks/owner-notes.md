@@ -6,7 +6,7 @@ Branch: main
 
 ## Summary (epic 05)
 
-All eight tasks of epic 05 are done. Commits are local only.
+All nine tasks of epic 05 are done. Commits are local only.
 
 - 05.1 Error messages: done, 1f3cbcb
 - 05.2 Samba status: done, 8601a7d
@@ -16,15 +16,17 @@ All eight tasks of epic 05 are done. Commits are local only.
 - 05.6 Audit logins: done, bd7fcd7
 - 05.7 Audit log page: done, f0fe773
 - 05.8 End-to-end tests and docs: done, bb09a32
+- 05.9 Open low findings (the eight left open in 05.1-05.7): done, e81d4b8
 
 Open items for the owner:
 
 - **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 05 is unticked.
 - **Scripts that run as root were changed:** `smbctl` in 05.2 and `init-samba` in 05.4. The sudoers rule was not changed. ShellCheck has no findings on either script.
 - **Assumptions:** the rotation test in 05.4 uses other sizes than the plan, and in 05.5 any start-up error in the CLI prints `error: <message>` with exit code 1. Details under the tasks below.
-- **Open low findings:** all eight were fixed in 05.9.
+- **Open low findings:** none. The eight from 05.1-05.7 were fixed in 05.9, and the one from the review of 05.9 (a test comment) right after it.
 - No disagreements or rulings were recorded.
-- Final check by the orchestrator on bb09a32: lint, typecheck, unit tests (564 passed, 1 skipped on Windows), image build, smoke test and integration tests (176 passed) pass.
+- **Encryption on the dashboard:** a client that encrypts by its own choice is shown as `unknown` until its first request on the share, and then with its cipher (05.9).
+- Final check by the orchestrator on e81d4b8: lint, typecheck, unit tests (581 passed, 1 skipped on Windows), image build, smoke test and integration tests (177 passed) pass. Only a test comment and these documents changed after it.
 
 ## Summary (epic 04)
 
@@ -164,7 +166,7 @@ Open items for the owner:
 | 05.6 | done | bd7fcd7 | 2 |
 | 05.7 | done | f0fe773 | 1 |
 | 05.8 | done | bb09a32 | 2 |
-| 05.9 | in progress | | |
+| 05.9 | done | e81d4b8 | 2 |
 
 ## Orchestration
 
@@ -488,5 +490,5 @@ Open items for the owner:
 [note] The real `smbstatus --json` (Samba 4.23.14) for an encrypting `smbclient` (`--client-protection=encrypt`) has a session with a cipher and degree "partial" throughout. The tcon says cipher "-" and degree "none" until the first request on the share (such as `ls`), and then has the cipher with degree "full". The page shows "unknown" until then and the cipher after, never "off". A client without encryption is "off" before and after.
 [assumption] The ids of the "Details" on the dashboard are `status-detail-` and the first 12 hex digits of a SHA-256 of the text, with `hx-preserve`. Checked in the built-in browser with the real htmx 2.0.11: the opened "Details" is kept over refreshes, a new text shows a closed one, and it goes when the error goes.
 [note] An integration test connects `smbclient` with and without encryption and checks `posh-samba status`.
-[open low] F4: a test comment says the tcon of an encrypting client says "none", without "before its first request on the share" (test/unit/samba/status.test.ts)
+[closed, fixed after 05.9] F4: a test comment says the tcon of an encrypting client says "none", without "before its first request on the share" (test/unit/samba/status.test.ts)
 [note] Recorded, awaiting commit.
