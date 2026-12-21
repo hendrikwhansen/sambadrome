@@ -21,3 +21,6 @@ CLAUDE.local.md
 Thumbs.db
 .vscode/
 .idea/
+
+# Screenshots from npm run check:pages
+/test/pages/screenshots/

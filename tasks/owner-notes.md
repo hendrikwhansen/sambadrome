@@ -198,8 +198,8 @@ Open items for the owner:
 | 06.5 | done | a8ef577 | 1 |
 | 06.6 | done | 1778fb6 | 2 |
 | 06.7 | done | 293c8d4 | 1 |
-| 09.1 | in progress | | |
-| 09.2 | pending | | |
+| 09.1 | done | 6461fc3 | 1 |
+| 09.2 | in progress | | |
 | 09.3 | pending | | |
 | 09.4 | pending | | |
 | 09.5 | pending | | |
@@ -589,4 +589,11 @@ Open items for the owner:
 
 ## Task 09.1
 
+[note] Recorded, awaiting commit.
+
+## Task 09.2
+
+[note] The 413 form (larger than 16 KiB) loads fine in Chrome, so it was kept. check:pages runs in about 25 s; --all fails as expected (88 width, 1000+ focus problems), nothing about path-prefix and no 'Tab reaches nothing'. Tried the CSP, expect() and --mockup cases; all behave as the task says.
+[open low] F1: focusName uses a select's textContent, so problems about a select are split over several output lines (test/pages/in-page.js)
+[open low] F2: the second line of the rewritten top comment is about 105 characters, the rest wrap at about 80 (.github/workflows/ci.yml)
 [note] Recorded, awaiting commit.

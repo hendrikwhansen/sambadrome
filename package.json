@@ -13,6 +13,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/unit/**/*.test.ts\"",
+    "check:pages": "node test/pages/check.ts",
     "test:integration": "node --test \"test/integration/**/*.test.ts\""
   },
   "devDependencies": {

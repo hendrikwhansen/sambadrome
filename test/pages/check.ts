@@ -1,0 +1,542 @@
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { addUser } from "../../src/samba/users.ts";
+import { PASSWORD, type TestWeb, withWeb } from "../unit/web.ts";
+import { Chrome } from "./chrome.ts";
+import { AUDIT, LONG_SHARE, LONG_USER, NORMAL, status } from "./made-up-data.ts";
+
+// Opens every page of the web UI in the Chrome or Edge that is installed, with made-up data and a
+// fake smbctl. It fails on a page that is wider than a phone, on text without enough contrast, on
+// errors in the console, on a link, button or field that Tab does not reach or that shows no
+// focus, and on a form that does not work without JavaScript. The screenshots are for looking at
+// the pages next to those of the approved design (--mockup): the script does not know whether
+// they look right.
+
+const SCREENSHOTS = join(import.meta.dirname, "screenshots");
+const inPage = await readFile(join(import.meta.dirname, "in-page.js"), "utf8");
+/** Calls one of the functions in in-page.js. */
+const call = (name: string, ...args: unknown[]) =>
+  `${inPage.trim().replace(/;$/, "")}.${name}(${args.map((arg) => JSON.stringify(arg)).join(", ")})`;
+const SIZES = [
+  { width: 375, height: 812, mobile: true },
+  { width: 1280, height: 800, mobile: false },
+];
+/** Also judges the width, the contrast and the focus of pages that still have Pico CSS. */
+const ALL = process.argv.includes("--all");
+/** Also saves screenshots of the approved design, docs/design/mockups.html. */
+const MOCKUP = process.argv.includes("--mockup");
+const TAB = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 };
+/** The views in which the check presses Tab through the page: each width and each mode once. */
+const TAB_VIEWS = ["375-light", "1280-dark"];
+
+const problems: string[] = [];
+let judged = 0;
+let notJudged = 0;
+let forms = 0;
+
+/** What the check does with one web UI, which has data of its own. */
+class Visitor {
+  readonly #chrome: Chrome;
+  readonly #origin: string;
+  /** The status and the errors in the console of the last page. */
+  #status = 0;
+  #errors: string[] = [];
+  /** The addresses of the pages that were loaded. */
+  readonly #documents = new Set<string>();
+
+  constructor(chrome: Chrome, origin: string) {
+    this.#chrome = chrome;
+    this.#origin = origin;
+    chrome.listen((method, params) => {
+      if (method === "Network.responseReceived" && params.type === "Document") {
+        const response = params.response as { status: number; url: string };
+        this.#status = response.status;
+        this.#documents.add(response.url);
+      }
+      if (method === "Runtime.exceptionThrown") {
+        this.#errors.push(JSON.stringify(params.exceptionDetails));
+      }
+      if (method === "Log.entryAdded") {
+        const entry = params.entry as { source: string; level: string; text: string; url?: string };
+        // Chrome reports the status of a page that refuses a form, which the check expects. Every
+        // other error is a problem, also a violation of the Content Security Policy.
+        const refused = entry.source === "network" && this.#documents.has(entry.url ?? "");
+        if (entry.level === "error" && !refused)
+          this.#errors.push(`${entry.text} ${entry.url ?? ""}`);
+      }
+    });
+  }
+
+  async #load(what: string, action: () => Promise<unknown>, expected: number): Promise<void> {
+    this.#errors = [];
+    try {
+      await this.#chrome.load(action);
+    } catch (error) {
+      throw new Error(`${what} did not load`, { cause: error });
+    }
+    if (this.#status !== expected) {
+      problems.push(`${what}: the status is ${this.#status}, not ${expected}`);
+    }
+    for (const error of this.#errors) problems.push(`${what}: ${error}`);
+  }
+
+  async #navigate(url: string, options: { script: boolean; status?: number }): Promise<void> {
+    await this.#chrome.send("Emulation.setScriptExecutionDisabled", { value: !options.script });
+    const go = () => this.#chrome.send("Page.navigate", { url: this.#origin + url });
+    await this.#load(url, go, options.status ?? 200);
+  }
+
+  /** Opens a page and judges it. */
+  async page(url: string, name: string, expected = 200): Promise<void> {
+    await this.#navigate(url, { script: true, status: expected });
+    await this.judge(name);
+  }
+
+  /** Opens a page without JavaScript, for submit(). */
+  open(url: string): Promise<void> {
+    return this.#navigate(url, { script: false });
+  }
+
+  /** Fills in a form on a page without JavaScript. Returns the text of the messages that follow. */
+  async form(
+    page: string,
+    action: string,
+    fields: Record<string, string>,
+    expected: { status?: number; url: string },
+  ): Promise<string> {
+    await this.open(page);
+    return this.submit(action, fields, expected);
+  }
+
+  /** The same with a form on the page that is open. */
+  async submit(
+    action: string,
+    fields: Record<string, string>,
+    expected: { status?: number; url: string },
+  ): Promise<string> {
+    forms++;
+    await this.#load(
+      `the form ${action}`,
+      () => this.#chrome.evaluate(call("submit", action, fields)),
+      expected.status ?? 200,
+    );
+    const { url, htmx, messages } = await this.#chrome.evaluate<{
+      url: string;
+      htmx: string;
+      messages: string;
+    }>(`({
+      url: location.pathname + location.search,
+      htmx: typeof window.htmx,
+      messages: document.getElementById("messages")?.innerText ?? "",
+    })`);
+    if (url !== expected.url)
+      problems.push(`the form ${action} leads to ${url}, not ${expected.url}`);
+    if (htmx !== "undefined") problems.push(`the form ${action} was sent with JavaScript`);
+    return messages;
+  }
+
+  /**
+   * Changes access with htmx, which must replace the list and the messages but not the page, and
+   * keep the focus on the button that was clicked (a new button with the same id).
+   */
+  async access(share: string, fields: Record<string, string>, message: string): Promise<void> {
+    await this.#navigate(`/shares/${share}`, { script: true });
+    const found = await this.#chrome.evaluate<{ text: string; clicked: string; focused: string }>(
+      `(async () => {
+        window.stayed = true;
+        const clicked = ${call("submit", `/shares/${share}/access`, fields)};
+        const text = () => document.getElementById("messages").innerText;
+        for (let i = 0; i < 100 && text() === ""; i++) await new Promise((done) => setTimeout(done, 50));
+        // htmx puts the focus back right after the swap.
+        await new Promise((done) => setTimeout(done, 100));
+        if (!window.stayed) return { text: "the page was loaded again", clicked, focused: clicked };
+        return { text: text(), clicked, focused: document.activeElement?.id ?? "" };
+      })()`,
+    );
+    if (!found.text.includes(message)) {
+      problems.push(`access with htmx: "${found.text}", not "${message}"`);
+    }
+    if (found.clicked === "") {
+      problems.push("access with htmx: the button has no id, so htmx cannot keep the focus on it");
+    } else if (found.focused !== found.clicked) {
+      problems.push(
+        `access with htmx: the focus is on "${found.focused}", not on "${found.clicked}"`,
+      );
+    }
+  }
+
+  /** Presses Tab through the page that is open, as a person with a keyboard. */
+  async #tab(view: string): Promise<void> {
+    await this.#chrome.evaluate(call("startTab"));
+    let over = false;
+    for (let i = 0; i < 300 && !over; i++) {
+      for (const type of ["rawKeyDown", "keyUp"]) {
+        await this.#chrome.send("Input.dispatchKeyEvent", { type, ...TAB });
+      }
+      over = await this.#chrome.evaluate<boolean>(call("tabbed"));
+    }
+    const found = await this.#chrome.evaluate<string[]>(call("endTab"));
+    if (!over) found.push("Tab did not come round after 300 presses");
+    problems.push(...found.map((problem) => `${view}: ${problem}`));
+  }
+
+  /**
+   * Measures the page that is open in both sizes, light and dark, and takes screenshots. In two of
+   * the four views it also presses Tab through the page.
+   */
+  async judge(name: string): Promise<void> {
+    const pico = await this.#chrome.evaluate<boolean>(
+      `document.querySelector('link[href^="/public/pico-"]') !== null`,
+    );
+    if (pico && !ALL) notJudged++;
+    else judged++;
+    for (const size of SIZES) {
+      await this.#chrome.send("Emulation.setDeviceMetricsOverride", {
+        ...size,
+        deviceScaleFactor: 1,
+      });
+      for (const mode of ["light", "dark"]) {
+        await this.#chrome.send("Emulation.setEmulatedMedia", {
+          features: [
+            { name: "prefers-color-scheme", value: mode },
+            { name: "prefers-reduced-motion", value: "reduce" },
+          ],
+        });
+        const view = `${name}-${size.width}-${mode}`;
+        const found = await this.#chrome.evaluate<string[]>(call("measure"));
+        if (!pico || ALL) problems.push(...found.map((problem) => `${view}: ${problem}`));
+        const { data } = await this.#chrome.send("Page.captureScreenshot", {
+          captureBeyondViewport: true,
+        });
+        await writeFile(join(SCREENSHOTS, `${view}.png`), String(data), "base64");
+        // After the screenshot, so that no focus outline is in it.
+        if ((!pico || ALL) && TAB_VIEWS.includes(`${size.width}-${mode}`)) await this.#tab(view);
+      }
+    }
+  }
+}
+
+function expect(what: string, found: string, wanted: string): void {
+  if (!found.includes(wanted)) problems.push(`${what}: "${found}", not "${wanted}"`);
+}
+
+const lastShare = async (web: TestWeb) => (await web.store.load()).shares.at(-1);
+
+const logIn = (visitor: Visitor) =>
+  visitor.form("/login", "/login", { password: PASSWORD }, { url: "/" });
+
+/** The pages before the login, and those about the administrator. */
+async function administrator(visitor: Visitor, web: TestWeb): Promise<void> {
+  await visitor.page("/setup", "setup");
+  const typed = { password: PASSWORD, repeat: PASSWORD };
+  await visitor.form(
+    "/setup",
+    "/setup",
+    { token: "wrong", ...typed },
+    { status: 401, url: "/setup" },
+  );
+  await visitor.judge("setup-refused");
+  const token = /setup token: ([0-9a-f]{32})/.exec(web.log())?.[1] ?? "";
+  await visitor.submit("/setup", { token, ...typed }, { url: "/" });
+  await visitor.submit("/logout", {}, { url: "/login" });
+  await visitor.page("/login", "login");
+  await visitor.form("/login", "/login", { password: "x" }, { status: 401, url: "/login" });
+  await visitor.judge("login-refused");
+  await logIn(visitor);
+  await visitor.page("/account", "account");
+  const changed = { password: `${PASSWORD} 2`, repeat: `${PASSWORD} 2` };
+  await visitor.form(
+    "/account",
+    "/account",
+    { current: "x", ...changed },
+    { status: 401, url: "/account" },
+  );
+  await visitor.judge("account-refused");
+  const text = await visitor.submit(
+    "/account",
+    { current: PASSWORD, ...changed },
+    { url: "/account" },
+  );
+  expect("a new admin password", text, "The password was changed.");
+  await visitor.judge("account-changed");
+  await visitor.form("/", "/logout", { _csrf: "wrong" }, { status: 403, url: "/logout" });
+  await visitor.judge("expired");
+  await visitor.submit("/logout", {}, { url: "/login" });
+  await visitor.submit("/login", { _csrf: "wrong", password: "x" }, { status: 403, url: "/login" });
+  await visitor.judge("expired-logged-out");
+  await writeFile(join(web.dir, "admin.json"), "{");
+  await visitor.page("/", "closed", 503);
+}
+
+/** Every page with data. */
+async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
+  web.service.output(
+    "status",
+    status(
+      { user: "alice", share: "Data", file: "budget.xlsx" },
+      { user: LONG_USER, share: LONG_SHARE, file: `${"a-long-file-name-".repeat(8)}.jpg` },
+    ),
+  );
+  for (let i = 0; i < 15; i++) for (const entry of AUDIT) await web.audit.append(entry);
+  await logIn(visitor);
+  await visitor.page("/", "dashboard");
+  await visitor.page("/shares", "shares");
+  await visitor.page("/shares/_new", "share-new");
+  await visitor.page("/shares/Data", "share");
+  await visitor.page(`/shares/${LONG_SHARE}`, "share-long");
+  await visitor.page("/shares/Backup", "share-nobody");
+  await visitor.page("/shares/Data/edit", "share-edit");
+  await visitor.page(`/shares/${LONG_SHARE}/delete`, "share-delete");
+  await visitor.page("/users", "users");
+  await visitor.page("/users/_new", "user-new");
+  await visitor.page("/users/alice", "user");
+  await visitor.page("/users/tv", "user-disabled");
+  await visitor.page(`/users/${LONG_USER}`, "user-long");
+  await visitor.page("/users/bob", "user-no-shares");
+  await visitor.page("/users/tv/delete", "user-delete");
+  await visitor.page("/users/bob/delete", "user-delete-no-shares");
+  await visitor.page("/audit", "audit");
+  await visitor.page("/audit?page=2", "audit-last-page");
+  await visitor.page("/audit?action=user.add&target=nothing", "audit-no-match");
+  await visitor.page("/nothing", "not-found", 404);
+}
+
+/** Every form that makes a change, without JavaScript. */
+async function changes(visitor: Visitor, web: TestWeb): Promise<void> {
+  await logIn(visitor);
+  let text = await visitor.form("/shares/_new", "/shares", { name: "New" }, { url: "/shares/New" });
+  expect("a new share", text, "Share 'New' was created.");
+  expect("its folder", (await lastShare(web))?.path ?? "", "New");
+  text = await visitor.submit(
+    "/shares/New/access",
+    { user: "alice", level: "r" },
+    { url: "/shares/New" },
+  );
+  expect("access", text, "User 'alice' has read access to 'New'.");
+  await visitor.judge("share-changed");
+  text = await visitor.submit(
+    "/shares/New/access",
+    { user: "alice", level: "rw" },
+    { url: "/shares/New" },
+  );
+  expect("more access", text, "Note: clients that are already connected");
+  await visitor.judge("share-note");
+  text = await visitor.submit(
+    "/shares/New/access/remove",
+    { user: "alice" },
+    { url: "/shares/New" },
+  );
+  expect("no access", text, "User 'alice' has no access to 'New'.");
+  await visitor.access(
+    "New",
+    { user: "alice", level: "r" },
+    "User 'alice' has read access to 'New'.",
+  );
+  await visitor.access("New", { user: "alice", level: "rw" }, "read/write access to 'New'.");
+  text = await visitor.form(
+    "/shares/New/edit",
+    "/shares/New/edit",
+    { comment: "Text", hidden: "on", readOnly: "on" },
+    { url: "/shares/New" },
+  );
+  expect("an edited share", text, "Share 'New' was changed.");
+  expect("its fields", JSON.stringify(await lastShare(web)), '"readOnly":true');
+  text = await visitor.form("/shares/New/delete", "/shares/New/delete", {}, { url: "/shares" });
+  expect("a deleted share", text, "Share 'New' was deleted.");
+
+  const password = "alice-first-pw1";
+  text = await visitor.form(
+    "/users/_new",
+    "/users",
+    { name: "eve", password: "short", repeat: "short" },
+    { url: "/users" },
+  );
+  expect("a new user", text, "Warning: the password has fewer than 8 characters.");
+  await visitor.judge("users-warning");
+  text = await visitor.form("/users/eve", "/users/eve/disable", {}, { url: "/users/eve" });
+  expect("a disabled user", text, "User 'eve' is disabled.");
+  text = await visitor.submit("/users/eve/enable", {}, { url: "/users/eve" });
+  expect("an enabled user", text, "User 'eve' is enabled.");
+  text = await visitor.submit(
+    "/users/eve/password",
+    { password, repeat: password },
+    { url: "/users/eve" },
+  );
+  expect("a new password", text, "The password of 'eve' was changed.");
+  text = await visitor.form("/users/eve/delete", "/users/eve/delete", {}, { url: "/users" });
+  expect("a deleted user", text, "User 'eve' was deleted.");
+  const filter = { action: "user.del", target: "eve" };
+  await visitor.form("/audit", "/audit", filter, { url: "/audit?action=user.del&target=eve" });
+  await visitor.judge("audit-filter");
+}
+
+/** Everything that can go wrong. */
+async function trouble(visitor: Visitor, web: TestWeb): Promise<void> {
+  const { service } = web;
+  await logIn(visitor);
+  service.fail("status", 4, "smbd is not running");
+  await visitor.page("/", "dashboard-stopped");
+  service.fail("status", 1, `sudo: a password is required ${"and more text ".repeat(20)}`);
+  await visitor.page("/", "dashboard-unreadable");
+
+  const refused = { name: "New", path: "../new" };
+  await visitor.form("/shares/_new", "/shares", refused, { status: 422, url: "/shares" });
+  await visitor.judge("share-new-refused");
+  const bad = { comment: "100 %" };
+  await visitor.form("/shares/Data/edit", "/shares/Data/edit", bad, {
+    status: 422,
+    url: "/shares/Data/edit",
+  });
+  await visitor.judge("share-edit-refused");
+  const user = { name: "root", password: "x", repeat: "x" };
+  await visitor.form("/users/_new", "/users", user, { status: 422, url: "/users" });
+  await visitor.judge("user-new-refused");
+  const differs = { password: "x", repeat: "y" };
+  await visitor.form("/users/alice", "/users/alice/password", differs, {
+    status: 422,
+    url: "/users/alice/password",
+  });
+  await visitor.judge("user-refused");
+  // A form larger than the body limit (16 KiB) gets the page refused.eta.
+  const large = "x".repeat(20_000);
+  await visitor.form(
+    "/users/_new",
+    "/users",
+    { name: "eve", password: large, repeat: large },
+    { status: 413, url: "/users" },
+  );
+  await visitor.judge("refused");
+
+  service.fail("apply", 1, `testparm rejected smb.conf: ${"a long line ".repeat(20)}`);
+  const access = { user: "bob", level: "r" };
+  await visitor.form("/shares/Data", "/shares/Data/access", access, {
+    status: 500,
+    url: "/shares/Data/access",
+  });
+  await visitor.judge("share-failed");
+  service.succeed("apply");
+  service.output("share-mkdir", "exists 0:0 755 no-access\n");
+  await visitor.form("/shares/_new", "/shares", { name: "Old" }, { url: "/shares/Old" });
+  await visitor.judge("share-warning");
+
+  // Somebody else makes a change while the form is open.
+  await visitor.open("/shares/Old/delete");
+  await addUser(service, { name: "eve", password: "secret123" });
+  await visitor.submit("/shares/Old/delete", {}, { status: 409, url: "/shares/Old/delete" });
+  await visitor.judge("share-delete-refused");
+  await writeFile(web.store.file, "{");
+  await visitor.page("/shares", "failed", 500);
+}
+
+/** No shares and no users. */
+async function empty(visitor: Visitor, web: TestWeb): Promise<void> {
+  await logIn(visitor);
+  await visitor.page("/", "dashboard-empty");
+  await visitor.page("/shares", "shares-empty");
+  await visitor.page("/users", "users-empty");
+  await visitor.form("/shares/_new", "/shares", { name: "First" }, { url: "/shares/First" });
+  await visitor.judge("share-no-users");
+  await rm(web.audit.file);
+  await visitor.page("/audit", "audit-empty");
+}
+
+/**
+ * Screenshots of the approved design, to compare with those of the pages:
+ * mockup-<page>-<state>-<width>-<mode>.png. The design reads its state from the address.
+ */
+async function mockup(chrome: Chrome): Promise<void> {
+  const url = pathToFileURL(join(import.meta.dirname, "../../docs/design/mockups.html")).href;
+  await chrome.send("Emulation.setScriptExecutionDisabled", { value: false });
+  await chrome.send("Emulation.setDeviceMetricsOverride", {
+    width: 1280,
+    height: 800,
+    mobile: false,
+    deviceScaleFactor: 1,
+  });
+  await chrome.load(() => chrome.send("Page.navigate", { url }));
+  // The design draws the page again on "resize" and sets the frame's height to the window's. A
+  // screenshot beyond the viewport can resize it after the clip was measured, so the design must
+  // not hear that event. A listener that captures runs before the design's own.
+  await chrome.evaluate(
+    `addEventListener("resize", (event) => event.stopImmediatePropagation(), { capture: true })`,
+  );
+  const pages = [
+    "dashboard",
+    "shares",
+    "share",
+    "create",
+    "users",
+    "user",
+    "audit",
+    "login",
+    "setup",
+  ];
+  for (const page of pages) {
+    for (const state of ["normal", "problem", "empty"]) {
+      for (const [width, pixels] of [
+        ["wide", 1280],
+        ["phone", 375],
+      ] as const) {
+        for (const mode of ["light", "dark"]) {
+          // Draws the page, and lets the frame grow with it so that the screenshot shows all of it.
+          const clip = await chrome.evaluate<object>(`(() => {
+            history.replaceState(null, "", "#${mode},${width},${state},${page}");
+            dispatchEvent(new HashChangeEvent("hashchange"));
+            for (const element of [document.documentElement, document.body]) element.style.height = "auto";
+            document.getElementById("stage").style.overflow = "visible";
+            const frame = document.getElementById("frame");
+            frame.firstElementChild.style.minHeight = "0";
+            const { x, y, width, height } = frame.getBoundingClientRect();
+            return { x, y: y + scrollY, width, height, scale: 1 };
+          })()`);
+          const { data } = await chrome.send("Page.captureScreenshot", {
+            clip,
+            captureBeyondViewport: true,
+          });
+          const file = `mockup-${page}-${state}-${pixels}-${mode}.png`;
+          await writeFile(join(SCREENSHOTS, file), String(data), "base64");
+        }
+      }
+    }
+  }
+}
+
+const DISCOVERY = { LAN_IP: "192.168.1.10", SERVER_NAME: "nas", DISCOVERY: "all" };
+
+await rm(SCREENSHOTS, { recursive: true, force: true });
+await mkdir(SCREENSHOTS);
+const chrome = await Chrome.start();
+try {
+  for (const method of ["Page.enable", "Network.enable", "Runtime.enable", "Log.enable"]) {
+    await chrome.send(method);
+  }
+  // A Chrome without a window has no focus of its own. The round with Tab needs it.
+  await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  for (const [run, options] of [
+    [administrator, { password: null }],
+    [normal, { config: NORMAL, env: DISCOVERY }],
+    [changes, { config: NORMAL }],
+    [trouble, { config: NORMAL }],
+    [empty, {}],
+  ] as const) {
+    await withWeb(async (web) => {
+      const origin = await web.app.listen({ port: 0, host: "127.0.0.1" });
+      await run(new Visitor(chrome, origin), web);
+    }, options);
+  }
+  if (MOCKUP) await mockup(chrome);
+} finally {
+  await chrome.stop();
+}
+
+console.log(
+  `${judged} pages were judged and ${forms} forms were sent. Screenshots: ${SCREENSHOTS}`,
+);
+if (notJudged > 0) {
+  console.log(
+    `${notJudged} pages still have Pico CSS. Their width, contrast and keyboard were not judged.`,
+  );
+}
+for (const problem of problems) console.error(problem);
+if (problems.length > 0) process.exitCode = 1;

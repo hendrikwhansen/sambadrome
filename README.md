@@ -22,6 +22,7 @@ npm run lint                # Biome lint and format check
 npm run format              # fix formatting
 npm run typecheck           # TypeScript type check
 npm test                    # unit tests
+npm run check:pages         # every page in Chrome or Edge: width, contrast, forms without JavaScript
 npm run test:integration    # integration tests against sambadrome:dev (build it first), or the image in SAMBADROME_IMAGE
 ```
 

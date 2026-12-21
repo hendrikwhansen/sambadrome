@@ -267,7 +267,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | Storage | JSON files with atomic writes, and an append-only audit log (JSON Lines, written under a lock and rotated by size) | One administrator and few objects, so a database is unnecessary. |
 | Root operations | `sudo` with a sudoers rule that only allows `/usr/local/bin/smbctl` | The web process runs without root. The interface is small and easy to review. |
 | Running commands | `execFile` with argument lists, passwords via stdin | No shell, so no injection. Passwords never appear in the process list. |
-| Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient` | Tests the real Samba, not a mock. |
+| Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient`, and a check of every page in an installed Chrome or Edge (`npm run check:pages`): width on a phone, contrast and forms without JavaScript | Tests the real Samba, not a mock. |
 | Lint/format | Biome | One tool for both, fast and without plugins. |
 | CI/CD | GitHub Actions: lint, test, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. Releases are built from git tags. |
 | Dependencies | Renovate or Dependabot | Keeps Node packages, GitHub Actions and the base image up to date. |
@@ -362,6 +362,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── test/
 │   ├── unit/
 │   ├── integration/
+│   ├── pages/                   # npm run check:pages: every page in a browser
 │   └── smoke-test.sh            # checks a built image
 ├── docs/
 │   ├── design/                  # the approved design of the web UI

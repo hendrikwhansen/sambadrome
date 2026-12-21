@@ -1,7 +1,7 @@
 name: CI
 
-# Lints, typechecks and unit-tests the code, then builds the image for
-# linux/amd64 and linux/arm64 and smoke-tests both. The integration tests run
+# Lints, typechecks and unit-tests the code and checks the pages in a browser,
+# then builds the image for linux/amd64 and linux/arm64 and smoke-tests both. The integration tests run
 # against the amd64 image only, because a full run under QEMU would be slow.
 # Pushes to main in the project's own repository also publish the edge and
 # sha-<commit> tags to GHCR.
@@ -42,6 +42,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run check:pages
+      - name: Upload the screenshots of the pages
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pages
+          path: test/pages/screenshots/
 
   image:
     name: Build, smoke test and publish image
