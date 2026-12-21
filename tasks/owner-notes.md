@@ -4,6 +4,32 @@ Scope (current run): 06.* in tasks/, in support of the epic docs/epics/06-networ
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md) and 05.* (docs/epics/05-status-and-audit-log.md), all done.
 Branch: main
 
+## Summary (epic 06)
+
+All six tasks of epic 06 are done. Commits are local only.
+
+- 06.1 smb.conf LAN binding: done, b19bcd7
+- 06.2 LAN address: done, 8a8855b
+- 06.3 WS-Discovery: done, 8a77797
+- 06.4 mDNS: done, 065a2ed
+- 06.5 Dashboard line: done, a8ef577
+- 06.6 Documentation: done, 1778fb6
+
+Open items for the owner:
+
+- **Not verified:** that the server appears under "Network" in Windows and in Finder on macOS. The steps are in `tasks/06.6-documentation.md` under "Check by hand". They need a Linux host where TCP 445 is free. The item in epic 06 is unticked.
+- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 06 is unticked.
+- **Scripts that run as root were changed:** `smbctl` in 06.1 and `init-samba` in 06.2-06.4, and `stage2-hook` and the two discovery `run` scripts are new. The sudoers rule was not changed. ShellCheck has no findings on any of the five scripts.
+- **Open low findings:**
+  - 06.1 F1: `lan_address` in `smbctl` accepts malformed addresses such as `999` or `1.2.3.4.5`.
+  - 06.2 F1: the comment above `readSettings` in `src/startup.ts` is no longer true.
+  - 06.3 F1: no test checks the startup log line "network discovery is on: ...".
+  - 06.4 F1: the test for a second address on the LAN interface passes also without `publish-addresses=no`.
+  - 06.6 F3: the README says to keep `TRUSTED_PROXY`, but `compose.discovery.example.yaml` has none, and its `WEBUI_URL` does not fit a proxy.
+- **Assumptions:** one in 06.4, about the executable bit on `discovery/avahi/run`. It was set in the commit, so nothing is left to do.
+- No disagreements or rulings were recorded.
+- Final check by the orchestrator on 1778fb6: lint, typecheck, unit tests (637 passed, 1 skipped on Windows), image build, smoke test and integration tests (200 passed) pass.
+
 ## Summary (epic 05)
 
 All nine tasks of epic 05 are done. Commits are local only.
@@ -172,7 +198,7 @@ Open items for the owner:
 | 06.3 | done | 8a77797 | 1 |
 | 06.4 | done | 065a2ed | 1 |
 | 06.5 | done | a8ef577 | 1 |
-| 06.6 | in progress |  |  |
+| 06.6 | done | 1778fb6 | 2 |
 
 ## Orchestration
 
@@ -541,3 +567,4 @@ Open items for the owner:
 [note] Epic 06 "Done when" items were ticked except the check by hand and CI; the epic front matter `status` was left as it was.
 [open low] F3: The host networking paragraph says to keep `TRUSTED_PROXY` as it is, but `compose.discovery.example.yaml` has none, and its `WEBUI_URL` does not fit a proxy (README.md)
 [note] Recorded, awaiting commit.
+- [note] 06.6: git push failed (no remote configured); commit 1778fb6 stays local.
