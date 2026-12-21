@@ -4,6 +4,29 @@ Scope (current run): 05.* in tasks/, in support of the epic docs/epics/05-status
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md) and 04.* (docs/epics/04-user-and-share-management.md), all done.
 Branch: main
 
+## Summary (epic 05)
+
+All eight tasks of epic 05 are done. Commits are local only.
+
+- 05.1 Error messages: done, 1f3cbcb
+- 05.2 Samba status: done, 8601a7d
+- 05.3 Dashboard status: done, 9cec602
+- 05.4 Audit log store: done, 47530ef
+- 05.5 Audit changes: done, d5de0e4
+- 05.6 Audit logins: done, bd7fcd7
+- 05.7 Audit log page: done, f0fe773
+- 05.8 End-to-end tests and docs: done, bb09a32
+
+Open items for the owner:
+
+- **No git remote.** Nothing was pushed, and CI has not run. The CI item in epic 05 is unticked.
+- **Scripts that run as root were changed:** `smbctl` in 05.2 and `init-samba` in 05.4. The sudoers rule was not changed. ShellCheck has no findings on either script.
+- **Assumptions:** the rotation test in 05.4 uses other sizes than the plan, and in 05.5 any start-up error in the CLI prints `error: <message>` with exit code 1. Details under the tasks below.
+- **Open low findings that a user can notice:** an encrypted client is shown as "off" until its first request on the share (05.2 F1), and the dashboard refresh closes an opened "Details" within 10 seconds (05.3 F2).
+- **Other open low findings:** 05.1 F1 and F2, 05.2 F2, 05.4 F4, 05.5 F1, 05.7 F1.
+- No disagreements or rulings were recorded.
+- Final check by the orchestrator on bb09a32: lint, typecheck, unit tests (564 passed, 1 skipped on Windows), image build, smoke test and integration tests (176 passed) pass.
+
 ## Summary (epic 04)
 
 All eight tasks of epic 04 are done. Commits are local only.
@@ -141,7 +164,7 @@ Open items for the owner:
 | 05.5 | done | d5de0e4 | 1 |
 | 05.6 | done | bd7fcd7 | 2 |
 | 05.7 | done | f0fe773 | 1 |
-| 05.8 | in progress | | |
+| 05.8 | done | bb09a32 | 2 |
 
 ## Orchestration
 
@@ -161,6 +184,7 @@ Open items for the owner:
 
 - [note] Epic 05 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 - [note] `smbctl` was extended in task 05.2 (8601a7d). ShellCheck was not run in the task; the orchestrator ran it on `smbctl` from that commit through stdin: no findings.
+- [note] The orchestrator also ran ShellCheck (`-s sh`) on `init-samba`, changed in task 05.4 (47530ef): no findings.
 
 ## Task 01.1
 
