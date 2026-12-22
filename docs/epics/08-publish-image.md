@@ -39,9 +39,9 @@ Only Linux hosts are covered. Docker Desktop on Windows and macOS is not tested 
 
 ## Done when
 
-- [ ] Pushing a tag `vX.Y.Z` publishes `ghcr.io/hendrikwhansen/sambadrome:X.Y.Z` for both architectures, without manual steps.
+- [x] Pushing a tag `vX.Y.Z` publishes `ghcr.io/hendrikwhansen/sambadrome:X.Y.Z` for both architectures, without manual steps.
 - [x] A tag on a commit that has not passed CI publishes nothing.
-- [ ] `ghcr.io/hendrikwhansen/sambadrome:0.6.0` can be pulled without logging in, and passes the smoke test on both architectures.
+- [x] `ghcr.io/hendrikwhansen/sambadrome:0.6.0` can be pulled without logging in, and passes the smoke test on both architectures.
 - [x] The README says how to use a fixed version.
 
 ## Questions to settle when planning

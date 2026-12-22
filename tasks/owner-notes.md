@@ -283,8 +283,8 @@ Open items for the owner:
 | 07.10 | done | 40394d4 | 1 |
 | 07.11 | done | 3d7a088 | 1 |
 | 07.12 | done | ffeddb8 | 1 |
-| 08.1 | in progress |  |  |
-| 08.2 | pending |  |  |
+| 08.1 | done | 7ac16d1 | 1 |
+| 08.2 | in progress |  |  |
 
 ## Orchestration
 
@@ -817,4 +817,10 @@ Open items for the owner:
 
 ## Task 08.1
 
+[note] Recorded, awaiting commit.
+
+## Task 08.2
+
+[note] Released v0.6.0 from commit 7ac16d1a945cbc237f6301430265de02e635b31e, digest sha256:aace9d87ccd858fc1bf63ec342c837b309f5fdc21426d83786af84a6efd773a2 (same as sha-7ac16d1). CI: https://github.com/hendrikwhansen/sambadrome/actions/runs/51164046047 ; release: https://github.com/hendrikwhansen/sambadrome/actions/runs/51165947274 (both succeeded on the first attempt). Pulled anonymously; the smoke test passed on linux/amd64 and linux/arm64.
+[open low] F1: The "Status" paragraph does not list epic 08 as implemented, or say that a git tag vX.Y.Z publishes that version (CLAUDE.md)
 [note] Recorded, awaiting commit.
