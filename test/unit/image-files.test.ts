@@ -31,6 +31,7 @@ test("smb.conf keeps the security settings from VISION.md", () => {
   assert.equal(settings.get("server min protocol"), "SMB2_10");
   assert.equal(settings.get("disable netbios"), "yes");
   assert.equal(settings.get("map to guest"), "never");
+  assert.equal(settings.get("restrict anonymous"), "2");
   assert.equal(settings.get("load printers"), "no");
   assert.equal(settings.get("server role"), "standalone server");
 });

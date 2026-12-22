@@ -23,7 +23,8 @@ All nine planned tasks of epic 07 are done and pushed to `main`. The orchestrato
 
 Open items for the owner:
 
-- **Anonymous SMB sessions (07.9, not fixed):** without a login, a client can list the user names and the visible shares, and read a hidden share whose name it guesses. Samba also never locks an account. Both are in docs/security.md under "What remains". The proposed fix for the first is `restrict anonymous = 2`, as a task before v1.0.
+- **Anonymous SMB sessions (07.9):** without a login, a client could list the user names and the visible shares, and see the details of a hidden share whose name it guessed, but not open a share. The owner asked for this to be closed: task 07.11.
+- **SMB passwords can be guessed without a limit (07.9, not fixed):** Samba never locks an account. See docs/security.md under "What remains".
 - **Two spaces in a share path (07.5, not fixed):** Samba reads them as one, so a share for `a  b` serves the folder `a b`. Worth a task of its own.
 - **Accepted risks:** read the list in docs/security.md.
 - **What runs as root was changed** in 07.1 (the s6 service `smbctl` replaces `sudo`), 07.2 and 07.5 (`init-samba`), 07.4 (the health check script) and 07.5 (`smbctl`). The commit messages of 07.1, 07.2 and 07.5 call it out.
@@ -277,6 +278,7 @@ Open items for the owner:
 | 07.8 | done | 1a42eda | 1 |
 | 07.9 | done | af71c10 | 2 |
 | 07.10 | done | 40394d4 | 1 |
+| 07.11 | in progress | | |
 
 ## Orchestration
 
@@ -789,4 +791,12 @@ Open items for the owner:
 
 [note] Lint, typecheck, unit tests (768 passed, 1 skipped), image build, smoke test and integration tests (235 passed) pass. In the built image busybox, busybox-binsh and ssl_client are 1.38.0-r13, `apk upgrade -s` has nothing to do, there is no setuid or setgid program, and Grype (official image, latest; `--only-fixed --fail-on high` with `.grype.yaml`) finds no vulnerabilities. arm64 was not built here.
 [open low] F1: "Open risk" still begins with "The image has never been scanned", right above the paragraph on the first scan (tasks/07-overview.md)
+[note] Recorded, awaiting commit.
+
+## Task 07.11
+
+[note] `restrict anonymous = 2` alone refuses every call of the plan; no other setting was added. It changes what `smbctl` (root) accepts as `[global]`: call that out in the commit message.
+[disagreement] Not closed: the anonymous session itself is still accepted, and a tree connect answers ACCESS_DENIED for a share that exists and BAD_NETWORK_NAME for one that does not, so a guessed share name (also a hidden one) is confirmed. No details leak. No setting that would close this without changing things for logged-in clients is known to me. Written in docs/security.md.
+[note] Check by hand: that Windows Explorer, macOS Finder and Linux file managers (GNOME Files, Dolphin) still ask for a password and then list the shares when `\\server` or `smb://server` is opened. Old GNOME bug reports say gvfs browsed only anonymously, which would now list nothing; opening `smb://server/<share>` directly is not affected. Not tested here. Windows and Finder: nothing found that says they need an anonymous session.
+[ambiguity] README.md does not mention anonymous sessions, so it is not changed.
 [note] Recorded, awaiting commit.

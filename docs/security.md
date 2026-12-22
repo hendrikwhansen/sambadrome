@@ -22,14 +22,14 @@ Sambadrome is made for a trusted LAN, never for the internet.
 | UDP 3702 and TCP 5357 | WS-Discovery (`wsd`, `all`) | That there is a server, its name and its LAN address. |
 | UDP 5353 | mDNS (`mdns`, `all`) | That the server has SMB, its name and its LAN address. Avahi's socket for this port is on every address of the host, but it only sends and answers on the LAN interface. |
 
-`wsdd` also uses one random UDP port on the LAN address. No shares or users are announced, but SMB itself tells more (see "What remains"). Discovery needs host networking: see [What host networking means](../README.md#what-host-networking-means).
+`wsdd` also uses one random UDP port on the LAN address. No shares or users are announced, and SMB does not list them without a login. Discovery needs host networking: see [What host networking means](../README.md#what-host-networking-means).
 
-**What stops it:** there is no guest access to any share, SMB is at least version 2.1, a new installation can only be claimed with the setup token from the container's log, and wrong passwords in the web UI are limited (10 in 15 minutes from one address, 100 in total).
+**What stops it:** there is no guest access to any share, and without a valid user name and password SMB gives no user names, no list of shares and no account details, also not about a hidden share whose name is known (`restrict anonymous = 2`). SMB is at least version 2.1, a new installation can only be claimed with the setup token from the container's log, and wrong passwords in the web UI are limited (10 in 15 minutes from one address, 100 in total).
 
 **What remains:**
 
-- **Anyone who reaches port 445 can list the user names and the shares, without a password.** Samba accepts an anonymous session for this. It gets the name, comment and folder under `/shares` of every visible share, the user names, and details of an account such as when its password was last set. It also gets those of a hidden share whose name it guesses. It cannot open a share. Do not put anything secret in a name or a comment.
-- **SMB passwords can be guessed without limit.** The limit on wrong passwords is for the web UI only: Samba does not lock an account, and SMB logins are not in the audit log. Together with the user names above, this makes long passwords for SMB users important.
+- **Anyone who reaches port 445 can still learn some things without a password:** that there is a Samba server, its host name and workgroup, the SMB versions it speaks and its clock. Samba still accepts an anonymous session, but refuses to connect it to anything. It does answer differently for a share that exists than for one that does not, so **somebody who guesses the name of a share, hidden or not, learns that it exists**, but nothing else about it. Do not put anything secret in the name of a share.
+- **SMB passwords can be guessed without limit.** The limit on wrong passwords is for the web UI only: Samba does not lock an account, and SMB logins are not in the audit log. A guesser from outside must also guess the user names, but they are not meant as secrets, so SMB users need long passwords.
 - Without a reverse proxy, the admin password and the session cookie are sent unencrypted.
 - SMB encryption is not demanded, and neither is signing: it is up to the client.
 - Somebody can block new logins to the web UI for everyone for 15 minutes, with 100 wrong attempts from several addresses, and can do it again.
@@ -42,7 +42,7 @@ Sambadrome is made for a trusted LAN, never for the internet.
 
 - Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas.
 - Two shares may use the same folder, or one inside the other. Access to one then also reaches those files.
-- They see the names of the other users and of the visible shares. A hidden share is not protected by being hidden, only by its list of users.
+- They see the names of the other users and of the visible shares, and account details such as when a password was last set. They also see the name, comment and folder of a hidden share whose name they guess. A hidden share is not protected by being hidden, only by its list of users.
 
 ### Someone who takes over the web process
 

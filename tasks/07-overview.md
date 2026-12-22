@@ -17,8 +17,9 @@ Context files: `VISION.md`, `CLAUDE.md`
 | [07.8](07.8-ci-checks.md) | Security checks in CI | 07.1 | CI fails on high and critical vulnerabilities in the image (Grype, D3) and the production npm packages, and on ShellCheck findings. |
 | [07.9](07.9-threat-model-and-docs.md) | Threat model and documents | 07.1–07.8 | `docs/security.md` is complete, also on the read-only file system (D2), and all documents match the code. |
 | [07.10](07.10-upgrade-base-packages.md) | Upgrade the packages of the base image | 07.8, 07.9 | The image gets Alpine's fixes for the packages of the base image, so the scan passes and `edge` is published again. |
+| [07.11](07.11-anonymous-smb-sessions.md) | Refuse anonymous SMB sessions | 07.5, 07.9, 07.10 | A client without a valid login gets no user names, shares or account details from SMB. |
 
-What runs as root is changed in 07.1 (the new service, `sudo` removed), 07.2 (`init-samba`), 07.4 (the new health check script) and 07.5 (`smbctl` refuses a NUL byte in a password, and fixes from the review if there are any). The commit messages must call this out.
+What runs as root is changed in 07.1 (the new service, `sudo` removed), 07.2 (`init-samba`), 07.4 (the new health check script) and 07.5 (`smbctl` refuses a NUL byte in a password, and fixes from the review if there are any). 07.11 adds a line to the `[global]` section that `smbctl` expects. The commit messages must call this out.
 
 The code of 07.1–07.8 was tried in a prototype outside the repository (Docker Desktop, Engine 29.10.1, `linux/amd64`). Lint, typecheck, the unit tests, `check:pages`, the smoke test, ShellCheck and all 225 integration tests passed there. actionlint finds nothing in the new `ci.yml`. After the first review, the changed tests of 07.2, 07.4 and 07.6 were run again and passed. Not tried: arm64, the workflow on GitHub, and a real Linux host network.
 
