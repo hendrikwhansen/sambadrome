@@ -6,6 +6,19 @@ Scope (current run): 08.* in tasks/, in support of the epic docs/epics/08-publis
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
+## Summary (epic 08)
+
+Both tasks of epic 08 are done and pushed to `main`, and version 0.6.0 is public.
+
+- 08.1 Release workflow: done, 7ac16d1
+- 08.2 Release v0.6.0: done, 8b59707
+
+Open items for the owner:
+
+- **Test on your own server:** `ghcr.io/hendrikwhansen/sambadrome:0.6.0` can be pulled without logging in. The digest and the links to the runs are under "Task 08.2".
+- **CLAUDE.md (08.2 F1, open low):** the "Status" paragraph does not mention epic 08. The tasks may not change that file without the owner. The proposed text is in `tasks/08-overview.md` under "For the owner".
+- **Not tried on GitHub:** a release that is refused, because the commit has no tested image or the version exists. The step that finds the tested image was only run locally.
+
 ## Summary (epic 07)
 
 All nine planned tasks of epic 07 are done and pushed to `main`. The orchestrator added 07.10, because the first image scan in CI failed, and 07.11 and 07.12, because the owner asked for them.
@@ -284,7 +297,7 @@ Open items for the owner:
 | 07.11 | done | 3d7a088 | 1 |
 | 07.12 | done | ffeddb8 | 1 |
 | 08.1 | done | 7ac16d1 | 1 |
-| 08.2 | in progress |  |  |
+| 08.2 | done | 8b59707 | 1 |
 
 ## Orchestration
 
