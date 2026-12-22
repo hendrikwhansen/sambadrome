@@ -1,4 +1,4 @@
-<% layout("./layout", { title: `Share ${it.share.name}` }) %>
+<% layout("./layout-pico", { title: `Share ${it.share.name}` }) %>
 <p><a href="/shares">Back to shares</a></p>
 <div class="overflow-auto">
 <table>

@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "Shares" }) %>
+<% layout("./layout-pico", { title: "Shares" }) %>
 <% if (it.shares.length === 0) { %>
 <p>There are no shares yet.</p>
 <% } else { %>

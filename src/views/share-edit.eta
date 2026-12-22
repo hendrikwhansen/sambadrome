@@ -1,4 +1,4 @@
-<% layout("./layout", { title: `Edit share ${it.share.name}`, narrow: true }) %>
+<% layout("./layout-pico", { title: `Edit share ${it.share.name}`, narrow: true }) %>
 <p>The name and the folder (/shares/<%= it.share.path %>) cannot be changed. To change them, delete the share and create it again. The files stay, and access must be given again.</p>
 <form method="post" action="/shares/<%= it.share.name %>/edit">
 <%~ include("./change", it) %>

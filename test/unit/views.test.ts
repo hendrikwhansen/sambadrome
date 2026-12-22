@@ -146,19 +146,28 @@ describe("messages", () => {
 });
 
 describe("static files", () => {
-  it("serves every file that the layout links to", async () => {
+  it("serves every file that the pages link to", async () => {
     await start(async (browser, web) => {
-      const page = await browser.get("/");
-      const paths = [...page.body.matchAll(/(?:href|src)="(\/public\/[^"]+)"/g)].map((m) => m[1]);
-      assert.equal(paths.length, 3);
+      const urls = ["/", "/shares", "/shares/_new", "/users", "/users/_new", "/audit", "/account"];
+      const pages = [(await new Browser(web.app).get("/login")).body];
+      for (const url of urls) pages.push((await browser.get(url)).body);
+      const linked = pages.flatMap((body) =>
+        [...body.matchAll(/(?:href|src)="(\/public\/[^"]+)"/g)].map((match) => match[1] ?? ""),
+      );
+      const paths = new Set(linked);
+      for (const path of ["/public/app.css", "/public/htmx-2.0.11.min.js", "/public/logo.svg"]) {
+        assert.ok(paths.has(path), path);
+      }
+      const types = { css: /^text\/css/, js: /^text\/javascript/, svg: /^image\/svg\+xml/ };
       for (const path of paths) {
-        const response = await web.app.inject({ url: path as string });
+        const response = await web.app.inject({ url: path });
         assert.equal(response.statusCode, 200, path);
-        const expected = path?.endsWith(".js") ? /^text\/javascript/ : /^text\/css/;
-        assert.match(String(response.headers["content-type"]), expected, path);
+        const type = types[path.split(".").at(-1) as keyof typeof types];
+        assert.match(String(response.headers["content-type"]), type, path);
         const cache = String(response.headers["cache-control"]);
-        if (path?.endsWith("app.css")) assert.equal(cache, "no-cache");
-        else assert.match(cache, /immutable/);
+        // Files with their version in the name never change.
+        if (/\d\.min\./.test(path)) assert.match(cache, /immutable/, path);
+        else assert.equal(cache, "no-cache", path);
       }
     });
   });
@@ -212,11 +221,25 @@ describe("the form field", () => {
     assert.match(body, /&lt;b&gt;bad&lt;\/b&gt; &quot;x&quot;/);
   });
 
+  it("shows a command after the hint", async () => {
+    const body = await field({
+      name: "token",
+      type: "text",
+      label: "Token",
+      hint: "It is in the log:",
+      command: "docker logs sambadrome",
+    });
+    assert.match(
+      body,
+      /<small class="hint" id="token-hint">It is in the log: <code>docker logs sambadrome<\/code><\/small>/,
+    );
+  });
+
   it("connects an error to its field", async () => {
     const body = await field({ name: "user", type: "text", label: "User", error: "Wrong." });
     assert.match(body, /aria-invalid="true"/);
     assert.match(body, /aria-describedby="user-error"/);
-    assert.match(body, /<small id="user-error">Wrong\.<\/small>/);
+    assert.match(body, /<small class="err" id="user-error">Wrong\.<\/small>/);
   });
 
   it("has neither without an error", async () => {

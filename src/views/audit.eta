@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "Audit log" }) %>
+<% layout("./layout-pico", { title: "Audit log" }) %>
 <p>The newest entries come first. Times are in the container's time zone.</p>
 <form method="get" action="/audit">
 <label for="action">Action</label>

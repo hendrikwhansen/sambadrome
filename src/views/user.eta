@@ -1,4 +1,4 @@
-<% layout("./layout", { title: `User ${it.user.name}` }) %>
+<% layout("./layout-pico", { title: `User ${it.user.name}` }) %>
 <p><a href="/users">Back to users</a></p>
 <section>
 <h2>Status</h2>

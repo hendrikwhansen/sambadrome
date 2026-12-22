@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "New share", narrow: true }) %>
+<% layout("./layout-pico", { title: "New share", narrow: true }) %>
 <form method="post" action="/shares">
 <%~ include("./change", it) %>
 <%~ include("./field", { name: "name", label: "Share name", type: "text", value: it.name, autocomplete: "off", hint: "1 to 32 letters (A-Z), digits, - or _. It cannot be changed later.", error: it.errors?.name }) %>

@@ -25,6 +25,7 @@ describe("login rate limit", () => {
       const retryAfter = Number(page.headers["retry-after"]);
       assert.ok(retryAfter > 840 && retryAfter <= 900, `retry-after was ${retryAfter}`);
       assert.match(page.body, /Try again in 15 minutes/);
+      assert.doesNotMatch(page.body, /id="username-error"/);
 
       assert.equal((await loggedIn.get("/")).status, 200);
       const other = new Browser(app, "192.168.1.51");

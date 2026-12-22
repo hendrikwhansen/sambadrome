@@ -1,15 +1,16 @@
 <%
 /*
  * The result of the last change, with its warnings and notes, or why the form was refused. "reload"
- * is the address of the form when it is too old to be sent again.
+ * is the address of the form when it is too old to be sent again. Each message has an icon and a
+ * word as well as a color.
  */
 %>
 <div id="messages" aria-live="polite">
-<% if (it.notice) { %><p role="status"><strong><%= it.notice %></strong></p><% } %>
+<% if (it.notice) { %><div class="msg" role="status"><%~ include("./icon", { icon: "ok" }) %><p><strong><%= it.notice %></strong></p></div><% } %>
 <% for (const { level, text, command } of it.notices ?? []) { %>
-<p role="status"><%= level === "warning" ? "Warning" : "Note" %>: <%= text %><%= command ? ":" : "." %></p>
-<% if (command) { %><pre><code><%= command %></code></pre><% } %>
+<div class="msg <%= level === "warning" ? "warn" : "note" %>" role="status"><%~ include("./icon", { icon: level === "warning" ? "warn" : "info" }) %><div><p><%= level === "warning" ? "Warning" : "Note" %>: <%= text %><%= command ? ":" : "." %></p>
+<% if (command) { %><pre><code><%= command %></code></pre><% } %></div></div>
 <% } %>
-<% if (it.error) { %><p role="alert"><strong><%= it.error %></strong><% if (it.reload) { %> <a href="<%= it.reload %>">Reload the page</a><% } %></p>
-<% if (it.detail) { %><details><summary>Details</summary><pre><code><%= it.detail %></code></pre></details><% } %><% } %>
+<% if (it.error) { %><div class="msg bad"><%~ include("./icon", { icon: "bad" }) %><div><p role="alert"><strong><%= it.error %></strong><% if (it.reload) { %> <a href="<%= it.reload %>">Reload the page</a><% } %></p>
+<% if (it.detail) { %><details><summary>Details</summary><pre><code><%= it.detail %></code></pre></details><% } %></div></div><% } %>
 </div>

@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "Dashboard" }) %>
+<% layout("./layout-pico", { title: "Dashboard" }) %>
 <%~ include("./status", it.status) %>
 <% if (it.discovery) { %>
 <p>Network discovery is on: this server announces itself as <strong><%= it.discovery.name %></strong> on <%= it.discovery.address %>, with <%= it.discovery.protocols %>.</p>

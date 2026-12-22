@@ -143,7 +143,9 @@ describe("a new user", () => {
         const sent = form(fields);
         const page = await browser.post("/users", sent);
         assert.equal(page.status, status);
-        const error = new RegExp(`<small id="${field}-error">(.*?)</small>`).exec(page.body)?.[1];
+        const error = new RegExp(`<small class="err" id="${field}-error">(.*?)</small>`).exec(
+          page.body,
+        )?.[1];
         assert.match(error ?? "", message);
         assert.equal(page.body.split('aria-invalid="true"').length, 2, "one field is marked");
         assert.ok(page.body.includes(`name="name" type="text" value="${sent.name}"`));
@@ -293,13 +295,19 @@ describe("changing a user", () => {
         repeat: "other",
       });
       assert.equal(differs.status, 422);
-      assert.match(differs.body, /<small id="repeat-error">The passwords do not match\.<\/small>/);
+      assert.match(
+        differs.body,
+        /<small class="err" id="repeat-error">The passwords do not match\.<\/small>/,
+      );
       assert.match(differs.body, /<h1>User alice<\/h1>/);
       assert.ok(!differs.body.includes(SECRET));
       const long = "x".repeat(128);
       const page = await browser.post("/users/alice/password", { password: long, repeat: long });
       assert.equal(page.status, 422);
-      assert.match(page.body, /<small id="password-error">The password must be at most 127/);
+      assert.match(
+        page.body,
+        /<small class="err" id="password-error">The password must be at most 127/,
+      );
       assert.deepEqual(service.calls, []);
     });
   });

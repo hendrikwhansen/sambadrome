@@ -1,4 +1,4 @@
-<% layout("./layout", { title: `Delete user ${it.user.name}?`, narrow: true }) %>
+<% layout("./layout-pico", { title: `Delete user ${it.user.name}?`, narrow: true }) %>
 <p>The user and the password are deleted, and the user's connections are closed at once. This cannot be undone. Files are not deleted.</p>
 <% if (it.access.length > 0) { %>
 <p>The user loses access to:</p>

@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "New user", narrow: true }) %>
+<% layout("./layout-pico", { title: "New user", narrow: true }) %>
 <p>The user can connect to the shares that you give access to. The user cannot log in here.</p>
 <form method="post" action="/users">
 <%~ include("./change", it) %>

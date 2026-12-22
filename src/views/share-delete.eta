@@ -1,4 +1,4 @@
-<% layout("./layout", { title: `Delete share ${it.share.name}?`, narrow: true }) %>
+<% layout("./layout-pico", { title: `Delete share ${it.share.name}?`, narrow: true }) %>
 <p>The share and its access list are deleted, and all connections to it are closed at once. This cannot be undone.</p>
 <p><strong>The folder /shares/<%= it.share.path %> and the files in it are kept.</strong> To remove them too, delete the folder on the server yourself.</p>
 <form method="post" action="/shares/<%= it.share.name %>/delete">

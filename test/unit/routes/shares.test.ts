@@ -184,7 +184,9 @@ describe("a new share", () => {
         const page = await browser.post("/shares", sent);
         assert.equal(page.status, status);
         assert.match(page.body, /<a href="\/shares" aria-current="page">/);
-        const error = new RegExp(`<small id="${field}-error">(.*?)</small>`).exec(page.body)?.[1];
+        const error = new RegExp(`<small class="err" id="${field}-error">(.*?)</small>`).exec(
+          page.body,
+        )?.[1];
         assert.match(error ?? "", message);
         assert.equal(page.body.split('aria-invalid="true"').length, 2, "one field is marked");
         for (const name of ["name", "path", "comment"] as const) {
@@ -324,7 +326,10 @@ describe("editing a share", () => {
       await browser.get("/shares/Data/edit");
       const page = await browser.post("/shares/Data/edit", { comment: 'a"b', hidden: "on" });
       assert.equal(page.status, 422);
-      assert.match(page.body, /<small id="comment-error">The comment must not contain any of/);
+      assert.match(
+        page.body,
+        /<small class="err" id="comment-error">The comment must not contain any of/,
+      );
       assert.match(page.body, /value="a&quot;b"/);
       assert.match(page.body, /name="hidden"[^>]* checked>/);
       assert.deepEqual(service.calls, []);
@@ -557,7 +562,10 @@ describe("the access list", () => {
       await browser.get("/shares/Data");
       const level = await browser.post("/shares/Data/access", { user: "bob", level: "admin" });
       assert.equal(level.status, 422);
-      assert.match(level.body, /<small id="level-error">The access level must be r or rw\./);
+      assert.match(
+        level.body,
+        /<small class="err" id="level-error">The access level must be r or rw\./,
+      );
       const fields = { user: "nobody", level: "r" };
       const user = await browser.post("/shares/Data/access", fields, htmx);
       assert.equal(user.status, 404);

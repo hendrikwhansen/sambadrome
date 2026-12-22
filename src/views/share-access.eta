@@ -60,7 +60,7 @@ const action = `/shares/${it.share.name}/access`;
 <option value="r">Read</option>
 <option value="rw">Read/write</option>
 </select>
-<% if (it.errors?.level) { %><small id="level-error"><%= it.errors.level %></small><% } %>
+<% if (it.errors?.level) { %><small class="err" id="level-error"><%= it.errors.level %></small><% } %>
 <button type="submit" id="give">Give access</button>
 </form>
 <% } else if (it.access.length > 0) { %>

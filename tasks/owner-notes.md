@@ -199,8 +199,8 @@ Open items for the owner:
 | 06.6 | done | 1778fb6 | 2 |
 | 06.7 | done | 293c8d4 | 1 |
 | 09.1 | done | 6461fc3 | 1 |
-| 09.2 | in progress | | |
-| 09.3 | pending | | |
+| 09.2 | done | c086f83 | 1 |
+| 09.3 | in progress | | |
 | 09.4 | pending | | |
 | 09.5 | pending | | |
 | 09.6 | pending | | |
@@ -596,4 +596,11 @@ Open items for the owner:
 [note] The 413 form (larger than 16 KiB) loads fine in Chrome, so it was kept. check:pages runs in about 25 s; --all fails as expected (88 width, 1000+ focus problems), nothing about path-prefix and no 'Tab reaches nothing'. Tried the CSP, expect() and --mockup cases; all behave as the task says.
 [open low] F1: focusName uses a select's textContent, so problems about a select are split over several output lines (test/pages/in-page.js)
 [open low] F2: the second line of the rewritten top comment is about 105 characters, the rest wrap at about 80 (.github/workflows/ci.yml)
+[note] Recorded, awaiting commit.
+
+## Task 09.3
+
+[review] Review 1: lint, typecheck, unit tests (641: 640 passed, 1 skipped on Windows), check:pages (5 pages judged, also with --mockup), image build, smoke test and integration tests (202 passed) pass; app.css equals the mockup CSS with exactly the changes of step 6; all acceptance criteria met. Two low findings: F1, three templates have CRLF in the working copy (normalized on commit); F2, no unit test pins that login, setup and closed use the new layout.
+[open low] F1: dashboard.eta, shares.eta and user.eta have CRLF in the working copy; normalized on commit (src/views/dashboard.eta, src/views/shares.eta, src/views/user.eta)
+[open low] F2: no unit test pins that login, setup and closed use the new layout, nor docker logs sambadrome on /setup (test/unit/views.test.ts)
 [note] Recorded, awaiting commit.

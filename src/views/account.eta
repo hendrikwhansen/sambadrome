@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "Change password", narrow: true, error: it.error }) %>
+<% layout("./layout-pico", { title: "Change password", narrow: true, error: it.error }) %>
 <p>Changing the administrator's password logs out all other browsers.</p>
 <form method="post" action="/account">
 <%~ include("./csrf", it) %>

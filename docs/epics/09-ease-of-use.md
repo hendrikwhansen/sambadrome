@@ -102,7 +102,7 @@ The owner has approved the design in [docs/design/mockups.html](../design/mockup
 - The logo: settled, the drum.
 - CSS: settled, a stylesheet of our own in place of Pico CSS, which the design would have to override almost everywhere.
 - Icons: settled, Lucide, copied into the repository.
-- **Old browsers:** the mockup uses `light-dark()` and `color-mix()`, which browsers have had since 2024. Is that enough? (Recommendation: yes.)
+- Old browsers: settled, `light-dark()` and `color-mix()` are fine. Browsers have had them since 2024.
 
 ## References
 

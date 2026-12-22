@@ -1,7 +1,7 @@
-<% layout("./layout", { title: "Log in", narrow: true, error: it.error }) %>
+<% layout("./layout", { title: "Log in", intro: "Sambadrome", error: it.error }) %>
 <form method="post" action="/login">
 <%~ include("./csrf", it) %>
-<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true }) %>
+<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true, error: undefined }) %>
 <%~ include("./field", { name: "password", label: "Password", type: "password", autocomplete: "current-password", error: it.errors?.password }) %>
-<button type="submit">Log in</button>
+<button type="submit" class="btn primary">Log in</button>
 </form>

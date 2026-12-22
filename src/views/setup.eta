@@ -1,10 +1,8 @@
-<% layout("./layout", { title: "Set up Sambadrome", narrow: true, error: it.error }) %>
-<p>Choose the password for the administrator. The setup token shows that you have access to the server. It is in the container's log:</p>
-<pre><code>docker logs sambadrome</code></pre>
+<% layout("./layout", { title: "Set up Sambadrome", intro: "Choose the password for the administrator.", error: it.error }) %>
 <form method="post" action="/setup">
 <%~ include("./csrf", it) %>
-<%~ include("./field", { name: "token", label: "Setup token", type: "text", value: it.token, autocomplete: "off", error: it.errors?.token }) %>
-<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true }) %>
+<%~ include("./field", { name: "token", label: "Setup token", type: "text", value: it.token, autocomplete: "off", hint: "It shows that you have access to the server. It is in the container's log:", command: "docker logs sambadrome", error: it.errors?.token }) %>
+<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true, error: undefined }) %>
 <%~ include("./new-password", it) %>
-<button type="submit">Set the password</button>
+<button type="submit" class="btn primary">Set the password</button>
 </form>

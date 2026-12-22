@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "Users" }) %>
+<% layout("./layout-pico", { title: "Users" }) %>
 <% if (it.users.length === 0) { %>
 <p>There are no users yet.</p>
 <% } else { %>

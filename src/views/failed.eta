@@ -1,4 +1,4 @@
-<% layout("./layout", { title: "Something went wrong" }) %>
+<% layout("./layout-pico", { title: "Something went wrong" }) %>
 <p><%= it.reason ?? "See the container's log for the reason." %></p>
 <% if (it.detail) { %><details><summary>Details</summary><pre><code><%= it.detail %></code></pre></details><% } %>
 <p><a href="/">Go to the start page</a></p>

@@ -1,59 +1,787 @@
-/* What Pico CSS has no class for. */
-.narrow {
-  max-width: 32rem;
+/*
+ * The look of the web UI. It started as the CSS of the approved design in docs/design/mockups.html,
+ * below "The design". Colors are variables with a value for light and one for dark mode, and the
+ * browser chooses the mode. Everything is inside .app, the class of <body>.
+ */
+/* biome-ignore-all lint/style/noDescendingSpecificity: the approved styles are written in this order. */
+
+:root {
+  color-scheme: light dark;
+}
+body.app {
+  margin: 0;
+}
+.app {
+  --bg: light-dark(#fcfcfc, #171717);
+  --panel: light-dark(#ffffff, #1f1f1f);
+  --raised: light-dark(#f3f3f3, #292929);
+  --line: light-dark(#e2e2e2, #2e2e2e);
+  --control: light-dark(#8c8c8c, #707070);
+  --ink: light-dark(#171717, #fafafa);
+  --muted: light-dark(#666666, #a0a0a0);
+  --accent: light-dark(#00774a, #3ecf8e);
+  --primary: light-dark(#72e3ad, #006239);
+  --primary-line: light-dark(#2aa872, #2f9e6c);
+  --on-primary: light-dark(#11181c, #ffffff);
+  --ok-bg: light-dark(#e3f8ed, #10291d);
+  --warn: light-dark(#8a5300, #ffb224);
+  --warn-bg: light-dark(#fff3d9, #2f2206);
+  --bad: light-dark(#c0271b, #ff8a7a);
+  --bad-bg: light-dark(#fff0ee, #2f1512);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    14px / 1.5 system-ui,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+.app,
+.app * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.app :where(h1, h2, p, dl, dd, ul) {
+  margin: 0;
+  padding: 0;
+}
+.app h1 {
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.app h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.app svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app a {
+  color: inherit;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--control);
+}
+.app a:hover {
+  text-decoration-color: var(--accent);
+}
+.app :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.app .muted {
+  color: var(--muted);
+}
+.app .hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+.app .mono {
+  font-family: var(--mono);
+  font-size: 13px;
 }
 
-nav form,
-nav [type="submit"],
-td form,
-td [type="submit"] {
-  margin-bottom: 0;
+/* Layout: a bar with the name and the account, and a menu on the left. */
+.shell {
+  display: grid;
+  grid-template: auto 1fr / 208px minmax(0, 1fr);
+  min-height: 100dvh;
 }
-
-/* Pico CSS only knows a hint that comes right after a field, not after a checkbox or an error. */
-label + small,
-small + small {
-  display: block;
-  margin-bottom: var(--pico-spacing);
-  color: var(--pico-muted-color);
-}
-
-/* A fixed text in front of a field, such as the folder that a share is below. */
-.prefix {
-  display: flex;
-  margin-bottom: var(--pico-spacing);
-}
-
-.prefix span {
+.bar {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  padding: 0 var(--pico-form-element-spacing-horizontal);
-  border: var(--pico-border-width) solid var(--pico-form-element-border-color);
-  border-right: 0;
-  border-radius: var(--pico-border-radius) 0 0 var(--pico-border-radius);
-  background-color: var(--pico-form-element-background-color);
-  color: var(--pico-color);
+  gap: 10px;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
 }
-
-.prefix input {
-  min-width: 0;
-  margin-bottom: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+.bar .brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  text-decoration: none;
 }
-
-.prefix + small {
+.bar .brand svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+  color: var(--accent);
+}
+.bar .slash {
+  color: var(--muted);
+}
+.bar ul {
+  list-style: none;
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.menu {
+  border-right: 1px solid var(--line);
+  padding: 12px 8px;
+}
+.menu ul {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.menu a,
+.bar li a,
+.bar li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu a:hover,
+.bar li a:hover,
+.bar li button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.menu [aria-current] {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 500;
+}
+.menu [aria-current] svg {
+  color: var(--accent);
+}
+.main {
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 32px 28px 56px;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.main.narrow {
+  max-width: 780px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.head .title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+.back {
   display: block;
-  margin-top: calc(var(--pico-spacing) * -0.75);
-  margin-bottom: var(--pico-spacing);
-  color: var(--pico-muted-color);
+  width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.prefix:has([aria-invalid="true"]) + small {
-  color: var(--pico-del-color);
+/* Panels and tables */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.panel > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.panel > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.scroll {
+  overflow-x: auto;
+}
+.app table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.app th,
+.app td {
+  padding: 9px 16px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+.app thead th {
+  padding-block: 7px;
+  border: 0;
+  background: var(--raised);
+  color: var(--muted);
+  font: 500 12px / 1.5 var(--mono);
+  white-space: nowrap;
+}
+.app tbody tr:first-child > * {
+  border-top: 0;
+}
+.app tbody th {
+  font-weight: 500;
+}
+.app tbody tr:hover {
+  background: color-mix(in srgb, var(--raised) 45%, transparent);
+}
+.app td.end {
+  text-align: right;
 }
 
+/* Labels and messages */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--raised);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.tag.ok {
+  color: var(--accent);
+  background: var(--ok-bg);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.tag.warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.tag.bad {
+  color: var(--bad);
+  background: var(--bad-bg);
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+}
+.tag.dot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.msg {
+  display: flex;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--ok-bg);
+}
+.msg svg {
+  color: var(--accent);
+  margin-top: 1px;
+}
+.msg.bad {
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  background: var(--bad-bg);
+}
+.msg.bad svg {
+  color: var(--bad);
+}
+
+/* Buttons and fields */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 14px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover {
+  background: var(--raised);
+}
+.btn.primary {
+  background: var(--primary);
+  border-color: var(--primary-line);
+  color: var(--on-primary);
+}
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--primary) 85%, var(--primary-line));
+}
+.btn.danger {
+  color: var(--bad);
+  border-color: var(--bad);
+  background: transparent;
+}
+.btn.small {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+}
+.seg button {
+  min-height: 24px;
+  padding: 1px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg button:hover {
+  color: var(--ink);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 500;
+}
+.app :is(input:not([type="checkbox"]), select),
+.prefix {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.app input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.app input[readonly] {
+  background: var(--raised);
+  color: var(--muted);
+}
+.app .prefix {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.app .prefix span {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  background: var(--raised);
+  border-right: 1px solid var(--line);
+  color: var(--muted);
+}
+.app .prefix input {
+  border: 0;
+  border-radius: 0;
+  min-height: 34px;
+  background: none;
+}
+.prefix:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.app .prefix input:focus-visible {
+  outline: 0;
+}
+.app .invalid :is(input, .prefix) {
+  border-color: var(--bad);
+}
+.app .invalid .prefix input {
+  border: 0;
+}
+.err {
+  color: var(--bad);
+  font-size: 13px;
+}
+.app input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+
+/* A form is a panel with the label on the left and the field on the right. */
+.row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 6px 24px;
+  padding: 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.row:first-of-type {
+  border-top: 0;
+}
+.row > label,
+.row > .label {
+  font-weight: 500;
+  padding-top: 7px;
+}
+.row > div {
+  display: grid;
+  gap: 6px;
+}
+.row .check {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 2px 10px;
+}
+.row .check + .check {
+  margin-top: 8px;
+}
+.row .check label {
+  font-weight: 500;
+}
+.row .check .hint {
+  grid-column: 2;
+}
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+}
+.inline > div {
+  flex: 1 1 160px;
+  display: grid;
+  gap: 4px;
+}
+.inline label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.filter {
+  padding: 0;
+  border: 0;
+}
+
+/* Dashboard, details, the danger zone and an empty list */
+.figs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.fig {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.app a.fig {
+  text-decoration: none;
+}
+.app a.fig:hover {
+  border-color: var(--control);
+}
+.fig span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.fig b {
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px 20px;
+  padding: 14px 16px;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
+  background: var(--bad-bg);
+  border-radius: 8px;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+}
+.empty > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+.empty .btn {
+  margin-top: 8px;
+}
+
+/* Log in and first-run setup */
+.center {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 32px 16px;
+}
+.center .card {
+  width: 100%;
+  max-width: 380px;
+  display: grid;
+  gap: 20px;
+}
+.center .mark {
+  display: grid;
+  gap: 14px;
+}
+.center .mark svg {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.8;
+  color: var(--accent);
+}
+.center form {
+  display: grid;
+  gap: 14px;
+}
+.center form > div {
+  display: grid;
+  gap: 5px;
+}
+.center label {
+  font-weight: 500;
+}
+
+/* Not in the mockup: text from Samba and the commands to run, long names, warnings and notes. */
+.app :where(h3, pre, details) {
+  margin: 0;
+}
+.app h3 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.app :where(code, pre, kbd) {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.app pre {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app :where(p, li, dd, td, th, h1, h2, a, label) {
+  overflow-wrap: anywhere;
+}
+.app summary {
+  width: max-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+.app details[open] summary {
+  margin-bottom: 6px;
+}
+.app :is(.hint, .err) {
+  display: block;
+}
+.msg > div {
+  display: grid;
+  gap: 8px;
+}
+.msg.warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-bg);
+}
+.msg.warn svg {
+  color: var(--warn);
+}
+.msg.note {
+  border-color: var(--line);
+  background: var(--panel);
+}
+.msg.note svg {
+  color: var(--muted);
+}
 /* Samba's own error messages can have several lines. */
-[role="alert"] {
+.app [role="alert"] {
   white-space: pre-line;
+}
+.app .prefix span {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+#messages {
+  display: grid;
+  gap: 10px;
+}
+/* The messages are always there for screen readers, but take no room in the grid when there are none. */
+#messages:not(:has(*)) {
+  position: absolute;
+}
+.center .row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 0;
+  border: 0;
+}
+.center .row > label {
+  padding-top: 0;
+}
+.center .card > :where(p, pre) {
+  margin: 0;
+}
+
+/* Narrow. There is no menu button, so it works without JavaScript. */
+@media (max-width: 760px) {
+  .shell {
+    display: block;
+  }
+  .bar {
+    height: 52px;
+    padding: 0 8px 0 16px;
+  }
+  .bar .slash,
+  .bar .server {
+    display: none;
+  }
+  .bar li span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .bar li a,
+  .bar li button {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .menu {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 4px 8px;
+  }
+  .menu ul {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .menu a {
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 2px;
+    font-size: 12px;
+  }
+  .main {
+    padding: 20px 16px 40px;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row > label,
+  .row > .label {
+    padding-top: 0;
+  }
+  .figs,
+  .facts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .btn {
+    min-height: 44px;
+  }
+  .btn.small,
+  .seg button {
+    min-height: 36px;
+  }
+  .app :is(input:not([type="checkbox"]), select) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .stack thead {
+    display: none;
+  }
+  .stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .stack tr:first-child {
+    border-top: 0;
+  }
+  .app .stack :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .app .stack th {
+    flex: 1 0 100%;
+  }
+  .stack td:empty {
+    display: none;
+  }
+  .stack td.end {
+    margin-left: auto;
+  }
 }

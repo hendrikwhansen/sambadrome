@@ -1,15 +1,23 @@
 <%
-/* One form field: name, label, type, and optionally value, autocomplete, hint, error, readonly and optional.
- * "prefix" is a fixed text in front of what is typed. */
+/*
+ * One form field: name, label, type, and optionally value, autocomplete, hint, command (shown in
+ * code after the hint), error, readonly, optional and prefix, a fixed text in front of what is
+ * typed. A row of a form in the new look, and a label above the field in Pico CSS.
+ */
 const described = [it.prefix && `${it.name}-prefix`, it.error && `${it.name}-error`, it.hint && `${it.name}-hint`].filter(Boolean).join(" ");
 %>
+<div class="row<%= it.error ? " invalid" : "" %>">
 <label for="<%= it.name %>"><%= it.label %></label>
+<div>
 <% if (it.prefix) { %><div class="prefix"><span id="<%= it.name %>-prefix"><%= it.prefix %></span><% } %>
 <input id="<%= it.name %>" name="<%= it.name %>" type="<%= it.type %>" value="<%= it.value ?? "" %>"
+<% if (it.placeholder) { %> placeholder="<%= it.placeholder %>"<% } %>
 <% if (it.autocomplete) { %> autocomplete="<%= it.autocomplete %>"<% } %>
 <% if (described) { %> aria-describedby="<%= described %>"<% } %>
 <% if (it.error) { %> aria-invalid="true"<% } %>
 <% if (it.readonly) { %> readonly<% } else if (!it.optional) { %> required<% } %>>
 <% if (it.prefix) { %></div><% } %>
-<% if (it.error) { %><small id="<%= it.name %>-error"><%= it.error %></small><% } %>
-<% if (it.hint) { %><small id="<%= it.name %>-hint"><%= it.hint %></small><% } %>
+<% if (it.error) { %><small class="err" id="<%= it.name %>-error"><%= it.error %></small><% } %>
+<% if (it.hint) { %><small class="hint" id="<%= it.name %>-hint"><%= it.hint %><% if (it.command) { %> <code><%= it.command %></code><% } %></small><% } %>
+</div>
+</div>
