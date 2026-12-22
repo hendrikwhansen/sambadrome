@@ -203,8 +203,8 @@ Open items for the owner:
 | 09.3 | done | d71cfe6 | 1 |
 | 09.4 | done | 5c999ef | 1 |
 | 09.5 | done | fa71563 | 1 |
-| 09.6 | in progress | | |
-| 09.7 | pending | | |
+| 09.6 | done | 5529a85 | 1 |
+| 09.7 | in progress | | |
 | 09.8 | pending | | |
 | 09.9 | pending | | |
 | 09.10 | pending | | |
@@ -620,4 +620,11 @@ Open items for the owner:
 [note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages (also --mockup; 22 pages judged), image build, smoke test and integration tests (202 passed) pass. shares.eta now has LF endings (it had CRLF). Left uncommitted.
 [review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup, smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (low) no test asserts "None" for a user without shares.
 [open low] F1: no test asserts "None" in the list of users for a user without shares (test/unit/routes/users.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 09.7
+
+[note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (32 pages judged, 35 forms sent), image build, smoke test and integration tests (202 passed) pass. Left uncommitted.
+[review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (32 pages, 35 forms), smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (low) no test asserts the checkbox labels, the "Options" group or "Cancel" on the new-share, edit-share and new-user pages.
+[open low] F1: no unit test asserts `<label for>` on the checkboxes, the "Options" group or the Cancel link on the form pages (test/unit/routes/shares.test.ts, users.test.ts)
 [note] Recorded, awaiting commit.

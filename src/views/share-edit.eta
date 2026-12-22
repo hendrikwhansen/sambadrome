@@ -1,9 +1,8 @@
-<% layout("./layout-pico", { title: `Edit share ${it.share.name}`, narrow: true }) %>
-<p>The name and the folder (/shares/<%= it.share.path %>) cannot be changed. To change them, delete the share and create it again. The files stay, and access must be given again.</p>
-<form method="post" action="/shares/<%= it.share.name %>/edit">
+<% layout("./layout", { title: `Edit share ${it.share.name}`, narrow: true, back: { url: `/shares/${it.share.name}`, text: it.share.name } }) %>
+<p class="muted">The name and the folder (<span class="mono">/shares/<%= it.share.path %></span>) cannot be changed. To change them, delete the share and create it again. The files stay, and access must be given again.</p>
+<form method="post" action="/shares/<%= it.share.name %>/edit" class="panel">
 <%~ include("./change", it) %>
 <%~ include("./share-fields", it) %>
-<p>When a share becomes read-only, all connections to it are closed at once. When it becomes writable again, connected clients can write after they have reconnected.</p>
-<button type="submit">Save</button>
+<p class="text muted">When a share becomes read-only, all connections to it are closed at once. When it becomes writable again, connected clients can write after they have reconnected.</p>
+<footer><a href="/shares/<%= it.share.name %>" class="btn">Cancel</a><button type="submit" class="btn primary">Save</button></footer>
 </form>
-<p><a href="/shares/<%= it.share.name %>">Go back without saving</a></p>

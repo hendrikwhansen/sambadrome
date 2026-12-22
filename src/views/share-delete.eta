@@ -1,8 +1,9 @@
-<% layout("./layout-pico", { title: `Delete share ${it.share.name}?`, narrow: true }) %>
-<p>The share and its access list are deleted, and all connections to it are closed at once. This cannot be undone.</p>
-<p><strong>The folder /shares/<%= it.share.path %> and the files in it are kept.</strong> To remove them too, delete the folder on the server yourself.</p>
-<form method="post" action="/shares/<%= it.share.name %>/delete">
+<% layout("./layout", { title: `Delete share ${it.share.name}?`, narrow: true, back: { url: `/shares/${it.share.name}`, text: it.share.name } }) %>
+<form method="post" action="/shares/<%= it.share.name %>/delete" class="panel">
 <%~ include("./change", it) %>
-<button type="submit">Delete the share</button>
+<div class="text">
+<p>The share and its access list are deleted, and all connections to it are closed at once. This cannot be undone.</p>
+<p><strong>The folder <span class="mono">/shares/<%= it.share.path %></span> and the files in it are kept.</strong> To remove them too, delete the folder on the server yourself.</p>
+</div>
+<footer><a href="/shares/<%= it.share.name %>" class="btn">Cancel</a><button type="submit" class="btn danger">Delete the share</button></footer>
 </form>
-<p><a href="/shares/<%= it.share.name %>">Go back without deleting</a></p>

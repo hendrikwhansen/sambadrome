@@ -362,8 +362,11 @@ describe("deleting a share", () => {
       const { status, body } = await browser.get("/shares/Data/delete");
       assert.equal(status, 200);
       assert.match(body, /<h1>Delete share Data\?<\/h1>/);
-      assert.match(body, /The folder \/shares\/files\/data and the files in it are kept\./);
-      assert.match(body, /<a href="\/shares\/Data">Go back without deleting<\/a>/);
+      assert.match(
+        body,
+        /The folder <span class="mono">\/shares\/files\/data<\/span> and the files in it are kept\./,
+      );
+      assert.match(body, /<a href="\/shares\/Data" class="btn">Cancel<\/a>/);
       assert.deepEqual(await store.load(), config);
     });
   });

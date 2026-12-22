@@ -395,7 +395,7 @@ describe("deleting a user", () => {
       assert.equal(status, 200);
       assert.match(body, /<h1>Delete user alice\?<\/h1>/);
       assert.match(body, /<li>Data<\/li>\s*<li>Media<\/li>/);
-      assert.match(body, /<a href="\/users\/alice">Go back without deleting<\/a>/);
+      assert.match(body, /<a href="\/users\/alice" class="btn">Cancel<\/a>/);
       assert.deepEqual(await store.load(), config);
     });
   });

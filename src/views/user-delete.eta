@@ -1,4 +1,7 @@
-<% layout("./layout-pico", { title: `Delete user ${it.user.name}?`, narrow: true }) %>
+<% layout("./layout", { title: `Delete user ${it.user.name}?`, narrow: true, back: { url: `/users/${it.user.name}`, text: it.user.name } }) %>
+<form method="post" action="/users/<%= it.user.name %>/delete" class="panel">
+<%~ include("./change", it) %>
+<div class="text">
 <p>The user and the password are deleted, and the user's connections are closed at once. This cannot be undone. Files are not deleted.</p>
 <% if (it.access.length > 0) { %>
 <p>The user loses access to:</p>
@@ -10,8 +13,6 @@
 <% } else { %>
 <p>The user has no access to any share.</p>
 <% } %>
-<form method="post" action="/users/<%= it.user.name %>/delete">
-<%~ include("./change", it) %>
-<button type="submit">Delete the user</button>
+</div>
+<footer><a href="/users/<%= it.user.name %>" class="btn">Cancel</a><button type="submit" class="btn danger">Delete the user</button></footer>
 </form>
-<p><a href="/users/<%= it.user.name %>">Go back without deleting</a></p>
