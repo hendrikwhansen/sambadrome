@@ -26,7 +26,7 @@ export function userRoutes(app: FastifyInstance, service: ServiceContext): void 
     const users = config.users.map(({ name, enabled }) => ({
       name,
       enabled,
-      shares: userData(config, name).access.length,
+      shares: userData(config, name).access.map((entry) => entry.share),
     }));
     return reply.page("users", { users });
   });

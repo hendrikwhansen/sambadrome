@@ -1,16 +1,21 @@
-<% layout("./layout-pico", { title: "Shares" }) %>
-<% if (it.shares.length === 0) { %>
-<p>There are no shares yet.</p>
-<% } else { %>
-<div class="overflow-auto">
-<table>
-<thead><tr><th scope="col">Name</th><th scope="col">Folder</th><th scope="col">Read-only</th><th scope="col">Users</th></tr></thead>
+<% layout("./layout", { title: "Shares" }) %>
+<% if (it.shares.length > 0) { %>
+<% block("actions", () => { %><a href="/shares/_new" class="btn primary"><%~ include("./icon", { icon: "plus" }) %>New share</a><% }) %>
+<section class="panel">
+<div class="scroll"><table class="stack">
+<thead><tr><th scope="col">Name</th><th scope="col">Folder</th><th scope="col">Access</th><th scope="col">Options</th></tr></thead>
 <tbody>
 <% for (const share of it.shares) { %>
-<tr><th scope="row"><a href="/shares/<%= share.name %>"><%= share.name %></a></th><td>/shares/<%= share.path %></td><td><%= share.readOnly ? "Yes" : "No" %></td><td><%= share.access.length %></td></tr>
+<tr><th scope="row"><a href="/shares/<%= share.name %>"><%= share.name %></a></th><td class="mono muted">/shares/<%= share.path %></td><% if (share.access.length > 0) { %><td data-label="Access"><%= share.access.map((entry) => entry.user).join(", ") %></td><% } else { %><td><span class="tag warn">Nobody has access</span></td><% } %><td class="end"><% if (!share.browseable || share.readOnly) { %><span class="tags"><% if (!share.browseable) { %><span class="tag">Hidden</span><% } %><% if (share.readOnly) { %><span class="tag">Read-only</span><% } %></span><% } %></td></tr>
 <% } %>
 </tbody>
-</table>
-</div>
+</table></div>
+</section>
+<% } else { %>
+<section class="panel empty">
+<%~ include("./icon", { icon: "folder" }) %>
+<h2>There are no shares yet</h2>
+<p class="muted">A share is a folder that clients can open on the network.</p>
+<a href="/shares/_new" class="btn primary"><%~ include("./icon", { icon: "plus" }) %>New share</a>
+</section>
 <% } %>
-<p><a href="/shares/_new" role="button">New share</a></p>

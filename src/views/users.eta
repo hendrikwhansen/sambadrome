@@ -1,16 +1,21 @@
-<% layout("./layout-pico", { title: "Users" }) %>
-<% if (it.users.length === 0) { %>
-<p>There are no users yet.</p>
-<% } else { %>
-<div class="overflow-auto">
-<table>
+<% layout("./layout", { title: "Users" }) %>
+<% if (it.users.length > 0) { %>
+<% block("actions", () => { %><a href="/users/_new" class="btn primary"><%~ include("./icon", { icon: "plus" }) %>New user</a><% }) %>
+<section class="panel">
+<div class="scroll"><table class="stack">
 <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Shares</th></tr></thead>
 <tbody>
 <% for (const user of it.users) { %>
-<tr><th scope="row"><a href="/users/<%= user.name %>"><%= user.name %></a></th><td><%= user.enabled ? "Enabled" : "Disabled" %></td><td><%= user.shares %></td></tr>
+<tr><th scope="row"><a href="/users/<%= user.name %>"><%= user.name %></a></th><td><%~ user.enabled ? '<span class="tag ok dot">Enabled</span>' : '<span class="tag warn dot">Disabled</span>' %></td><td data-label="Shares"><%= user.shares.join(", ") || "None" %></td></tr>
 <% } %>
 </tbody>
-</table>
-</div>
+</table></div>
+</section>
+<% } else { %>
+<section class="panel empty">
+<%~ include("./icon", { icon: "users" }) %>
+<h2>There are no users yet</h2>
+<p class="muted">Clients log in as a user to open a share.</p>
+<a href="/users/_new" class="btn primary"><%~ include("./icon", { icon: "plus" }) %>New user</a>
+</section>
 <% } %>
-<p><a href="/users/_new" role="button">New user</a></p>

@@ -202,8 +202,8 @@ Open items for the owner:
 | 09.2 | done | c086f83 | 1 |
 | 09.3 | done | d71cfe6 | 1 |
 | 09.4 | done | 5c999ef | 1 |
-| 09.5 | in progress | | |
-| 09.6 | pending | | |
+| 09.5 | done | fa71563 | 1 |
+| 09.6 | in progress | | |
 | 09.7 | pending | | |
 | 09.8 | pending | | |
 | 09.9 | pending | | |
@@ -613,4 +613,11 @@ Open items for the owner:
 ## Task 09.5
 
 [open low] F1: the doc comment of statusPart says '"loaded" is loaded when it is not given', which repeats a word and does not say what is loaded (src/routes/dashboard.ts)
+[note] Recorded, awaiting commit.
+
+## Task 09.6
+
+[note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages (also --mockup; 22 pages judged), image build, smoke test and integration tests (202 passed) pass. shares.eta now has LF endings (it had CRLF). Left uncommitted.
+[review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup, smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (low) no test asserts "None" for a user without shares.
+[open low] F1: no test asserts "None" in the list of users for a user without shares (test/unit/routes/users.test.ts)
 [note] Recorded, awaiting commit.

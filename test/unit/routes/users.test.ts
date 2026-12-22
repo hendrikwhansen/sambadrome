@@ -61,21 +61,21 @@ const form = (fields: Record<string, string> = {}) => ({
 });
 
 describe("the list of users", () => {
-  it("shows every user with status and number of shares", async () => {
+  it("shows every user with status and shares", async () => {
     await start(async (browser) => {
       const { status, body } = await browser.get("/users");
       assert.equal(status, 200);
       const rows = [
-        ...body.matchAll(/<th scope="row"><a[^>]*>(.*?)<\/a><\/th><td>(.*?)<\/td><td>(.*?)<\/td>/g),
-      ];
-      assert.deepEqual(
-        rows.map((row) => row.slice(1)),
-        [
-          ["alice", "Enabled", "2"],
-          ["tv", "Disabled", "1"],
-        ],
-      );
-      assert.match(body, /<a href="\/users\/_new" role="button">New user<\/a>/);
+        ...body.matchAll(
+          /<th scope="row"><a[^>]*>(.*?)<\/a><\/th><td[^>]*>(.*?)<\/td><td[^>]*>(.*?)<\/td>/g,
+        ),
+      ].map((row) => row.slice(1).map((cell) => cell.replace(/<[^>]*>/g, "")));
+      assert.deepEqual(rows, [
+        ["alice", "Enabled", "Data, Media"],
+        ["tv", "Disabled", "Data"],
+      ]);
+      assert.match(body, /<span class="tag warn dot">Disabled<\/span>/);
+      assert.match(body, /<a href="\/users\/_new" class="btn primary">.*New user<\/a>/);
     });
   });
 
@@ -84,8 +84,10 @@ describe("the list of users", () => {
       const browser = new Browser(app);
       await browser.logIn();
       const { body } = await browser.get("/users");
-      assert.match(body, /There are no users yet\./);
-      assert.doesNotMatch(body, /<table>/);
+      assert.match(body, /<h2>There are no users yet<\/h2>/);
+      assert.match(body, /Clients log in as a user to open a share\./);
+      assert.equal(body.split('href="/users/_new"').length, 2, "one button for a new user");
+      assert.doesNotMatch(body, /<table/);
     });
   });
 

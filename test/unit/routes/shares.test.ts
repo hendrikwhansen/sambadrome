@@ -60,23 +60,21 @@ const share = async (web: TestWeb, name: string) =>
   (await web.store.load()).shares.find((candidate) => candidate.name === name);
 
 describe("the list of shares", () => {
-  it("shows every share with folder, read-only and number of users", async () => {
+  it("shows every share with folder, users with access, hidden and read-only", async () => {
     await start(async (browser) => {
       const { status, body } = await browser.get("/shares");
       assert.equal(status, 200);
       const rows = [
         ...body.matchAll(
-          /<th scope="row"><a[^>]*>(.*?)<\/a><\/th><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td>/g,
+          /<th scope="row"><a[^>]*>(.*?)<\/a><\/th><td[^>]*>(.*?)<\/td><td[^>]*>(.*?)<\/td><td[^>]*>(.*?)<\/td>/g,
         ),
-      ];
-      assert.deepEqual(
-        rows.map((row) => row.slice(1)),
-        [
-          ["Data", "/shares/files/data", "No", "2"],
-          ["Media", "/shares/media", "Yes", "0"],
-        ],
-      );
-      assert.match(body, /<a href="\/shares\/_new" role="button">New share<\/a>/);
+      ].map((row) => row.slice(1).map((cell) => cell.replace(/<[^>]*>/g, " ").trim()));
+      assert.deepEqual(rows, [
+        ["Data", "/shares/files/data", "alice, tv", ""],
+        ["Media", "/shares/media", "Nobody has access", "Hidden  Read-only"],
+      ]);
+      assert.match(body, /<span class="tag warn">Nobody has access<\/span>/);
+      assert.match(body, /<a href="\/shares\/_new" class="btn primary">.*New share<\/a>/);
     });
   });
 
@@ -84,8 +82,10 @@ describe("the list of shares", () => {
     await start(
       async (browser) => {
         const { body } = await browser.get("/shares");
-        assert.match(body, /There are no shares yet\./);
-        assert.doesNotMatch(body, /<table>/);
+        assert.match(body, /<h2>There are no shares yet<\/h2>/);
+        assert.match(body, /A share is a folder that clients can open on the network\./);
+        assert.equal(body.split('href="/shares/_new"').length, 2, "one button for a new share");
+        assert.doesNotMatch(body, /<table/);
       },
       { ...config, shares: [] },
     );
