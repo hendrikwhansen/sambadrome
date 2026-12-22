@@ -20,4 +20,4 @@ The project's own code is MIT licensed (see `LICENSE`). The Docker image also co
 | Lucide icons, copied into `src/views/icon.eta` | ISC | `/app/src/views/icon.eta` |
 | tzdata | Public domain | Alpine package |
 
-The complete list of installed packages and their licenses can be printed with `docker run --rm --entrypoint apk ghcr.io/hendrikwhansen/sambadrome:edge list --installed`. This file is completed before v1.0 (epic 08).
+The complete list of installed packages and their licenses can be printed with `docker run --rm --entrypoint apk ghcr.io/hendrikwhansen/sambadrome:edge list --installed`. This file is completed before v1.0 (epic 10).

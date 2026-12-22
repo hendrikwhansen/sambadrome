@@ -95,8 +95,8 @@ Found in the code and by running the image of epic 09 (Samba 4.23.14, Docker 29.
 ## Out of scope
 
 - TLS in the image (open question in VISION.md).
-- Release, documentation for users, and `SECURITY.md` (epic 08).
-- Scheduled rebuilds, automatic dependency updates and pinning GitHub Actions by commit (epic 08).
+- Release, documentation for users, and `SECURITY.md` (epics 08 and 10).
+- Scheduled rebuilds, automatic dependency updates and pinning GitHub Actions by commit (epic 10).
 - New features, and changes to the look of the web UI.
 - The checks by hand on Windows and macOS that remain from epics 02, 04 and 06.
 
@@ -118,7 +118,7 @@ Found in the code and by running the image of epic 09 (Samba 4.23.14, Docker 29.
 - `sudo`: settled, replaced by a root service behind a Unix socket, and both compose examples have `no-new-privileges`.
 - A read-only root filesystem: settled, left out of v1.0. Accounts and `smb.conf` are written under `/etc` while the container runs, so it needs a larger change than the rest of this epic.
 - The image scanner: settled, Grype, failing on high and critical findings that have a fix. Otherwise the build can stop on something nobody can repair.
-- A scheduled scan: settled, it waits for the weekly rebuild in epic 08.
+- A scheduled scan: settled, it waits for the weekly rebuild in epic 10.
 
 ## References
 

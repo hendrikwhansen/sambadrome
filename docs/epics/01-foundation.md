@@ -37,7 +37,7 @@ Set up the repository, the tooling and an image skeleton, so that every later ep
 
 - Generating `smb.conf` from configuration, users and shares (epic 02).
 - The web UI (epic 03).
-- Semver release tags, attestations and scheduled rebuilds (epic 08).
+- Semver release tags (epic 08), attestations and scheduled rebuilds (epic 10).
 
 ## Done when
 

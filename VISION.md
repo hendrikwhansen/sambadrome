@@ -311,6 +311,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 
 - Releases are created from a git tag `vX.Y.Z`. GitHub Actions builds the image, pushes it with the tags above, and creates a GitHub Release with release notes.
 - Images get build provenance and an SBOM as attestations, so users can verify where an image comes from.
+- Versions before v1.0 only get the tag `X.Y.Z`, and are for testing on a real server (epic 08). The tags `X.Y`, `X` and `latest`, GitHub Releases, attestations and regular rebuilds come with v1.0 (epic 10).
 - The base image and Samba are rebuilt regularly (for example weekly) so security fixes from Alpine reach users without a new release of our own code. Every build also upgrades the packages that come with the base image, because a fix is in Alpine's repository before it is in the base image.
 
 ### Community
@@ -483,7 +484,7 @@ services:
 
 The container drops all of root's capabilities except those listed, and cannot get new privileges. With host networking it also needs `NET_BIND_SERVICE`, and `SYS_CHROOT` for mDNS.
 
-Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge` tag, which follows `main`. It switches to `:1` with the v1.0 release (epic 08).
+Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge` tag, which follows `main`. It switches to `:1` with the v1.0 release (epic 10).
 
 With network discovery, use `compose.discovery.example.yaml` instead: it has `network_mode: host`, no `ports:`, and `LAN_IP`, `DISCOVERY` and optionally `SERVER_NAME`. The README's section [Network discovery](README.md#network-discovery) explains the ports, the firewall, a host that already runs Avahi or `wsdd`, and the reverse proxy.
 
@@ -515,7 +516,8 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 | v0.3 | Status (`smbstatus`), audit log and better error messages. | 05 |
 | v0.4 | Opt-in network discovery (WS-Discovery and mDNS) with host networking and interface binding in `smb.conf`. | 06 |
 | v0.5 | A new look for the web UI, and a fix of the form for a new share. | 09 |
-| v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. | 07, 08 |
+| v0.6 | The image is published with a version tag, and tested on a real Linux server before v1.0. | 08 |
+| v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. | 07, 10 |
 | Later | Recycle bin (`vfs_recycle`), Time Machine share (`vfs_fruit`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. | – |
 
 ## Success criteria

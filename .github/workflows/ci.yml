@@ -8,7 +8,7 @@ name: CI
 # under QEMU would be slow.
 # Pushes to main in the project's own repository also publish the edge and
 # sha-<commit> tags to GHCR.
-# Releases (semver tags, latest) are handled by release.yml (epic 08).
+# Releases are handled by release.yml: version tags with epic 08, latest with epic 10.
 
 on:
   push:
