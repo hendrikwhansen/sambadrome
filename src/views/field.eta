@@ -1,8 +1,8 @@
 <%
 /*
- * One form field: name, label, type, and optionally value, autocomplete, hint, command (shown in
- * code after the hint), error, readonly, optional and prefix, a fixed text in front of what is
- * typed. A row of a form in the new look, and a label above the field in Pico CSS.
+ * One form field as a row of a form: name, label, type, and optionally value, autocomplete,
+ * placeholder, hint, command (shown in code after the hint), error, readonly, optional and prefix,
+ * a fixed text in front of what is typed.
  */
 const described = [it.prefix && `${it.name}-prefix`, it.error && `${it.name}-error`, it.hint && `${it.name}-hint`].filter(Boolean).join(" ");
 %>

@@ -2,7 +2,7 @@
 
 Sambadrome is an open source (MIT) Docker image that runs Samba with a Node.js web UI for managing SMB shares and users. Goals, architecture, data model, tech stack and distribution are described in [VISION.md](VISION.md). Read it before larger changes, and keep it up to date when a decision changes.
 
-Status: epics 01 (foundation), 02 (Samba engine and CLI), 03 (web UI and authentication), 04 (user and share management), 05 (status and audit log) and 06 (network discovery) are implemented: Samba runs from `config.json`, and users, shares and access are managed in the web UI or with `docker exec sambadrome sambadrome <command>`, on the same service layer. The dashboard shows Samba's status, and every change and login is written to the audit log `/data/config/audit.log`, which is rotated at `AUDIT_LOG_MAX_MB` (default 10). With `LAN_IP`, SMB and the web UI only listen on that address, and `DISCOVERY` (off by default) lets clients find the server with WS-Discovery (`wsdd`) and mDNS (Avahi). It needs host networking (`compose.discovery.example.yaml`).
+Status: epics 01 (foundation), 02 (Samba engine and CLI), 03 (web UI and authentication), 04 (user and share management), 05 (status and audit log), 06 (network discovery) and 09 (ease of use) are implemented: Samba runs from `config.json`, and users, shares and access are managed in the web UI or with `docker exec sambadrome sambadrome <command>`, on the same service layer. The dashboard shows Samba's status, and every change and login is written to the audit log `/data/config/audit.log`, which is rotated at `AUDIT_LOG_MAX_MB` (default 10). With `LAN_IP`, SMB and the web UI only listen on that address, and `DISCOVERY` (off by default) lets clients find the server with WS-Discovery (`wsdd`) and mDNS (Avahi). It needs host networking (`compose.discovery.example.yaml`). The web UI has the look of the approved design, in light and dark mode and on a phone, and the folder of a new share starts empty.
 
 ## Planning
 
@@ -24,7 +24,7 @@ Everything in the repository is written in English: documentation, code, identif
 
 - Alpine Linux (`alpine:3.25`), Samba from Alpine's packages, s6-overlay from Alpine's package for process supervision. s6 scripts use `#!/bin/sh`.
 - Node.js LTS with TypeScript via Node's built-in type stripping, no build step. Erasable syntax only: no `enum`, no `namespace`, no parameter properties.
-- Fastify, Eta templates, htmx and Pico CSS. No SPA and no frontend build.
+- Fastify, Eta templates, htmx and our own stylesheet (`public/app.css`, from the approved design in `docs/design/mockups.html`). No SPA and no frontend build.
 - zod for validation. Storage in JSON files with atomic writes, no database.
 - `node:test` for tests, Biome for lint and formatting.
 

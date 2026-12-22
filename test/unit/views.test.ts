@@ -154,10 +154,12 @@ describe("static files", () => {
       const linked = pages.flatMap((body) =>
         [...body.matchAll(/(?:href|src)="(\/public\/[^"]+)"/g)].map((match) => match[1] ?? ""),
       );
-      const paths = new Set(linked);
-      for (const path of ["/public/app.css", "/public/htmx-2.0.11.min.js", "/public/logo.svg"]) {
-        assert.ok(paths.has(path), path);
-      }
+      const paths = [...new Set(linked)].sort();
+      assert.deepEqual(paths, [
+        "/public/app.css",
+        "/public/htmx-2.0.11.min.js",
+        "/public/logo.svg",
+      ]);
       const types = { css: /^text\/css/, js: /^text\/javascript/, svg: /^image\/svg\+xml/ };
       for (const path of paths) {
         const response = await web.app.inject({ url: path });

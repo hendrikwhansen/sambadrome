@@ -159,9 +159,10 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 
 ### Pages for users and shares
 
+- The pages follow the approved design in `docs/design/mockups.html`: a bar at the top, a menu on the left (a row of four on a phone, without a menu button), light and dark mode from the browser, and tables that become lists on a phone.
 - `/users` and `/shares` are lists with a button to create a new one. Each user and each share has a page of its own with its details and actions.
 - Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. Everything works without JavaScript.
-- Access is changed on the page of the share, one user at a time, and each click takes effect at once. htmx replaces only that part of the page.
+- Access is changed on the page of the share, one user at a time, with a pair of buttons, Read and Read/write, and each click takes effect at once. htmx replaces only that part of the page.
 - An error that belongs to a field is shown next to it. Known errors from `smbctl`, `sudo`, `testparm` and `smbpasswd` are shown at the top of the page as a plain message that says what to do, with Samba's original text under "Details". Unknown errors are shown as they are. What was typed is kept, except passwords.
 
 ### At startup
@@ -261,7 +262,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | Language | TypeScript via Node's built-in type stripping | Types without a build step. Only erasable syntax: no `enum` and no `namespace`. |
 | HTTP | Fastify | Fast and well documented, with official plugins for sessions, CSRF and rate limiting. |
 | HTML | Server-rendered with Eta templates and htmx for small dynamic parts | No SPA and no frontend build. The UI is in English only, with the texts written in the templates. Only short messages about a form that was just sent, and the error messages that the command line shows too, come from the code. |
-| CSS | Pico CSS (vendored into the repo) | A clean starting point without custom classes or a build. |
+| CSS | Our own stylesheet, `public/app.css`, with Lucide icons copied into the templates | The design in `docs/design/mockups.html`, with light and dark mode from the browser (`light-dark()`), no framework to override and no build. |
 | Validation | zod | One schema is used for both forms and `config.json`. |
 | Login | scrypt from `node:crypto`, `@fastify/secure-session`, `@fastify/csrf-protection`, `@fastify/rate-limit` | `@fastify/secure-session` is the only dependency with native code (libsodium, with finished builds for Alpine on both architectures). Protects against CSRF and brute force. |
 | Storage | JSON files with atomic writes, and an append-only audit log (JSON Lines, written under a lock and rotated by size) | One administrator and few objects, so a database is unnecessary. |
@@ -358,7 +359,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── auth/                    # admin.json, password hashes, sessions, setup mode and login attempts
 │   ├── routes/                  # setup, login, dashboard and status, users, shares, audit log, account and static files
 │   └── views/                   # Eta templates
-├── public/                      # pico-<version>.min.css, htmx-<version>.min.js and app.css
+├── public/                      # app.css, logo.svg and htmx-<version>.min.js
 ├── test/
 │   ├── unit/
 │   ├── integration/

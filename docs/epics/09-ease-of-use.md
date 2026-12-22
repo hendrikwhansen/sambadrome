@@ -88,11 +88,11 @@ The owner has approved the design in [docs/design/mockups.html](../design/mockup
 - [x] On a new share, the folder field is empty and shows that it is below `/shares/`. With only a name typed, the share is created with a folder of the same name.
 - [x] A refused form keeps the typed folder, and "Shares" is still marked in the navigation.
 - [x] The owner has approved the mockup.
-- [ ] Every page follows the mockup in light and dark mode, also the pages that are not in it, and the logo is in the browser tab.
-- [ ] Pico CSS is no longer in the repository or the image.
-- [ ] No page is wider than the screen at 375 pixels, and everything in the navigation can be reached there.
-- [ ] Every page works without JavaScript, and the Content Security Policy is as strict as before.
-- [ ] Text and controls have at least WCAG AA contrast in both modes, checked with a tool.
+- [x] Every page follows the mockup in light and dark mode, also the pages that are not in it, and the logo is in the browser tab.
+- [x] Pico CSS is no longer in the repository or the image.
+- [x] No page is wider than the screen at 375 pixels, and everything in the navigation can be reached there.
+- [x] Every page works without JavaScript, and the Content Security Policy is as strict as before.
+- [x] Text and controls have at least WCAG AA contrast in both modes, checked with a tool.
 - [ ] Unit tests, integration tests and the smoke test pass in CI.
 
 ## Questions to settle when planning

@@ -7,10 +7,8 @@ const ONE_YEAR = "public, max-age=31536000, immutable";
 
 /** Every file that is served. The vendored ones have their version in the name, so they never change. */
 const FILES = [
-  { name: "pico-2.1.1.min.css", type: "text/css; charset=utf-8", cache: ONE_YEAR },
   { name: "htmx-2.0.11.min.js", type: "text/javascript; charset=utf-8", cache: ONE_YEAR },
   { name: "app.css", type: "text/css; charset=utf-8", cache: "no-cache" },
-  { name: "pico-app.css", type: "text/css; charset=utf-8", cache: "no-cache" },
   { name: "logo.svg", type: "image/svg+xml", cache: "no-cache" },
 ];
 

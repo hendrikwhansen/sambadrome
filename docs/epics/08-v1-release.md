@@ -29,7 +29,7 @@ Make Sambadrome ready for other people to use and contribute to, and publish v1.
   - `CONTRIBUTING.md` with how to set up, test and submit changes.
   - `SECURITY.md` with how to report vulnerabilities privately through GitHub's security advisories.
   - `CHANGELOG.md` in the "Keep a Changelog" format.
-  - `THIRD_PARTY_NOTICES.md` with the licenses of the software in the image (Samba GPL-3.0, Alpine packages, Node.js, s6-overlay, npm dependencies, Pico CSS, htmx).
+  - `THIRD_PARTY_NOTICES.md` with the licenses of the software in the image (Samba GPL-3.0, Alpine packages, Node.js, s6-overlay, npm dependencies, htmx, Lucide icons).
   - Issue and pull request templates.
 - **Release v1.0.0:** tag it, check the published image on both architectures, and check the GitHub Release.
 

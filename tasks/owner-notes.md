@@ -207,8 +207,8 @@ Open items for the owner:
 | 09.7 | done | b377794 | 1 |
 | 09.8 | done | 60f743c | 2 |
 | 09.9 | done | 3406ab7 | 1 |
-| 09.10 | in progress | | |
-| 09.11 | pending | | |
+| 09.10 | done | 0a6bddb | 2 |
+| 09.11 | in progress | | |
 
 ## Orchestration
 
@@ -645,4 +645,9 @@ Open items for the owner:
 
 ## Task 09.10
 
+[note] Recorded, awaiting commit.
+
+## Task 09.11
+
+[open low] F1: no unit test asserts that /public/pico-2.1.1.min.css gives 404 (test/unit/views.test.ts)
 [note] Recorded, awaiting commit.

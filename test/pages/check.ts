@@ -22,8 +22,6 @@ const SIZES = [
   { width: 375, height: 812, mobile: true },
   { width: 1280, height: 800, mobile: false },
 ];
-/** Also judges the width, the contrast and the focus of pages that still have Pico CSS. */
-const ALL = process.argv.includes("--all");
 /** Also saves screenshots of the approved design, docs/design/mockups.html. */
 const MOCKUP = process.argv.includes("--mockup");
 const TAB = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 };
@@ -32,7 +30,6 @@ const TAB_VIEWS = ["375-light", "1280-dark"];
 
 const problems: string[] = [];
 let judged = 0;
-let notJudged = 0;
 let forms = 0;
 
 /** What the check does with one web UI, which has data of its own. */
@@ -201,11 +198,7 @@ class Visitor {
    * the four views it also presses Tab through the page.
    */
   async judge(name: string): Promise<void> {
-    const pico = await this.#chrome.evaluate<boolean>(
-      `document.querySelector('link[href^="/public/pico-"]') !== null`,
-    );
-    if (pico && !ALL) notJudged++;
-    else judged++;
+    judged++;
     for (const size of SIZES) {
       await this.#chrome.send("Emulation.setDeviceMetricsOverride", {
         ...size,
@@ -220,13 +213,13 @@ class Visitor {
         });
         const view = `${name}-${size.width}-${mode}`;
         const found = await this.#chrome.evaluate<string[]>(call("measure"));
-        if (!pico || ALL) problems.push(...found.map((problem) => `${view}: ${problem}`));
+        problems.push(...found.map((problem) => `${view}: ${problem}`));
         const { data } = await this.#chrome.send("Page.captureScreenshot", {
           captureBeyondViewport: true,
         });
         await writeFile(join(SCREENSHOTS, `${view}.png`), String(data), "base64");
         // After the screenshot, so that no focus outline is in it.
-        if ((!pico || ALL) && TAB_VIEWS.includes(`${size.width}-${mode}`)) await this.#tab(view);
+        if (TAB_VIEWS.includes(`${size.width}-${mode}`)) await this.#tab(view);
       }
     }
   }
@@ -549,10 +542,5 @@ try {
 console.log(
   `${judged} pages were judged and ${forms} forms were sent. Screenshots: ${SCREENSHOTS}`,
 );
-if (notJudged > 0) {
-  console.log(
-    `${notJudged} pages still have Pico CSS. Their width, contrast and keyboard were not judged.`,
-  );
-}
 for (const problem of problems) console.error(problem);
 if (problems.length > 0) process.exitCode = 1;

@@ -17,7 +17,6 @@ The project's own code is MIT licensed (see `LICENSE`). The Docker image also co
 | @fastify/secure-session, @fastify/csrf-protection, @fastify/rate-limit and the npm packages they use | MIT, BSD-3-Clause, ISC and Apache-2.0 | npm packages, in `/app/node_modules` |
 | sodium-native, with libsodium | MIT, libsodium ISC | npm package, in `/app/node_modules` |
 | Eta | MIT | npm package, in `/app/node_modules` |
-| Pico CSS | MIT | `/app/public` |
 | htmx | 0BSD | `/app/public` |
 | Lucide icons, copied into `src/views/icon.eta` | ISC | `/app/src/views/icon.eta` |
 | tzdata | Public domain | Alpine package |
