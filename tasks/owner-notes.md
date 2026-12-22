@@ -16,7 +16,7 @@ Both tasks of epic 08 are done and pushed to `main`, and version 0.6.0 is public
 Open items for the owner:
 
 - **Test on your own server:** `ghcr.io/hendrikwhansen/sambadrome:0.6.0` can be pulled without logging in. The digest and the links to the runs are under "Task 08.2".
-- **CLAUDE.md (08.2 F1, open low):** the "Status" paragraph does not mention epic 08. The tasks may not change that file without the owner. The proposed text is in `tasks/08-overview.md` under "For the owner".
+- **CLAUDE.md (08.2 F1):** closed. The "Status" paragraph was updated after the run, when the owner approved it in chat.
 - **Not tried on GitHub:** a release that is refused, because the commit has no tested image or the version exists. The step that finds the tested image was only run locally.
 
 ## Summary (epic 07)
@@ -835,5 +835,5 @@ Open items for the owner:
 ## Task 08.2
 
 [note] Released v0.6.0 from commit 7ac16d1a945cbc237f6301430265de02e635b31e, digest sha256:aace9d87ccd858fc1bf63ec342c837b309f5fdc21426d83786af84a6efd773a2 (same as sha-7ac16d1). CI: https://github.com/hendrikwhansen/sambadrome/actions/runs/51164046047 ; release: https://github.com/hendrikwhansen/sambadrome/actions/runs/51165947274 (both succeeded on the first attempt). Pulled anonymously; the smoke test passed on linux/amd64 and linux/arm64.
-[open low] F1: The "Status" paragraph does not list epic 08 as implemented, or say that a git tag vX.Y.Z publishes that version (CLAUDE.md)
+[note] F1, closed after the run: The "Status" paragraph does not list epic 08 as implemented, or say that a git tag vX.Y.Z publishes that version (CLAUDE.md)
 [note] Recorded, awaiting commit.
