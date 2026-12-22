@@ -247,8 +247,8 @@ Open items for the owner:
 | 07.3 | done | a831ddf | 1 |
 | 07.4 | done | d01e071 | 1 |
 | 07.5 | done | 5f8afed | 2 |
-| 07.6 | in progress | | |
-| 07.7 | pending | | |
+| 07.6 | done | fd2ec0a | 1 |
+| 07.7 | in progress | | |
 | 07.8 | pending | | |
 | 07.9 | pending | | |
 
@@ -735,4 +735,12 @@ Open items for the owner:
 
 [open low] F1: the argument of `share-mkdir` is not checked when a share is added, only the text for `apply` (test/unit/difficult-values.test.ts)
 [open low] F2: the check that `shell` is never set misses the shorthand `{ shell }` (test/unit/difficult-values.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 07.7
+
+[assumption] In `LOOSER`, "a space at the end" no longer lists `folder`: since 07.5 `smbctl` refuses a share path that ends in a space, so the planned entry was out of date.
+[note] Lint, typecheck, unit tests (768 passed, 1 skipped), image build, smoke test and integration tests (235 passed) pass. With `%` and `"` removed from the comment check in `smbctl`, the `apply` test failed; `smbctl` was then restored. Only test files changed; no security fault found.
+[open low] F1: the accounts are not checked after refused values in the web UI and on the command line, only in direct calls to `smbctl` (test/integration/input.test.ts)
+[open low] F2: the accepted risks do not name the folders and user lists that only a direct `smbctl apply` accepts (docs/security.md)
 [note] Recorded, awaiting commit.

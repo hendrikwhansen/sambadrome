@@ -12,7 +12,8 @@ export interface Result {
 
 export function docker(args: readonly string[], stdin = "", env = process.env): Promise<Result> {
   return new Promise((resolve) => {
-    const child = execFile("docker", args, { encoding: "utf8", env }, (error, stdout, stderr) => {
+    const options = { encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 } as const;
+    const child = execFile("docker", args, options, (error, stdout, stderr) => {
       const code = error === null ? 0 : typeof error.code === "number" ? error.code : -1;
       resolve({ code, stdout, stderr: stderr || (error?.message ?? "") });
     });
