@@ -246,8 +246,8 @@ Open items for the owner:
 | 07.2 | done | 130bc8a | 1 |
 | 07.3 | done | a831ddf | 1 |
 | 07.4 | done | d01e071 | 1 |
-| 07.5 | in progress | | |
-| 07.6 | pending | | |
+| 07.5 | done | 5f8afed | 2 |
+| 07.6 | in progress | | |
 | 07.7 | pending | | |
 | 07.8 | pending | | |
 | 07.9 | pending | | |
@@ -729,4 +729,10 @@ Open items for the owner:
 [assumption] Besides docs/security.md, a link to it was added in README.md and VISION.md ("Security" and "Repository layout").
 [disagreement] Found, not fixed, as the plan only fixes what breaks the boundary: Samba reads two spaces in a share path as one, so a share for `a  b` serves the folder `a b` (web UI and CLI too). Worth a task of its own.
 [note] Fixed after review 1: smbctl compared user names as numbers in awk. A user named `Nan` or `inf` could not be changed or deleted, and the next start failed; `10` and `010` collided.
+[note] Recorded, awaiting commit.
+
+## Task 07.6
+
+[open low] F1: the argument of `share-mkdir` is not checked when a share is added, only the text for `apply` (test/unit/difficult-values.test.ts)
+[open low] F2: the check that `shell` is never set misses the shorthand `{ shell }` (test/unit/difficult-values.test.ts)
 [note] Recorded, awaiting commit.

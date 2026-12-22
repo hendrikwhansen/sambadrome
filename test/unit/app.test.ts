@@ -21,6 +21,8 @@ async function start(run: (browser: Browser, web: TestWeb) => Promise<void>): Pr
 
 function assertHeaders(headers: Record<string, unknown>): void {
   assert.match(String(headers["content-security-policy"]), /frame-ancestors 'none'/);
+  assert.match(String(headers["content-security-policy"]), /img-src 'self'(;|$)/);
+  assert.doesNotMatch(String(headers["content-security-policy"]), /data:/);
   assert.equal(headers["x-content-type-options"], "nosniff");
   assert.equal(headers["referrer-policy"], "same-origin");
 }
