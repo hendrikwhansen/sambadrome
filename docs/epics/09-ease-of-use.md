@@ -93,7 +93,7 @@ The owner has approved the design in [docs/design/mockups.html](../design/mockup
 - [x] No page is wider than the screen at 375 pixels, and everything in the navigation can be reached there.
 - [x] Every page works without JavaScript, and the Content Security Policy is as strict as before.
 - [x] Text and controls have at least WCAG AA contrast in both modes, checked with a tool.
-- [ ] Unit tests, integration tests and the smoke test pass in CI.
+- [x] Unit tests, integration tests and the smoke test pass in CI.
 
 ## Questions to settle when planning
 

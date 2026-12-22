@@ -32,7 +32,7 @@ All twelve tasks of epic 09 are done and pushed to `main`; 09.12 fixed the open 
 Open items for the owner:
 
 - **Not verified by eye:** the workers did not look at the screenshots from `check:pages`; the only visual check is that `check:pages` (also with `--mockup`) passes. Look at the pages in a browser.
-- **CI:** the epic 09 item for CI is unticked. The first push of this run (09.1) also pushed 214b0e9 and 390fc88, which were not on origin before.
+- **CI:** settled. Every push of the run passed CI, up to 56a8599 after 09.12, and the item in epic 09 is ticked. The first push of the run (09.1) also pushed 214b0e9 and 390fc88, which were not on origin before.
 - The nine open low findings (09.2 F1 and F2, 09.3 F1 and F2, 09.5 F1, 09.6 F1, 09.7 F1, 09.9 F1 and 09.11 F1) were fixed in 09.12.
 - **Deviation:** 09.8 wraps the read-only note on the share page in a `div.text` so the tag stays inline (recorded in the task file), after a medium review finding.
 - 09.10: after the fix in review round 2 (CSS and a class name) the worker did not rerun the integration tests and smoke test; review 2 reported build and tests passing.
