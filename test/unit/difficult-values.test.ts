@@ -73,9 +73,15 @@ function attempts(given: DifficultValue): Attempt[] {
     const { args, stdin } = calls.find((call) => call.command === command) as Call;
     assert.deepEqual({ args, stdin }, { args: [command, name], stdin: `${password}\n` });
   };
-  const addShare = (name: string, folder: string, text: string) => ({
+  /** A new share: the folder that is created, and the text for apply. */
+  const addShare = (name: string, folder: string, text: string, stored = text) => ({
     web: ["/shares/_new", "/shares", { name, path: folder, comment: text }] as Attempt["web"],
     argv: ["share", "add", `--path=${folder}`, `--comment=${text}`, "--", name],
+    check: (calls: readonly Call[]) => {
+      const made = calls.find((call) => call.command === "share-mkdir");
+      assert.deepEqual(made?.args, ["share-mkdir", folder]);
+      applied(expected("Files", { name, folder, comment: stored }))(calls);
+    },
   });
   const addUser = (name: string, password: string) => ({
     web: ["/users/_new", "/users", { name, password, repeat: password }] as Attempt["web"],
@@ -88,19 +94,16 @@ function attempts(given: DifficultValue): Attempt[] {
       field: "share name",
       accepted: given.share,
       ...addShare(value, "x", ""),
-      check: applied(expected("Files", { name: value, folder: "x", comment: "" })),
     },
     {
       field: "folder",
       accepted: given.folder,
       ...addShare("New", value, ""),
-      check: applied(expected("Files", { name: "New", folder: value, comment: "" })),
     },
     {
       field: "comment",
       accepted: given.comment !== false,
-      ...addShare("New", "x", value),
-      check: applied(expected("Files", { name: "New", folder: "x", comment })),
+      ...addShare("New", "x", value, comment),
     },
     {
       field: "new comment",
@@ -263,7 +266,46 @@ describe("difficult values", () => {
   }
 });
 
+/**
+ * TypeScript with every comment and string blanked out, except a string that is only "shell", which
+ * can be the name of a property. It does not know regular expressions: one with a quote would
+ * confuse it.
+ */
+function withoutText(code: string): string {
+  const text =
+    /\/\*[\s\S]*?\*\/|\/\/.*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`/g;
+  return code.replace(text, (found) => (/^(["'])shell\1$/.test(found) ? found : " "));
+}
+
+/** The word shell anywhere in the code, so also in the shorthand { shell }. */
+const SHELL = /\bshell\b/;
+
 describe("the code in src/", () => {
+  it("finds shell as a property, but not as a word in text", () => {
+    for (const code of [
+      "{ shell: true }",
+      '{ "shell": true }',
+      "{ shell }",
+      "{ encoding, shell }",
+      "{ shell, encoding }",
+      "{\n  encoding,\n  // why\n  shell\n}",
+      "options.shell = true",
+      '"a" + run({ shell }) + "b"',
+    ]) {
+      assert.match(withoutText(code), SHELL, code);
+    }
+    for (const code of [
+      "// without a shell",
+      "/* never { shell },\n   shell: true */",
+      'fail("no shell here")',
+      "'shell: true'",
+      "`{ shell }`",
+      "const shellfish = 1",
+    ]) {
+      assert.doesNotMatch(withoutText(code), SHELL, code);
+    }
+  });
+
   it("starts programs in one place, without a shell", () => {
     const files = readdirSync(join(root, "src"), { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".ts"))
@@ -278,6 +320,7 @@ describe("the code in src/", () => {
       code.split("\n").filter((line) => line.includes("child_process")),
       ['import { execFile } from "node:child_process";'],
     );
-    assert.doesNotMatch(code, /\bshell\b\s*:/);
+    assert.match(withoutText(code), /\bexecFile\(/); // the code itself is still there
+    assert.doesNotMatch(withoutText(code), SHELL);
   });
 });

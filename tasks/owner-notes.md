@@ -281,6 +281,7 @@ Open items for the owner:
 | 07.9 | done | af71c10 | 2 |
 | 07.10 | done | 40394d4 | 1 |
 | 07.11 | done | 3d7a088 | 1 |
+| 07.12 | in progress | | |
 
 ## Orchestration
 
@@ -735,7 +736,7 @@ Open items for the owner:
 
 [note] Done as planned. Commit message must call out that root is now reached through the s6 service smbctl instead of sudo; in smbctl only the header comment changed. `git rm` was followed by unstaging, so the deletion of etc/sudoers.d/webui is unstaged. Lint, typecheck, unit tests (646 passed, 1 skipped), check:pages, image build, ShellCheck, smoke test and integration tests (202 passed) pass.
 [note] Also checked by hand with no-new-privileges: the container starts, and with the service stopped `sambadrome status` shows the new message with the s6-ipcclient text as detail. The stopped container `sd-071-check` was left behind (a safety check refused a command with a removal); `docker rm sd-071-check` removes it.
-[open low] F1: the comment on the line `smbctl/` in "Repository layout" does not line up with the others (VISION.md)
+[closed, fixed in 07.12] F1: the comment on the line `smbctl/` in "Repository layout" does not line up with the others (VISION.md)
 [note] Recorded, awaiting commit.
 
 ## Task 07.2
@@ -751,7 +752,7 @@ Open items for the owner:
 ## Task 07.4
 
 [note] Done as planned; the script only adds a `port` variable. Lint, typecheck, unit tests (648 passed, 1 skipped), image build, ShellCheck, smoke test and integration tests (217 passed) pass; check:pages was not run, as no page changed. Left uncommitted.
-[open low] F1: The health check bullet says the web UI listens on 127.0.0.1 by default (it is 0.0.0.0; only the check asks 127.0.0.1), and "does smbd and the web UI answer?" should be "do" (VISION.md)
+[closed, fixed in 07.12] F1: The health check bullet says the web UI listens on 127.0.0.1 by default (it is 0.0.0.0; only the check asks 127.0.0.1), and "does smbd and the web UI answer?" should be "do" (VISION.md)
 [note] Recorded, awaiting commit.
 
 ## Task 07.5
@@ -764,16 +765,16 @@ Open items for the owner:
 
 ## Task 07.6
 
-[open low] F1: the argument of `share-mkdir` is not checked when a share is added, only the text for `apply` (test/unit/difficult-values.test.ts)
-[open low] F2: the check that `shell` is never set misses the shorthand `{ shell }` (test/unit/difficult-values.test.ts)
+[closed, fixed in 07.12] F1: the argument of `share-mkdir` is not checked when a share is added, only the text for `apply` (test/unit/difficult-values.test.ts)
+[closed, fixed in 07.12] F2: the check that `shell` is never set misses the shorthand `{ shell }` (test/unit/difficult-values.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 07.7
 
 [assumption] In `LOOSER`, "a space at the end" no longer lists `folder`: since 07.5 `smbctl` refuses a share path that ends in a space, so the planned entry was out of date.
 [note] Lint, typecheck, unit tests (768 passed, 1 skipped), image build, smoke test and integration tests (235 passed) pass. With `%` and `"` removed from the comment check in `smbctl`, the `apply` test failed; `smbctl` was then restored. Only test files changed; no security fault found.
-[open low] F1: the accounts are not checked after refused values in the web UI and on the command line, only in direct calls to `smbctl` (test/integration/input.test.ts)
-[open low] F2: the accepted risks do not name the folders and user lists that only a direct `smbctl apply` accepts (docs/security.md)
+[closed, fixed in 07.12] F1: the accounts are not checked after refused values in the web UI and on the command line, only in direct calls to `smbctl` (test/integration/input.test.ts)
+[closed, fixed in 07.12] F2: the accepted risks do not name the folders and user lists that only a direct `smbctl apply` accepts (docs/security.md)
 [note] Recorded, awaiting commit.
 
 ## Task 07.8
@@ -792,7 +793,7 @@ Open items for the owner:
 ## Task 07.10
 
 [note] Lint, typecheck, unit tests (768 passed, 1 skipped), image build, smoke test and integration tests (235 passed) pass. In the built image busybox, busybox-binsh and ssl_client are 1.38.0-r13, `apk upgrade -s` has nothing to do, there is no setuid or setgid program, and Grype (official image, latest; `--only-fixed --fail-on high` with `.grype.yaml`) finds no vulnerabilities. arm64 was not built here.
-[open low] F1: "Open risk" still begins with "The image has never been scanned", right above the paragraph on the first scan (tasks/07-overview.md)
+[closed, fixed in 07.12] F1: "Open risk" still begins with "The image has never been scanned", right above the paragraph on the first scan (tasks/07-overview.md)
 [note] Recorded, awaiting commit.
 
 ## Task 07.11
@@ -801,4 +802,12 @@ Open items for the owner:
 [disagreement] Not closed: the anonymous session itself is still accepted, and a tree connect answers ACCESS_DENIED for a share that exists and BAD_NETWORK_NAME for one that does not, so a guessed share name (also a hidden one) is confirmed. No details leak. No setting that would close this without changing things for logged-in clients is known to me. Written in docs/security.md.
 [note] Check by hand: that Windows Explorer, macOS Finder and Linux file managers (GNOME Files, Dolphin) still ask for a password and then list the shares when `\\server` or `smb://server` is opened. Old GNOME bug reports say gvfs browsed only anonymously, which would now list nothing; opening `smb://server/<share>` directly is not affected. Not tested here. Windows and Finder: nothing found that says they need an anonymous session.
 [ambiguity] README.md does not mention anonymous sessions, so it is not changed.
+[note] Recorded, awaiting commit.
+
+## Task 07.12
+
+[note] 07.1 F1 needed no change: the comments in "Repository layout" already line up, as 07.9 (af71c10) moved the one on `smbctl/`.
+[note] No fault was found in `src/` or `rootfs/`; only tests and documents changed. Each new or stricter test was seen to fail: `share-mkdir` with another folder, `{ shell }` added to the call of `execFile`, and an image in which a refused `user add` first creates an account (both the web UI and the command line test failed).
+[review 1] Build, lint, typecheck, unit tests (769 passed, 1 skipped), smoke test and integration tests (241 passed) pass. All acceptance criteria met, and the new tests were seen to fail in a copy and a changed image. One low finding: F1 (VISION.md, why the health check is not logged).
+[open low] F1: the health check bullet gives the wrong reason why nothing is logged: static files are left out of the log, not pages without a login (VISION.md)
 [note] Recorded, awaiting commit.

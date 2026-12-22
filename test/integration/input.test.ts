@@ -50,6 +50,13 @@ async function assertSmbConf(shares = SHARES): Promise<void> {
   assert.equal((await stack.samba("test", "-e", "/tmp/injected")).code, 1);
 }
 
+/** The Linux accounts and the Samba accounts with their password hashes. */
+const accounts = async (): Promise<string> => {
+  const result = await stack.samba("sh", "-c", "cat /etc/passwd && pdbedit -L -w");
+  assert.equal(result.code, 0, result.stderr);
+  return result.stdout;
+};
+
 const cli = (stdin: string, ...args: string[]) => stack.sambaInput(stdin, "sambadrome", ...args);
 
 before(async () => {
@@ -74,6 +81,7 @@ describe("difficult values in the container", () => {
   });
 
   it("the web UI refuses the others and changes nothing", async () => {
+    const start = await accounts();
     await browser.get("/shares/_new");
     for (const given of DIFFICULT_VALUES) {
       const fields: [string, Record<string, string>][] = [];
@@ -91,6 +99,7 @@ describe("difficult values in the container", () => {
     }
     await assertSmbConf();
     assert.deepEqual(JSON.parse(await read("/data/config/config.json")).users, []);
+    assert.equal(await accounts(), start);
   });
 
   it("config.json with the same values gives the same lines after a restart", async () => {
@@ -112,6 +121,7 @@ describe("difficult values in the container", () => {
     // A share that is created again comes last.
     const shares = [...SHARES.filter((share) => !moved.includes(share)), ...moved];
     await assertSmbConf(shares);
+    const start = await accounts();
     // A program argument cannot hold a NUL byte.
     for (const given of third(DIFFICULT_VALUES.filter(({ value }) => !value.includes("\0")))) {
       const commands: string[][] = [];
@@ -124,6 +134,7 @@ describe("difficult values in the container", () => {
       }
     }
     await assertSmbConf(shares);
+    assert.equal(await accounts(), start);
   });
 
   it("passwords reach Samba unchanged", async () => {

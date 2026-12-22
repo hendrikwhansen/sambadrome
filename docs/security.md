@@ -144,7 +144,14 @@ The web UI and the command line take turns, but `smbctl` has no lock of its own.
 
 ### Values that only a direct call to smbctl accepts
 
-The web UI and the command line are stricter than `smbctl`. A direct call can set a password that is not valid UTF-8, which only makes a password that nobody can type. It can also write a share comment that is longer than 128 characters or holds a Unicode line separator. Such a comment stays on one line, and Samba does not read it as a line break. This is accepted: nothing is gained by it.
+The web UI and the command line are stricter than `smbctl`. A direct call can do this, which they refuse:
+
+- Set a password that is longer than 127 characters (`smbctl` allows 254 bytes) or is not valid UTF-8. That only makes a password that is hard or impossible to type.
+- Write, with `apply`, a share comment that is longer than 128 characters, or a comment or folder with a Unicode character such as a line separator, which the web UI counts as a control character. It stays on its line, and Samba does not read it as a line break.
+- Write, with `apply`, a share folder where a name starts with a space, or ends with one before a `/`, or is longer than 255 bytes, or a path that is longer than 1024 bytes. The folder is still inside `/shares`, unless a link was put there on the host (see above). `share-mkdir` refuses these, and a share whose folder does not exist cannot be used.
+- Write, with `apply`, a list of users of a share that names a system account, such as `root`, or an account that does not exist. System accounts have no SMB password, so nobody can log in as them.
+
+This is accepted: whoever can call `smbctl` can already give every SMB user access to any folder under `/shares`, so nothing is gained by it.
 
 ### PUID and PGID that belong to another account
 
