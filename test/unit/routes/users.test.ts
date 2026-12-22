@@ -244,21 +244,27 @@ describe("the page of a user", () => {
       assert.match((await browser.get("/users")).body, /<a href="\/users\/alice">alice<\/a>/);
       const alice = await browser.get("/users/alice");
       assert.equal(alice.status, 200);
-      assert.match(alice.body, /<h1>User alice<\/h1>/);
+      assert.match(alice.body, /<title>User alice - Sambadrome<\/title>/);
+      assert.match(alice.body, /<h1>alice<\/h1>\s*<span class="tag ok dot">Enabled<\/span>/);
       assert.match(alice.body, /action="\/users\/alice\/disable"/);
       assert.doesNotMatch(alice.body, /action="\/users\/alice\/enable"/);
-      assert.match(alice.body, /Data<\/a><\/th><td>Read\/write<\/td>/);
-      assert.match(alice.body, /Media<\/a><\/th><td>Read\/write, but the share is read-only<\/td>/);
+      assert.match(alice.body, /Data<\/a><\/th><td data-label="Access">Read\/write<\/td>/);
+      assert.match(
+        alice.body,
+        /Media<\/a><\/th><td data-label="Access">Read\/write, but the share is read-only<\/td>/,
+      );
       const tv = await browser.get("/users/tv");
+      assert.match(tv.body, /<span class="tag warn dot">Disabled<\/span>/);
+      assert.match(tv.body, /The user cannot connect to any share\./);
       assert.match(tv.body, /action="\/users\/tv\/enable"/);
-      assert.match(tv.body, /Data<\/a><\/th><td>Read<\/td>/);
+      assert.match(tv.body, /Data<\/a><\/th><td data-label="Access">Read<\/td>/);
       assert.doesNotMatch(tv.body, /Media/);
     });
   });
 
   it("is found in any case, and gives 404 for an unknown user", async () => {
     await start(async (browser) => {
-      assert.match((await browser.get("/users/ALICE")).body, /<h1>User alice<\/h1>/);
+      assert.match((await browser.get("/users/ALICE")).body, /<h1>alice<\/h1>/);
       for (const url of ["/users/bob", "/users/bob/delete", "/users/_other"]) {
         const page = await browser.get(url);
         assert.equal(page.status, 404, url);
@@ -301,7 +307,7 @@ describe("changing a user", () => {
         differs.body,
         /<small class="err" id="repeat-error">The passwords do not match\.<\/small>/,
       );
-      assert.match(differs.body, /<h1>User alice<\/h1>/);
+      assert.match(differs.body, /<h1>alice<\/h1>/);
       assert.ok(!differs.body.includes(SECRET));
       const long = "x".repeat(128);
       const page = await browser.post("/users/alice/password", { password: long, repeat: long });
@@ -348,7 +354,7 @@ describe("changing a user", () => {
       await browser.get("/users/tv");
       const page = await browser.post("/users/tv/enable");
       assert.equal(page.status, 500);
-      assert.match(page.body, /<h1>User tv<\/h1>/);
+      assert.match(page.body, /<h1>tv<\/h1>/);
       assert.match(page.body, /&#39;tv&#39; has no Samba password\. Set one first\./);
       assert.deepEqual(await store.load(), config);
     });
@@ -390,7 +396,10 @@ describe("changing a user", () => {
 describe("deleting a user", () => {
   it("asks first, and names the shares the user loses access to", async () => {
     await start(async (browser, { store }) => {
-      assert.match((await browser.get("/users/alice")).body, /<a href="\/users\/alice\/delete">/);
+      assert.match(
+        (await browser.get("/users/alice")).body,
+        /<a href="\/users\/alice\/delete" class="btn danger" aria-label="Delete the user">Delete<\/a>/,
+      );
       const { status, body } = await browser.get("/users/alice/delete");
       assert.equal(status, 200);
       assert.match(body, /<h1>Delete user alice\?<\/h1>/);

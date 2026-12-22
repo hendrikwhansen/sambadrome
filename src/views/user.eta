@@ -1,49 +1,34 @@
-<% layout("./layout-pico", { title: `User ${it.user.name}` }) %>
-<p><a href="/users">Back to users</a></p>
-<section>
-<h2>Status</h2>
-<% if (it.user.enabled) { %>
-<p>Enabled. Disabling the user closes the user's connections at once. The password and the access to shares are kept.</p>
-<form class="narrow" method="post" action="/users/<%= it.user.name %>/disable">
+<% layout("./layout", { title: `User ${it.user.name}`, heading: it.user.name, back: { url: "/users", text: "Users" } }) %>
+<% block("labels", () => { %><%~ it.user.enabled ? '<span class="tag ok dot">Enabled</span>' : '<span class="tag warn dot">Disabled</span>' %><% }) %>
+<% block("actions", () => { %>
+<form method="post" action="/users/<%= it.user.name %>/<%= it.user.enabled ? "disable" : "enable" %>">
 <%~ include("./change", it) %>
-<button type="submit" class="secondary">Disable the user</button>
+<button type="submit" class="btn" aria-describedby="status-hint"><%= it.user.enabled ? "Disable" : "Enable" %></button>
 </form>
-<% } else { %>
-<p>Disabled. The user cannot connect to any share.</p>
-<form class="narrow" method="post" action="/users/<%= it.user.name %>/enable">
-<%~ include("./change", it) %>
-<button type="submit">Enable the user</button>
-</form>
-<% } %>
-</section>
-<section>
-<h2>Shares</h2>
+<% }) %>
+<p class="muted" id="status-hint"><%= it.user.enabled ? "Disabling the user closes the user's connections at once. The password and the access to shares are kept." : "The user cannot connect to any share." %></p>
+<section class="panel">
+<header><h2>Shares</h2><p class="hint">Access is given and removed on the page of the share.</p></header>
 <% if (it.access.length === 0) { %>
-<p>The user has no access to any share.</p>
+<p class="text muted">The user has no access to any share.</p>
 <% } else { %>
-<div class="overflow-auto">
-<table>
+<div class="scroll"><table class="stack">
 <thead><tr><th scope="col">Share</th><th scope="col">Access</th></tr></thead>
 <tbody>
 <% for (const { share, level, readOnly } of it.access) { %>
-<tr><th scope="row"><a href="/shares/<%= share %>"><%= share %></a></th><td><%= level === "rw" ? "Read/write" : "Read" %><%= level === "rw" && readOnly ? ", but the share is read-only" : "" %></td></tr>
+<tr><th scope="row"><a href="/shares/<%= share %>"><%= share %></a></th><td data-label="Access"><%= level === "rw" ? "Read/write" : "Read" %><%= level === "rw" && readOnly ? ", but the share is read-only" : "" %></td></tr>
 <% } %>
 </tbody>
-</table>
-</div>
+</table></div>
 <% } %>
-<p>Access is given and removed on the page of the <a href="/shares">share</a>.</p>
 </section>
-<section class="narrow">
-<h2>Change password</h2>
-<p>The old password stops working, and the user's connections are closed at once.</p>
-<form method="post" action="/users/<%= it.user.name %>/password">
+<form method="post" action="/users/<%= it.user.name %>/password" class="panel">
+<header><h2>Change password</h2><p class="hint">The old password stops working, and the user's connections are closed at once.</p></header>
 <%~ include("./change", it) %>
 <%~ include("./smb-password", it) %>
-<button type="submit">Change the password</button>
+<footer><button type="submit" class="btn primary">Change the password</button></footer>
 </form>
-</section>
-<section>
-<h2>Delete</h2>
-<p><a href="/users/<%= it.user.name %>/delete">Delete the user</a></p>
+<section class="danger-zone">
+<div><h2>Delete the user</h2><p class="muted"><%= it.access.length > 0 ? `The user loses access to ${it.access.map((entry) => entry.share).join(", ")}.` : "The user has no access to any share." %> No files are deleted.</p></div>
+<a href="/users/<%= it.user.name %>/delete" class="btn danger" aria-label="Delete the user">Delete</a>
 </section>

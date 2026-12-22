@@ -205,8 +205,8 @@ Open items for the owner:
 | 09.5 | done | fa71563 | 1 |
 | 09.6 | done | 5529a85 | 1 |
 | 09.7 | done | b377794 | 1 |
-| 09.8 | in progress | | |
-| 09.9 | pending | | |
+| 09.8 | done | 60f743c | 2 |
+| 09.9 | in progress | | |
 | 09.10 | pending | | |
 | 09.11 | pending | | |
 
@@ -634,4 +634,11 @@ Open items for the owner:
 [note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (40 pages judged, 35 forms sent), image build, smoke test and integration tests (202 passed) pass. Left uncommitted.
 [review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (40 pages, 35 forms), smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (medium) the "Read-only" tag stretches across the access panel because `.text` is a grid; F2 (low) no unit test asserts the "Read-only" label.
 [review 2] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (40 pages, 35 forms), smoke test and integration tests (202 passed) pass. F1 and F2 fixed. No open findings.
+[note] Recorded, awaiting commit.
+
+## Task 09.9
+
+[note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (45 pages judged, 35 forms sent), image build, smoke test and integration tests (202 passed) pass. Left uncommitted.
+[review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (45 pages, 35 forms), smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (low) the red panel's sentence and the enabled hint are not asserted by a unit test.
+[open low] F1: the red panel's sentence and the enabled hint on a user's page are not asserted by a unit test (test/unit/routes/users.test.ts)
 [note] Recorded, awaiting commit.
