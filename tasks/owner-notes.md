@@ -6,6 +6,31 @@ Scope (current run): 09.* in tasks/, in support of the epic docs/epics/09-ease-o
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md) and 06.* (docs/epics/06-network-discovery.md), all done.
 Branch: main
 
+## Summary (epic 09)
+
+All eleven tasks of epic 09 are done and pushed to `main`.
+
+- 09.1 Share folder field: done, 6461fc3
+- 09.2 Page check: done, c086f83
+- 09.3 Stylesheet and login: done, d71cfe6
+- 09.4 Bar and menu: done, 5c999ef
+- 09.5 Dashboard: done, fa71563
+- 09.6 Lists: done, 5529a85
+- 09.7 Forms: done, b377794
+- 09.8 Share page: done, 60f743c (2 review rounds)
+- 09.9 User page: done, 3406ab7
+- 09.10 Audit log: done, 0a6bddb (2 review rounds)
+- 09.11 Remove Pico and docs: done, 7fa970e
+
+Open items for the owner:
+
+- **Not verified by eye:** the workers did not look at the screenshots from `check:pages`; the only visual check is that `check:pages` (also with `--mockup`) passes. Look at the pages in a browser.
+- **CI:** the epic 09 item for CI is unticked. The first push of this run (09.1) also pushed 214b0e9 and 390fc88, which were not on origin before.
+- **Open low findings (8):** 09.2 F1 and F2, 09.3 F1 and F2, 09.5 F1, 09.6 F1, 09.7 F1, 09.9 F1 and 09.11 F1. Most are missing unit-test assertions for new page text; details under the tasks below.
+- **Deviation:** 09.8 wraps the read-only note on the share page in a `div.text` so the tag stays inline (recorded in the task file), after a medium review finding.
+- 09.10: after the fix in review round 2 (CSS and a class name) the worker did not rerun the integration tests and smoke test; review 2 reported build and tests passing.
+- `smbctl` and the sudoers rule were not reported changed in this epic. No assumptions, disagreements or rulings were recorded.
+
 ## Summary (epic 06)
 
 All seven tasks of epic 06 are done.
@@ -208,7 +233,7 @@ Open items for the owner:
 | 09.8 | done | 60f743c | 2 |
 | 09.9 | done | 3406ab7 | 1 |
 | 09.10 | done | 0a6bddb | 2 |
-| 09.11 | in progress | | |
+| 09.11 | done | 7fa970e | 1 |
 
 ## Orchestration
 
