@@ -10,6 +10,7 @@ Work in progress. Users, shares and access are managed in the web UI or on the c
 
 - [VISION.md](VISION.md): goals, architecture and data model.
 - [docs/epics](docs/epics/README.md): the plan, split into epics.
+- [docs/security.md](docs/security.md): what runs as root, and the risks that are accepted.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party software in the image.
 
 ## Development

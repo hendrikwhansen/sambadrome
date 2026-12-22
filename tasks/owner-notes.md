@@ -245,8 +245,8 @@ Open items for the owner:
 | 07.1 | done | 0a82f8a | 1 |
 | 07.2 | done | 130bc8a | 1 |
 | 07.3 | done | a831ddf | 1 |
-| 07.4 | in progress | | |
-| 07.5 | pending | | |
+| 07.4 | done | d01e071 | 1 |
+| 07.5 | in progress | | |
 | 07.6 | pending | | |
 | 07.7 | pending | | |
 | 07.8 | pending | | |
@@ -721,4 +721,12 @@ Open items for the owner:
 
 [note] Done as planned; the script only adds a `port` variable. Lint, typecheck, unit tests (648 passed, 1 skipped), image build, ShellCheck, smoke test and integration tests (217 passed) pass; check:pages was not run, as no page changed. Left uncommitted.
 [open low] F1: The health check bullet says the web UI listens on 127.0.0.1 by default (it is 0.0.0.0; only the check asks 127.0.0.1), and "does smbd and the web UI answer?" should be "do" (VISION.md)
+[note] Recorded, awaiting commit.
+
+## Task 07.5
+
+[note] The commit message must call out that smbctl is changed (a password with a NUL byte and a share path that ends in a space are refused, and user names are compared as text) and that init-samba is changed (hard links in /data/config are left alone). Before this, `path = /shares/.. ` sent directly to `smbctl apply` made smbd serve `/`.
+[assumption] Besides docs/security.md, a link to it was added in README.md and VISION.md ("Security" and "Repository layout").
+[disagreement] Found, not fixed, as the plan only fixes what breaks the boundary: Samba reads two spaces in a share path as one, so a share for `a  b` serves the folder `a b` (web UI and CLI too). Worth a task of its own.
+[note] Fixed after review 1: smbctl compared user names as numbers in awk. A user named `Nan` or `inf` could not be changed or deleted, and the next start failed; `10` and `010` collided.
 [note] Recorded, awaiting commit.

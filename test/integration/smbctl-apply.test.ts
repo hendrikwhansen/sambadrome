@@ -57,6 +57,11 @@ describe("smbctl apply", () => {
         () => withShare(share().replace("/shares/docs", "/shares/../etc")),
       ],
       ["the path /etc", () => withShare(share().replace("/shares/docs", "/etc"))],
+      [
+        "a path that Samba would read as /shares/..",
+        () => withShare(share().replace("/shares/docs", "/shares/.. ")),
+        /invalid path/,
+      ],
       ["a comment that ends in a backslash", () => withShare(share("   comment = abc\\"))],
       [
         "a line that ends in a carriage return",

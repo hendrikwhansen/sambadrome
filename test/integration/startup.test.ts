@@ -71,6 +71,22 @@ describe("startup with empty volumes", () => {
     }
   });
 
+  it("leaves a file with a second name in /data/config as it is", async () => {
+    const write = await stack.samba(
+      "sh",
+      "-c",
+      "cd /data/config && echo x > other && chown 0:0 other && chmod 0600 other && ln other audit.log.1",
+    );
+    assert.equal(write.code, 0, write.stderr);
+    try {
+      await stack.restart();
+      assert.equal(await stat("/data/config/other"), "0:0 600");
+      assert.match(await stack.logs(), /audit\.log\.1 has more than one name/);
+    } finally {
+      await stack.samba("sh", "-c", "cd /data/config && unlink audit.log.1; unlink other");
+    }
+  });
+
   it("gives shareowner the configured IDs", async () => {
     assert.equal((await stack.samba("id", "-u", "shareowner")).stdout.trim(), "1234");
     assert.equal((await stack.samba("id", "-g", "shareowner")).stdout.trim(), "100");

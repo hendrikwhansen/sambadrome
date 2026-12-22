@@ -83,6 +83,7 @@ describe("smbctl user-add", () => {
     ["an empty password", "\n"],
     ["no password at all", ""],
     ["a password with a tab", "ab\tc\n"],
+    ["a password with a NUL byte", "ab\0cdefgh\n"],
     ["a password of 255 bytes", `${"x".repeat(255)}\n`],
   ];
   for (const [what, input] of badPasswords) {
@@ -211,5 +212,64 @@ describe("smbctl user-del", () => {
     assert.equal(result.code, 0, result.stderr);
     assert.equal(await hasSambaUser("tv"), false);
     assert.equal(await hasLinuxUser("tv"), false);
+  });
+});
+
+// awk reads these names as numbers: "nan" and "inf" are then not equal to themselves, and "10" is
+// equal to "010".
+describe("smbctl with user names that look like numbers", () => {
+  const names = ["Nan", "inf", "10", "010"];
+  const login = async (name: string, password: string): Promise<boolean> =>
+    (await stack.smb("Numbers", `${name}%${password}`, "ls")).code === 0;
+  const run = async (command: string, name: string, stdin = ""): Promise<void> => {
+    const result = await stack.smbctl(stdin, command, name);
+    assert.equal(result.code, 0, `${command} ${name}: ${result.stderr}`);
+  };
+
+  before(async () => {
+    const list = names.join(" ");
+    const share = `[Numbers]\n   path = /shares/data\n   valid users = ${list}\n   write list = ${list}\n`;
+    const applied = await stack.smbctl(`${renderSmbConf(emptyConfig())}\n${share}`, "apply");
+    assert.equal(applied.code, 0, applied.stderr);
+  });
+
+  it("creates each of them and changes the password", async () => {
+    for (const name of names) await run("user-add", name, "secret1\n");
+    for (const name of names) {
+      await run("user-passwd", name, `secret-${name}\n`);
+      await run("user-disable", name);
+      await run("user-enable", name);
+      assert.equal(await login(name, `secret-${name}`), true, name);
+    }
+  });
+
+  it("disconnects only the clients of the named user", async () => {
+    const ten = await stack.connect("Numbers", "10%secret-10");
+    const other = await stack.connect("Numbers", "010%secret-010");
+    const nan = await stack.connect("Numbers", "Nan%secret-Nan");
+    try {
+      await run("user-disconnect", "10");
+      assert.equal(await ten.canWrite("data"), false);
+      assert.equal(await other.canWrite("data"), true);
+      assert.equal(await nan.canWrite("data"), true);
+      await run("user-disconnect", "Nan");
+      assert.equal(await nan.canWrite("data"), false);
+    } finally {
+      ten.close();
+      other.close();
+      nan.close();
+    }
+  });
+
+  it("keeps them through sync-users and deletes them", async () => {
+    const state = names.map((name) => `${name} enabled\n`).join("");
+    const synced = await stack.smbctl(state, "sync-users");
+    assert.equal(synced.code, 0, synced.stderr);
+    for (const name of names) {
+      assert.equal(await login(name, `secret-${name}`), true, name);
+      await run("user-del", name);
+      assert.equal(await hasLinuxUser(name), false, name);
+      assert.equal(await hasSambaUser(name), false, name);
+    }
   });
 });

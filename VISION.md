@@ -372,7 +372,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   └── smoke-test.sh            # checks a built image
 ├── docs/
 │   ├── design/                  # the approved design of the web UI
-│   └── epics/                   # one file per epic
+│   ├── epics/                   # one file per epic
+│   └── security.md              # what runs as root, and the accepted risks
 ├── tasks/                       # task files planned from the epics
 ├── LICENSE
 ├── README.md
@@ -433,6 +434,7 @@ Sambadrome serves plain HTTP. The LAN port in `compose.example.yaml` is the defa
   - **Logged:** every change to users, shares and access that reached Samba, also one that was rolled back, and login, failed login, logout, setup, a wrong setup token, a changed or refused admin password and `reset-admin`. Not logged: changes refused before Samba, and attempts refused by the rate limit or before the password or token was compared.
   - **Rotation:** at `AUDIT_LOG_MAX_MB` (default 10) the file becomes `audit.log.1`, and one old file is kept. The web UI and the CLI write under a lock in `/run/sambadrome` (`audit.lock`), so lines are never mixed or cut.
   - **Never written:** passwords, password hashes, setup tokens, session IDs and CSRF tokens. If an entry cannot be written, the action stays done, the failure goes to the container's log and a warning is shown.
+- **Accepted risks:** what runs as root and which risks remain are written down in [docs/security.md](docs/security.md).
 - **Vulnerability reports:** handled privately via GitHub's security advisories, as described in `SECURITY.md`.
 
 ## Deployment

@@ -53,25 +53,30 @@ mkdir -p /var/lib/samba/private /data/config /shares
 chmod 0755 /var/lib/samba
 chmod 0700 /var/lib/samba/private
 
+# True for a file that init-samba may give an owner and a mode: a regular file with one name. A link,
+# symbolic or hard, could point to a file elsewhere.
+own_file() {
+  [ -f "$1" ] && [ ! -L "$1" ] || return 1
+  [ "$(stat -c %h "$1")" = 1 ] && return 0
+  echo "sambadrome: warning: $1 has more than one name (a hard link), so its owner and permissions are not changed" >&2
+  return 1
+}
+
 # webui owns the configuration, and PGID can read it on the host. Links are never followed.
 chown -h "webui:$PGID" /data/config || true
 # As the group PGID: without the capability FSETID, the kernel drops the setgid bit when the caller
 # is not in the group of the folder.
 s6-applyuidgid -g "$PGID" chmod 2750 /data/config || true
-if [ -f /data/config/config.json ] && [ ! -L /data/config/config.json ]; then
-  chown -h "webui:$PGID" /data/config/config.json || true
-  chmod 0640 /data/config/config.json || true
-fi
 # The audit log is readable for PGID like config.json.
-for file in /data/config/audit.log /data/config/audit.log.1; do
-  if [ -f "$file" ] && [ ! -L "$file" ]; then
+for file in /data/config/config.json /data/config/audit.log /data/config/audit.log.1; do
+  if own_file "$file"; then
     chown -h "webui:$PGID" "$file" || true
     chmod 0640 "$file" || true
   fi
 done
 # PGID must not read these two: with them, anyone could make a login for the web UI.
 for file in /data/config/admin.json /data/config/session.key; do
-  if [ -f "$file" ] && [ ! -L "$file" ]; then
+  if own_file "$file"; then
     chown -h "webui:$PGID" "$file" || true
     chmod 0600 "$file" || true
   fi

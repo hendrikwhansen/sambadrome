@@ -42,10 +42,12 @@ check_name() {
 
 # Prints "none", "smb" (created by smbctl) or "other" for an account name.
 # Samba ignores case in user names, so a name that only differs in case is "other".
+# Names are compared as text (the "" does that): awk would otherwise read names such as "10" and
+# "nan" as numbers, where "10" equals "010" and "nan" does not equal itself.
 account_type() {
   awk -F: -v name="$1" -v gid="$SMB_GID" '
-    $1 == name && $4 == gid { type = "smb" }
-    !($1 == name && $4 == gid) && tolower($1) == tolower(name) { other = 1 }
+    $1 "" == name "" && $4 == gid { type = "smb" }
+    !($1 "" == name "" && $4 == gid) && tolower($1) == tolower(name) { other = 1 }
     END { print other ? "other" : type ? type : "none" }
   ' /etc/passwd
 }
@@ -132,7 +134,8 @@ check_candidate() {
     !share { bad("setting outside a share") }
     /^   path = \/shares\/[^\/]/ {
       value = substr($0, 11)
-      if (path++ || value ~ /[%"\\:*?<>|]/ || value ~ /\/$|\/\/|\/\.\.?(\/|$)/) bad("invalid path")
+      # Samba drops spaces at the end of a line, so ".. " would be read as "..".
+      if (path++ || value ~ /[%"\\:*?<>|]/ || value ~ / $|\/$|\/\/|\/\.\.?(\/|$)/) bad("invalid path")
       print value
       next
     }
@@ -197,10 +200,10 @@ create_account() {
 
 # Reads the password from the first line on stdin. It is never written anywhere but to smbpasswd.
 read_password() {
-  password=""
-  IFS= read -r password || [ -n "$password" ] || fail "no password on stdin" 2
+  # The shell cannot hold a NUL byte and would drop it, so it is turned into one that is refused.
+  password="$(head -n 1 | tr '\000' '\001')"
   case "$password" in
-    '') fail "the password is empty" 2 ;;
+    '') fail "no password on stdin" 2 ;;
     *[[:cntrl:]]*) fail "the password contains control characters" 2 ;;
   esac
   [ "$(printf '%s' "$password" | wc -c)" -le 254 ] || fail "the password is too long" 2
@@ -272,7 +275,8 @@ user_disable() {
 disconnect_user() {
   smbd_running || return 0
   sessions="$(smbstatus -p -u "$1" 2>/dev/null)" || return 1
-  pids="$(printf '%s\n' "$sessions" | awk -v name="$1" '$1 ~ /^[0-9]+$/ && $2 == name { print $1 }' | sort -u)"
+  pids="$(printf '%s\n' "$sessions" | awk -v name="$1" '$1 ~ /^[0-9]+$/ && $2 "" == name "" { print $1 }' | sort -u)"
+  # $pids is split on purpose: awk only printed numbers.
   for pid in $pids; do
     smbcontrol "$pid" shutdown >/dev/null 2>&1 || true # it may have ended by itself
   done
