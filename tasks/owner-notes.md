@@ -6,6 +6,31 @@ Scope (current run): 07.* in tasks/, in support of the epic docs/epics/07-harden
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
+## Summary (epic 07)
+
+All nine planned tasks of epic 07 are done and pushed to `main`. The orchestrator added 07.10, because the first image scan in CI failed.
+
+- 07.1 Replace sudo with a root service: done, 0a82f8a
+- 07.2 Drop capabilities: done, 130bc8a
+- 07.3 Clean shutdown: done, a831ddf
+- 07.4 Health check: done, d01e071
+- 07.5 Review the root scripts: done, 5f8afed (2 review rounds)
+- 07.6 Difficult values in the code: done, fd2ec0a
+- 07.7 Difficult values in the container: done, 2001ab0
+- 07.8 Security checks in CI: done, 1a42eda
+- 07.9 Threat model and documents: done, af71c10 (2 review rounds)
+- 07.10 Upgrade the packages of the base image: done, 40394d4
+
+Open items for the owner:
+
+- **Anonymous SMB sessions (07.9, not fixed):** without a login, a client can list the user names and the visible shares, and read a hidden share whose name it guesses. Samba also never locks an account. Both are in docs/security.md under "What remains". The proposed fix for the first is `restrict anonymous = 2`, as a task before v1.0.
+- **Two spaces in a share path (07.5, not fixed):** Samba reads them as one, so a share for `a  b` serves the folder `a b`. Worth a task of its own.
+- **Accepted risks:** read the list in docs/security.md.
+- **What runs as root was changed** in 07.1 (the s6 service `smbctl` replaces `sudo`), 07.2 and 07.5 (`init-samba`), 07.4 (the health check script) and 07.5 (`smbctl`). The commit messages of 07.1, 07.2 and 07.5 call it out.
+- **CLAUDE.md** was changed in 07.9, after the owner approved the text in chat.
+- **CI:** passed for every push except 1a42eda (07.8) and af71c10 (07.9). The scan of 1a42eda failed on busybox. It passes again from 40394d4 (run 51116623362), which published `edge` for both architectures. The two items in epic 07 that waited for a run on GitHub are ticked; no pull request has run yet, only pushes.
+- **Seven open low findings:** 07.1 F1, 07.4 F1, 07.6 F1 and F2, 07.7 F1 and F2, 07.10 F1. They are under each task below.
+
 ## Task 09.12
 
 [note] 09.3 F1 needed no change: `git ls-files --eol src/views` shows `w/lf` for every template, and `.gitattributes` (`* text=auto eol=lf`) already enforces it, so no rule was added. Each new test was seen to fail with the thing it checks broken; for the Pico 404 that meant adding the file to `public/` and to the list in `src/routes/static.ts`, as only listed files are served.
@@ -251,7 +276,7 @@ Open items for the owner:
 | 07.7 | done | 2001ab0 | 1 |
 | 07.8 | done | 1a42eda | 1 |
 | 07.9 | done | af71c10 | 2 |
-| 07.10 | in progress | | |
+| 07.10 | done | 40394d4 | 1 |
 
 ## Orchestration
 

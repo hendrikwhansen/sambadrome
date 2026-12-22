@@ -106,10 +106,10 @@ Found in the code and by running the image of epic 09 (Samba 4.23.14, Docker 29.
 - [x] The decision on `sudo` versus a root process is made, implemented and described in VISION.md.
 - [x] `smbctl`, `init-samba` and `stage2-hook` are reviewed, and every finding is fixed or recorded as accepted.
 - [x] The input tests show that no field can add lines to `smb.conf` or reach a shell.
-- [ ] The integration test suite covers every success criterion in VISION.md that can be automated, and runs on every pull request. (Ticked after the first run on GitHub.)
+- [x] The integration test suite covers every success criterion in VISION.md that can be automated, and runs on every pull request.
 - [x] `HEALTHCHECK` reports unhealthy when `smbd` or the web UI stops, and healthy with `LAN_IP` set.
 - [x] The exit code after a plain `docker stop` is 0, or the reason why it is not is documented.
-- [ ] CI fails on severe known vulnerabilities in dependencies or the image, and on ShellCheck findings. (Ticked after the first run on GitHub.)
+- [x] CI fails on severe known vulnerabilities in dependencies or the image, and on ShellCheck findings.
 - [x] The Content Security Policy no longer allows `data:`.
 - [x] `docs/security.md` exists.
 
