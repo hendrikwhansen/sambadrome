@@ -262,7 +262,7 @@ Docker does not publish ports with `network_mode: host`, so Sambadrome keeps SMB
 
 `wsdd` also uses one random UDP port on `LAN_IP` for its own messages.
 
-The host's firewall now applies to these ports, unlike with published ports, which Docker lets past it. Open them for your network, for example with ufw and the network `192.168.1.0/24`:
+The host's firewall now applies to these ports, unlike with published ports, which Docker lets past it. Open them for your network before you switch from `compose.example.yaml`. Otherwise SMB and the web UI, which worked until then, can become unreachable. For example with ufw and the network `192.168.1.0/24`:
 
 ```sh
 sudo ufw allow from 192.168.1.0/24 to any port 445,5357,8445 proto tcp
@@ -292,6 +292,12 @@ Either stop the host's daemon, or leave that protocol out and let the host annou
 
 The log line `WARNING: No NSS support for mDNS detected` is harmless.
 
+### If Windows does not show the server
+
+- Set the network to "Private" in the Windows network settings. On a public network, Windows normally does not look for other computers.
+- Open `\\<name>` in File Explorer, with the name from the container's log. If that works, only the list under "Network" is missing the server, and SMB is fine.
+- Check that the host's firewall lets the ports above in.
+
 ### If the container stops
 
 With `LAN_IP`, the container stops at once, with an error in `docker logs sambadrome` that lists the addresses it does have, when `LAN_IP` does not exist in it. The reasons are:
@@ -312,6 +318,7 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 - The compose examples take away all of root's privileges except the few that are listed there, each with its reason (see [docs/security.md](docs/security.md#the-containers-privileges)). A `compose.yaml` from before keeps working. To get the same protection, copy `cap_drop`, `cap_add` and `security_opt` from the example and run `docker compose up -d`.
 - Stopping the container takes 1 to 3 seconds, and the exit code is then 0. Exit code 137 means that Docker killed it before it was done. If that happens on your server, give it more time with `stop_grace_period: 10s` in `compose.yaml`.
 - `docker ps` shows `healthy` when both Samba and the web UI answer, and `unhealthy` after three failed checks in a row, 30 seconds apart. `docker inspect -f '{{json .State.Health}}' sambadrome` shows which of them did not answer. Docker does not restart an unhealthy container by itself. The check says that the web UI answers, not that a login works.
+- When Sambadrome replaces another Samba server on the same address, Windows may still have the old login saved and be refused with "Access is denied". `cmdkey /list` shows the saved logins, and `cmdkey /delete:<server>` deletes the one for the server, with the address or name that you connect to. Windows then asks for the new login.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
 
 ## License
