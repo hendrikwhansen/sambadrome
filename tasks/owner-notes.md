@@ -200,8 +200,8 @@ Open items for the owner:
 | 06.7 | done | 293c8d4 | 1 |
 | 09.1 | done | 6461fc3 | 1 |
 | 09.2 | done | c086f83 | 1 |
-| 09.3 | in progress | | |
-| 09.4 | pending | | |
+| 09.3 | done | d71cfe6 | 1 |
+| 09.4 | in progress | | |
 | 09.5 | pending | | |
 | 09.6 | pending | | |
 | 09.7 | pending | | |
@@ -603,4 +603,9 @@ Open items for the owner:
 [review] Review 1: lint, typecheck, unit tests (641: 640 passed, 1 skipped on Windows), check:pages (5 pages judged, also with --mockup), image build, smoke test and integration tests (202 passed) pass; app.css equals the mockup CSS with exactly the changes of step 6; all acceptance criteria met. Two low findings: F1, three templates have CRLF in the working copy (normalized on commit); F2, no unit test pins that login, setup and closed use the new layout.
 [open low] F1: dashboard.eta, shares.eta and user.eta have CRLF in the working copy; normalized on commit (src/views/dashboard.eta, src/views/shares.eta, src/views/user.eta)
 [open low] F2: no unit test pins that login, setup and closed use the new layout, nor docker logs sambadrome on /setup (test/unit/views.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 09.4
+
+[note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages (also --mockup; 13 pages judged), image build, smoke test and integration tests (202 passed) pass. Left uncommitted.
 [note] Recorded, awaiting commit.

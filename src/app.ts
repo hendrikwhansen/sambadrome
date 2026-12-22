@@ -104,7 +104,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     (_request, body, done) => done(null, Object.fromEntries(new URLSearchParams(body as string))),
   );
 
-  addViews(app);
+  addViews(app, { serverName: options.settings.discovery?.name });
   await addSessions(app, {
     settings: options.settings,
     setup: options.setup,

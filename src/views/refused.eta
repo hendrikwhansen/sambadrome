@@ -1,3 +1,3 @@
-<% layout("./layout-pico", { title: "The request was refused" }) %>
+<% layout("./layout", { title: "The request was refused", narrow: true }) %>
 <p><%= it.status === 413 ? "The form is too large." : "The request could not be understood." %></p>
-<p><a href="/">Go to the start page</a></p>
+<p><a href="/" class="btn">Go to the start page</a></p>

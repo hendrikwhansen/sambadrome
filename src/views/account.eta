@@ -1,9 +1,9 @@
-<% layout("./layout-pico", { title: "Change password", narrow: true, error: it.error }) %>
-<p>Changing the administrator's password logs out all other browsers.</p>
-<form method="post" action="/account">
+<% layout("./layout", { title: "Change password", narrow: true, error: it.error }) %>
+<p class="muted">Changing the administrator's password logs out all other browsers.</p>
+<form method="post" action="/account" class="panel">
 <%~ include("./csrf", it) %>
-<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true }) %>
+<%~ include("./field", { name: "username", label: "User name", type: "text", value: "admin", autocomplete: "username", readonly: true, error: undefined }) %>
 <%~ include("./field", { name: "current", label: "Current password", type: "password", autocomplete: "current-password", error: it.errors?.current }) %>
 <%~ include("./new-password", it) %>
-<button type="submit">Change the password</button>
+<footer><a href="/" class="btn">Cancel</a><button type="submit" class="btn primary">Change the password</button></footer>
 </form>

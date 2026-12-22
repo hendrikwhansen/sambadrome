@@ -5,7 +5,7 @@ import { describeNotice } from "./samba/notices.ts";
 
 declare module "fastify" {
   interface FastifyReply {
-    /** Sends a page from src/views. The templates read the data, "csrf", "notice", "notices", "loggedIn" and "currentPage" from "it". */
+    /** Sends a page from src/views. The templates read the data, "csrf", "notice", "notices", "loggedIn", "currentPage" and "serverName" from "it". */
     page(view: string, data?: object): FastifyReply;
     /**
      * Sends a part of a page without layout, messages or CSRF token. It does not read or write the
@@ -15,7 +15,8 @@ declare module "fastify" {
   }
 }
 
-export function addViews(app: FastifyInstance): void {
+/** serverName: shown in the bar at the top, when network discovery is on. */
+export function addViews(app: FastifyInstance, options: { serverName?: string } = {}): void {
   const eta = new Eta({ views: join(import.meta.dirname, "views"), cache: true });
   app.decorateReply("page", function (this: FastifyReply, view, data = {}) {
     const { session } = this.request;
@@ -28,6 +29,7 @@ export function addViews(app: FastifyInstance): void {
       notices: notices.map((item) => ({ level: item.level, ...describeNotice(item) })),
       csrf: this.generateCsrf(),
       loggedIn: this.request.admin !== null,
+      serverName: options.serverName,
       // The address of the page, for the navigation. Not "path", which is a field of the form for a
       // new share: the data of the page wins over these.
       currentPage: this.request.url.split("?", 1)[0],

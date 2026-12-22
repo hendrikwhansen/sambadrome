@@ -48,6 +48,25 @@ describe("navigation", () => {
   });
 });
 
+describe("the bar at the top", () => {
+  it("names the server when network discovery is on, and marks the password page", async () => {
+    const env = { LAN_IP: "192.168.1.10", SERVER_NAME: "nas", DISCOVERY: "all" };
+    for (const [options, name] of [
+      [{ env }, true],
+      [{}, false],
+    ] as const) {
+      await withWeb(async ({ app }) => {
+        const browser = new Browser(app);
+        await browser.logIn();
+        const { body } = await browser.get("/account");
+        assert.equal(body.includes('<span class="server muted">nas</span>'), name);
+        assert.match(body, /<a href="\/account" aria-label="Change password" aria-current="page">/);
+        assert.match(body, /<form method="post" action="\/logout">/);
+      }, options);
+    }
+  });
+});
+
 describe("dashboard", () => {
   it("counts shares and users", async () => {
     await withWeb(async ({ app, store }) => {

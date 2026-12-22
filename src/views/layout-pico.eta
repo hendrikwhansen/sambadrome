@@ -17,10 +17,10 @@
 <ul><li><a href="/"><strong>Sambadrome</strong></a></li></ul>
 <% if (it.loggedIn) { %>
 <ul>
-<%~ include("./nav-link", { url: "/shares", text: "Shares", currentPage: it.currentPage }) %>
-<%~ include("./nav-link", { url: "/users", text: "Users", currentPage: it.currentPage }) %>
-<%~ include("./nav-link", { url: "/audit", text: "Audit log", currentPage: it.currentPage }) %>
-<%~ include("./nav-link", { url: "/account", text: "Change password", currentPage: it.currentPage }) %>
+<%~ include("./nav-link", { url: "/shares", text: "Shares", icon: undefined, currentPage: it.currentPage }) %>
+<%~ include("./nav-link", { url: "/users", text: "Users", icon: undefined, currentPage: it.currentPage }) %>
+<%~ include("./nav-link", { url: "/audit", text: "Audit log", icon: undefined, currentPage: it.currentPage }) %>
+<%~ include("./nav-link", { url: "/account", text: "Change password", icon: undefined, currentPage: it.currentPage }) %>
 <li>
 <form method="post" action="/logout">
 <%~ include("./csrf", it) %>

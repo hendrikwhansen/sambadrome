@@ -678,6 +678,46 @@ body.app {
 #messages:not(:has(*)) {
   position: absolute;
 }
+.bar nav {
+  margin-left: auto;
+}
+.bar .server {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar [aria-current] {
+  background: var(--raised);
+  color: var(--ink);
+}
+/* Not in the mockup: parts of a page in a column, and text in a panel. */
+.group {
+  display: grid;
+  gap: 20px;
+}
+.text {
+  display: grid;
+  gap: 10px;
+}
+.text ul {
+  padding-left: 20px;
+}
+.panel > .text {
+  padding: 14px 16px;
+}
+.panel > .text + .text,
+.panel > .text + .scroll {
+  border-top: 1px solid var(--line);
+}
+/* Only for screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .center .row {
   grid-template-columns: minmax(0, 1fr);
   gap: 5px;
@@ -783,5 +823,13 @@ body.app {
   }
   .stack td.end {
     margin-left: auto;
+  }
+}
+
+/* Not in the mockup: on a phone, a cell with data-label shows its column's name in front of it. */
+@media (max-width: 760px) {
+  .stack td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
   }
 }

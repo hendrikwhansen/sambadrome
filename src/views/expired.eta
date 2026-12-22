@@ -1,3 +1,3 @@
-<% layout("./layout-pico", { title: "The form has expired" }) %>
+<% layout("./layout", { title: "The form has expired", narrow: true }) %>
 <p>Open the page again, and fill in the form once more. Nothing was changed.</p>
-<p><a href="/">Go to the start page</a></p>
+<p><a href="/" class="btn">Go to the start page</a></p>

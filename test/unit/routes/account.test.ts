@@ -80,6 +80,7 @@ describe("change password", () => {
       const blocked = await browser.post("/account", form());
       assert.equal(blocked.status, 429);
       assert.match(blocked.body, /Too many wrong attempts/);
+      assert.doesNotMatch(blocked.body, /id="username-error"/);
       assert.equal((await browser.get("/")).status, 200);
 
       const other = new Browser(app);

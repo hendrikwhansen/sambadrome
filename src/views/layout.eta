@@ -1,8 +1,12 @@
 <%
 /*
- * The page with the new look (public/app.css). For now only for those who are not logged in: a
- * card in the middle with the logo, the heading, an optional "intro" below it, the messages and the
- * page. There is exactly one <main>, which htmx puts an error page into.
+ * The page with the new look (public/app.css). Logged in: the bar, the menu and the page. Not
+ * logged in: a card in the middle with the logo, the heading, an optional "intro" and the page.
+ * There is exactly one <main>, which htmx puts an error page into.
+ *
+ * The page gives "title" (also for the browser tab), and may give "heading" in place of the title,
+ * "back" ({ url, text }) for the link above the heading, "narrow", and the blocks "labels" (next to
+ * the heading) and "actions" (at the right of it).
  */
 %>
 <!doctype html>
@@ -16,6 +20,45 @@
 <link rel="stylesheet" href="/public/app.css">
 <script src="/public/htmx-2.0.11.min.js" defer></script>
 </head>
+<% if (it.loggedIn) { %>
+<body class="app shell">
+<header class="bar">
+<a href="/" class="brand"><%~ include("./icon", { icon: "logo" }) %>Sambadrome</a>
+<% if (it.serverName) { %><span class="slash" aria-hidden="true">/</span><span class="server muted"><%= it.serverName %></span><% } %>
+<nav aria-label="Account">
+<ul>
+<li><a href="/account" aria-label="Change password"<% if (it.currentPage === "/account") { %> aria-current="page"<% } %>><%~ include("./icon", { icon: "key" }) %><span>Password</span></a></li>
+<li>
+<form method="post" action="/logout">
+<%~ include("./csrf", it) %>
+<button type="submit"><%~ include("./icon", { icon: "out" }) %><span>Log out</span></button>
+</form>
+</li>
+</ul>
+</nav>
+</header>
+<nav class="menu" aria-label="Main">
+<ul>
+<%~ include("./nav-link", { url: "/", text: "Dashboard", icon: "home", currentPage: it.currentPage }) %>
+<%~ include("./nav-link", { url: "/shares", text: "Shares", icon: "folder", currentPage: it.currentPage }) %>
+<%~ include("./nav-link", { url: "/users", text: "Users", icon: "users", currentPage: it.currentPage }) %>
+<%~ include("./nav-link", { url: "/audit", text: "Audit log", icon: "log", currentPage: it.currentPage }) %>
+</ul>
+</nav>
+<main class="main<%= it.narrow ? " narrow" : "" %>">
+<div class="head">
+<div class="title">
+<% if (it.back) { %><a href="<%= it.back.url %>" class="back" aria-label="Back to <%= it.back.text %>"><%= it.back.text %></a><% } %>
+<h1><%= it.heading ?? it.title %></h1>
+<%~ block("labels") %>
+</div>
+<%~ block("actions") %>
+</div>
+<%~ include("./messages", it) %>
+<%~ it.body %>
+</main>
+</body>
+<% } else { %>
 <body class="app center">
 <main class="card">
 <div class="mark"><%~ include("./icon", { icon: "logo" }) %><div><h1><%= it.title %></h1><% if (it.intro) { %><p class="muted"><%= it.intro %></p><% } %></div></div>
@@ -23,4 +66,5 @@
 <%~ it.body %>
 </main>
 </body>
+<% } %>
 </html>

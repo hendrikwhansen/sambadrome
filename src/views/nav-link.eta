@@ -1,3 +1,8 @@
-<% /* "page" on the page itself, and "true" on the pages below it. */ %>
-<% const current = it.currentPage === it.url ? "page" : it.currentPage.startsWith(`${it.url}/`) ? "true" : undefined; %>
-<li><a href="<%= it.url %>"<% if (current) { %> aria-current="<%= current %>"<% } %>><%= it.text %></a></li>
+<%
+/*
+ * A link in the menu. "page" on the page itself, and "true" on the pages below it. With "icon" the
+ * text is next to the icon, as in layout.eta. Without it, as in layout-pico.eta.
+ */
+const current = it.currentPage === it.url ? "page" : it.currentPage.startsWith(`${it.url}/`) ? "true" : undefined;
+%>
+<li><a href="<%= it.url %>"<% if (current) { %> aria-current="<%= current %>"<% } %>><% if (it.icon) { %><%~ include("./icon", { icon: it.icon }) %><span><%= it.text %></span><% } else { %><%= it.text %><% } %></a></li>
