@@ -19,7 +19,7 @@ Make Sambadrome ready for other people to use and contribute to, and publish v1.
   - Push the tags `X.Y.Z`, `X.Y`, `X` and `latest` to GHCR.
   - Attach build provenance and an SBOM as attestations.
   - Create a GitHub Release with the notes from `CHANGELOG.md`.
-- **Scheduled rebuild:** a weekly rebuild of the newest release with updated Alpine packages. The image gets the same version tags with a new digest.
+- **Scheduled rebuild:** a weekly rebuild of the newest release with updated Alpine packages. The image gets the same version tags with a new digest. It includes the scan of the image from `ci.yml`, so that new vulnerabilities are found when nobody pushes code (decided in epic 07).
 - **Renovate or Dependabot** for npm packages, GitHub Actions and the base image.
 - **Documentation for users:**
   - `README.md` with what Sambadrome is, screenshots, a quick start, environment variables and volumes.

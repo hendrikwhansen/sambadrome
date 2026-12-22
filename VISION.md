@@ -273,7 +273,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | Running commands | `execFile` with argument lists, passwords via stdin | No shell, so no injection. Passwords never appear in the process list. |
 | Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient`, and a check of every page in an installed Chrome or Edge (`npm run check:pages`): width on a phone, contrast and forms without JavaScript | Tests the real Samba, not a mock. |
 | Lint/format | Biome | One tool for both, fast and without plugins. |
-| CI/CD | GitHub Actions: lint, test, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. Releases are built from git tags. |
+| CI/CD | GitHub Actions: lint, test, ShellCheck, `npm audit`, a scan of the image with Grype, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. The image scan fails on high and critical vulnerabilities that have a fix, before anything is published. Releases are built from git tags. |
 | Dependencies | Renovate or Dependabot | Keeps Node packages, GitHub Actions and the base image up to date. |
 
 ## Open source and distribution
@@ -326,6 +326,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── compose.example.yaml
 ├── compose.discovery.example.yaml   # host networking with network discovery
 ├── .env.example
+├── .grype.yaml                  # exceptions for the image scan in CI
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
 ├── .github/workflows/           # ci.yml, release.yml
 ├── rootfs/                      # copied into the image
@@ -369,7 +370,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── unit/
 │   ├── integration/
 │   ├── pages/                   # npm run check:pages: every page in a browser
-│   └── smoke-test.sh            # checks a built image
+│   ├── smoke-test.sh            # checks a built image
+│   └── shellcheck.sh            # ShellCheck on every shell script
 ├── docs/
 │   ├── design/                  # the approved design of the web UI
 │   ├── epics/                   # one file per epic

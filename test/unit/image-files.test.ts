@@ -39,7 +39,8 @@ test("Dockerfile uses the pinned Alpine base and Alpine's s6-overlay", () => {
   const froms = dockerfile.split("\n").filter((line) => line.startsWith("FROM"));
   assert.ok(froms.length >= 1);
   for (const from of froms) assert.match(from, /^FROM (--platform=\S+ )?alpine:3\.25( AS \w+)?$/);
-  assert.equal(froms.at(-1), "FROM alpine:3.25");
+  // CI builds this stage again every time, by its name.
+  assert.equal(froms.at(-1), "FROM alpine:3.25 AS image");
   assert.match(dockerfile, /apk add .*\bs6-overlay\b/);
   assert.ok(dockerfile.includes('ENTRYPOINT ["/init"]'));
 });

@@ -1,0 +1,9 @@
+# Exceptions for the scan of the image in CI (.github/workflows/ci.yml), which fails on high and
+# critical vulnerabilities that have a fix. Add one only when the fix cannot be used yet, with a
+# comment above it that says why, and remove it when the fix is in:
+#
+#   # <why the fix cannot be used yet, and what makes the risk acceptable>. <date>
+#   - vulnerability: CVE-2026-0000
+#     package:
+#       name: example
+ignore: []

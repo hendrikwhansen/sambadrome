@@ -1,7 +1,9 @@
 name: CI
 
-# Lints, typechecks and unit-tests the code and checks the pages in a browser,
-# then builds the image for linux/amd64 and linux/arm64 and smoke-tests both.
+# Lints, typechecks and unit-tests the code, checks the pages in a browser, runs
+# ShellCheck on the scripts and npm audit on the production dependencies, and
+# scans the amd64 image for known vulnerabilities before anything is published.
+# Then it builds the image for linux/amd64 and linux/arm64 and smoke-tests both.
 # The integration tests run against the amd64 image only, because a full run
 # under QEMU would be slow.
 # Pushes to main in the project's own repository also publish the edge and
@@ -44,6 +46,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run check:pages
+      - name: Known vulnerabilities in the production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: ShellCheck
+        run: sh test/shellcheck.sh
       - name: Upload the screenshots of the pages
         if: failure()
         uses: actions/upload-artifact@v7
@@ -51,9 +57,38 @@ jobs:
           name: pages
           path: test/pages/screenshots/
 
+  # A job of its own, without "packages: write": the scanner is a program from outside.
+  scan:
+    name: Scan the image for known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # The packages are always fetched again. From the cache, a fix from Alpine would never arrive.
+      # The job "image" takes this build from the cache, so what is scanned is what is published.
+      - name: Build linux/amd64
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: sambadrome:scan
+          no-cache-filters: image
+          cache-from: type=gha,scope=amd64
+          cache-to: type=gha,scope=amd64,mode=max
+      # Pinned to a commit (v7.4.3). Exceptions, with a reason, are in .grype.yaml.
+      - name: Scan with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          image: sambadrome:scan
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
+
   image:
     name: Build, smoke test and publish image
-    needs: check
+    needs: [check, scan]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -82,6 +117,7 @@ jobs:
         run: npm run test:integration
         env:
           SAMBADROME_IMAGE: sambadrome:ci-amd64
+      # Fetches the packages again, like the job scan does for amd64.
       - name: Build linux/arm64
         uses: docker/build-push-action@v7
         with:
@@ -89,6 +125,7 @@ jobs:
           platforms: linux/arm64
           load: true
           tags: sambadrome:ci-arm64
+          no-cache-filters: image
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,scope=arm64,mode=max
       - name: Smoke test linux/arm64

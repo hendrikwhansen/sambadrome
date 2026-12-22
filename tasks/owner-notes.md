@@ -248,8 +248,8 @@ Open items for the owner:
 | 07.4 | done | d01e071 | 1 |
 | 07.5 | done | 5f8afed | 2 |
 | 07.6 | done | fd2ec0a | 1 |
-| 07.7 | in progress | | |
-| 07.8 | pending | | |
+| 07.7 | done | 2001ab0 | 1 |
+| 07.8 | in progress | | |
 | 07.9 | pending | | |
 
 ## Orchestration
@@ -743,4 +743,10 @@ Open items for the owner:
 [note] Lint, typecheck, unit tests (768 passed, 1 skipped), image build, smoke test and integration tests (235 passed) pass. With `%` and `"` removed from the comment check in `smbctl`, the `apply` test failed; `smbctl` was then restored. Only test files changed; no security fault found.
 [open low] F1: the accounts are not checked after refused values in the web UI and on the command line, only in direct calls to `smbctl` (test/integration/input.test.ts)
 [open low] F2: the accepted risks do not name the folders and user lists that only a direct `smbctl apply` accepts (docs/security.md)
+[note] Recorded, awaiting commit.
+
+## Task 07.8
+
+[note] Done as planned. The image has never been scanned: the first Grype scan runs in CI after the push, and a finding with a fix stops the publishing of `edge`. Lint, typecheck, unit tests (768 passed, 1 skipped), check:pages, npm audit, ShellCheck (13 scripts), actionlint, image build, smoke test and integration tests pass. Left uncommitted.
+[note] "What is scanned is what is published" rests on the GitHub cache, as planned: if the entry for amd64 is evicted, or another run on `main` overwrites it between the jobs `scan` and `image`, the published layers can differ from the scanned ones.
 [note] Recorded, awaiting commit.

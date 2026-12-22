@@ -39,6 +39,7 @@ Do not add new dependencies without a good reason. Ask first.
 - `npm test`: unit tests.
 - `npm run check:pages`: opens every page of the web UI with made-up data in the installed Chrome or Edge (or the program in `CHROME_PATH`). It fails on a page wider than 375 pixels, on contrast below WCAG AA, on errors in the console, on links, buttons and fields that Tab does not reach or that show no focus, and on forms that do not work without JavaScript. The screenshots are in `test/pages/screenshots/`; `npm run check:pages -- --mockup` adds those of the approved design (`mockup-*.png`).
 - `npm run test:integration`: integration tests against `sambadrome:dev` (build it first), or the image in `SAMBADROME_IMAGE`.
+- `sh test/shellcheck.sh`: checks every shell script with ShellCheck (needs Docker).
 - `docker build -t sambadrome:dev .`: build the image.
 - `sh test/smoke-test.sh sambadrome:dev`: smoke-test the built image.
 

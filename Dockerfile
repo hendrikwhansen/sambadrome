@@ -8,7 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts \
  && find node_modules -path '*/prebuilds/*' -prune ! -name '*-musl' -exec rm -rf {} +
 
-FROM alpine:3.25
+FROM alpine:3.25 AS image
 
 LABEL org.opencontainers.image.title="Sambadrome" \
       org.opencontainers.image.description="Samba with a small web UI for managing SMB shares and users" \
