@@ -101,7 +101,23 @@ describe("the list of shares", () => {
   });
 });
 
+/** The "Options" group with its two labelled checkboxes, on the new and the edit form. */
+function assertOptions(body: string): void {
+  assert.match(body, /role="group" aria-labelledby="options-label"/);
+  assert.match(body, /id="options-label">Options<\/span>/);
+  assert.match(body, /<label for="hidden">Hidden<\/label>/);
+  assert.match(body, /<label for="readOnly">Read-only<\/label>/);
+}
+
 describe("a new share", () => {
+  it("has labelled options and can be cancelled", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/_new");
+      assertOptions(body);
+      assert.match(body, /<a href="\/shares" class="btn">Cancel<\/a>/);
+    });
+  });
+
   it("is created with the fields of the form", async () => {
     await start(async (browser, web) => {
       const page = await browser.get("/shares/_new");
@@ -294,6 +310,14 @@ describe("editing a share", () => {
       const { body } = await browser.get("/shares/Media/edit");
       assert.match(body, /name="hidden"[^>]* checked>/);
       assert.match(body, /name="readOnly"[^>]* checked>/);
+    });
+  });
+
+  it("has labelled options and can be cancelled", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/Data/edit");
+      assertOptions(body);
+      assert.match(body, /<a href="\/shares\/Data" class="btn">Cancel<\/a>/);
     });
   });
 

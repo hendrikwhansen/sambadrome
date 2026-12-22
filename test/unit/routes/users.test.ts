@@ -117,6 +117,7 @@ describe("a new user", () => {
       assert.match(body, /User &#39;bob&#39; was created\./);
       assert.doesNotMatch(body, /Warning/);
       assert.match(body, /<a href="\/users\/bob">bob<\/a>/);
+      assert.match(body, />bob<\/a><\/th><td>.*?<\/td><td data-label="Shares">None<\/td>/);
       assert.match(log(), /User 'bob' was created\./);
     });
   });
@@ -157,6 +158,13 @@ describe("a new user", () => {
       });
     });
   }
+
+  it("has a form that can be cancelled", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/users/_new");
+      assert.match(body, /<a href="\/users" class="btn">Cancel<\/a>/);
+    });
+  });
 
   it("is refused when the configuration has changed, until the page is loaded again", async () => {
     await start(async (browser, { service, store }) => {
@@ -259,6 +267,20 @@ describe("the page of a user", () => {
       assert.match(tv.body, /action="\/users\/tv\/enable"/);
       assert.match(tv.body, /Data<\/a><\/th><td data-label="Access">Read<\/td>/);
       assert.doesNotMatch(tv.body, /Media/);
+    });
+  });
+
+  it("says what disabling and deleting the user does", async () => {
+    await start(async (browser, { service }) => {
+      const alice = (await browser.get("/users/alice")).body;
+      assert.match(
+        alice,
+        /id="status-hint">Disabling the user closes the user&#39;s connections at once\. The password and the access to shares are kept\.<\/p>/,
+      );
+      assert.match(alice, />The user loses access to Data, Media\. No files are deleted\.<\/p>/);
+      await addUser(service, { name: "bob", password: SECRET });
+      const bob = (await browser.get("/users/bob")).body;
+      assert.match(bob, />The user has no access to any share\. No files are deleted\.<\/p>/);
     });
   });
 

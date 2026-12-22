@@ -58,8 +58,15 @@
 
   /** An element that can have the focus, with the text or name that tells it apart. */
   const focusName = (element) => {
-    const text = element.getAttribute("aria-label") ?? element.textContent.trim();
-    return `${nameOf(element)} "${(text || element.getAttribute("name") || "").slice(0, 30)}"`;
+    // The text of a select is every option on a line of its own, so it is named by its label.
+    const content =
+      element.localName === "select"
+        ? (element.labels[0] ?? element.selectedOptions[0])?.textContent
+        : element.textContent;
+    const text = element.getAttribute("aria-label") ?? content ?? "";
+    // Every problem is one line of output.
+    const name = text.replace(/\s+/g, " ").trim() || element.getAttribute("name") || "";
+    return `${nameOf(element)} "${name.slice(0, 30)}"`;
   };
 
   function textProblem(element, text, pseudo) {

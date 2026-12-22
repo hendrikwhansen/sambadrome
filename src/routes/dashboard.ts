@@ -14,7 +14,8 @@ type Discovery = { name: string; address: string | undefined; protocols: string 
 
 /**
  * The data for status.eta: Samba's status, the numbers of shares and users, and the server. A
- * status that cannot be read is a result, not an error. "loaded" is loaded when it is not given.
+ * status that cannot be read is a result, not an error. config.json is loaded when "loaded" is not
+ * given.
  */
 async function statusPart(
   request: FastifyRequest,

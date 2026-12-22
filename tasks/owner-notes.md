@@ -6,9 +6,15 @@ Scope (current run): 09.* in tasks/, in support of the epic docs/epics/09-ease-o
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md) and 06.* (docs/epics/06-network-discovery.md), all done.
 Branch: main
 
+## Task 09.12
+
+[note] 09.3 F1 needed no change: `git ls-files --eol src/views` shows `w/lf` for every template, and `.gitattributes` (`* text=auto eol=lf`) already enforces it, so no rule was added. Each new test was seen to fail with the thing it checks broken; for the Pico 404 that meant adding the file to `public/` and to the list in `src/routes/static.ts`, as only listed files are served.
+[review 1] Build, lint, typecheck, unit tests (647 passed, 1 skipped), check:pages (50 pages, 35 forms), smoke test and integration tests (202 passed) pass. All acceptance criteria met, and the new tests were seen to fail in a copy. No findings.
+[note] Recorded, awaiting commit.
+
 ## Summary (epic 09)
 
-All eleven tasks of epic 09 are done and pushed to `main`.
+Tasks 09.1 to 09.11 of epic 09 are done and pushed to `main`; 09.12 fixes their open low findings.
 
 - 09.1 Share folder field: done, 6461fc3
 - 09.2 Page check: done, c086f83
@@ -21,12 +27,13 @@ All eleven tasks of epic 09 are done and pushed to `main`.
 - 09.9 User page: done, 3406ab7
 - 09.10 Audit log: done, 0a6bddb (2 review rounds)
 - 09.11 Remove Pico and docs: done, 7fa970e
+- 09.12 Open low findings: done
 
 Open items for the owner:
 
 - **Not verified by eye:** the workers did not look at the screenshots from `check:pages`; the only visual check is that `check:pages` (also with `--mockup`) passes. Look at the pages in a browser.
 - **CI:** the epic 09 item for CI is unticked. The first push of this run (09.1) also pushed 214b0e9 and 390fc88, which were not on origin before.
-- **Open low findings (8):** 09.2 F1 and F2, 09.3 F1 and F2, 09.5 F1, 09.6 F1, 09.7 F1, 09.9 F1 and 09.11 F1. Most are missing unit-test assertions for new page text; details under the tasks below.
+- The nine open low findings (09.2 F1 and F2, 09.3 F1 and F2, 09.5 F1, 09.6 F1, 09.7 F1, 09.9 F1 and 09.11 F1) were fixed in 09.12.
 - **Deviation:** 09.8 wraps the read-only note on the share page in a `div.text` so the tag stays inline (recorded in the task file), after a medium review finding.
 - 09.10: after the fix in review round 2 (CSS and a class name) the worker did not rerun the integration tests and smoke test; review 2 reported build and tests passing.
 - `smbctl` and the sudoers rule were not reported changed in this epic. No assumptions, disagreements or rulings were recorded.
@@ -234,6 +241,7 @@ Open items for the owner:
 | 09.9 | done | 3406ab7 | 1 |
 | 09.10 | done | 0a6bddb | 2 |
 | 09.11 | done | 7fa970e | 1 |
+| 09.12 | in progress | | |
 
 ## Orchestration
 
@@ -258,6 +266,9 @@ Open items for the owner:
 
 - [note] Epic 06 run: there is still no git remote, so commits stay local and pushing is left to the owner.
 - [note] The owner asked for the open low findings of epic 06 to be fixed. The orchestrator wrote them up as task 06.7, as was done with 05.9.
+
+- [note] Epic 09 run: the remote exists, so each task was pushed to `main`.
+- [note] The owner asked for the open low findings of epic 09 to be fixed. The orchestrator wrote them up as task 09.12, as was done with 06.7.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -619,15 +630,15 @@ Open items for the owner:
 ## Task 09.2
 
 [note] The 413 form (larger than 16 KiB) loads fine in Chrome, so it was kept. check:pages runs in about 25 s; --all fails as expected (88 width, 1000+ focus problems), nothing about path-prefix and no 'Tab reaches nothing'. Tried the CSP, expect() and --mockup cases; all behave as the task says.
-[open low] F1: focusName uses a select's textContent, so problems about a select are split over several output lines (test/pages/in-page.js)
-[open low] F2: the second line of the rewritten top comment is about 105 characters, the rest wrap at about 80 (.github/workflows/ci.yml)
+[closed, fixed in 09.12] F1: focusName uses a select's textContent, so problems about a select are split over several output lines (test/pages/in-page.js)
+[closed, fixed in 09.12] F2: the second line of the rewritten top comment is about 105 characters, the rest wrap at about 80 (.github/workflows/ci.yml)
 [note] Recorded, awaiting commit.
 
 ## Task 09.3
 
 [review] Review 1: lint, typecheck, unit tests (641: 640 passed, 1 skipped on Windows), check:pages (5 pages judged, also with --mockup), image build, smoke test and integration tests (202 passed) pass; app.css equals the mockup CSS with exactly the changes of step 6; all acceptance criteria met. Two low findings: F1, three templates have CRLF in the working copy (normalized on commit); F2, no unit test pins that login, setup and closed use the new layout.
-[open low] F1: dashboard.eta, shares.eta and user.eta have CRLF in the working copy; normalized on commit (src/views/dashboard.eta, src/views/shares.eta, src/views/user.eta)
-[open low] F2: no unit test pins that login, setup and closed use the new layout, nor docker logs sambadrome on /setup (test/unit/views.test.ts)
+[closed, fixed in 09.12] F1: dashboard.eta, shares.eta and user.eta have CRLF in the working copy; normalized on commit (src/views/dashboard.eta, src/views/shares.eta, src/views/user.eta)
+[closed, fixed in 09.12] F2: no unit test pins that login, setup and closed use the new layout, nor docker logs sambadrome on /setup (test/unit/views.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 09.4
@@ -637,21 +648,21 @@ Open items for the owner:
 
 ## Task 09.5
 
-[open low] F1: the doc comment of statusPart says '"loaded" is loaded when it is not given', which repeats a word and does not say what is loaded (src/routes/dashboard.ts)
+[closed, fixed in 09.12] F1: the doc comment of statusPart says '"loaded" is loaded when it is not given', which repeats a word and does not say what is loaded (src/routes/dashboard.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 09.6
 
 [note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages (also --mockup; 22 pages judged), image build, smoke test and integration tests (202 passed) pass. shares.eta now has LF endings (it had CRLF). Left uncommitted.
 [review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup, smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (low) no test asserts "None" for a user without shares.
-[open low] F1: no test asserts "None" in the list of users for a user without shares (test/unit/routes/users.test.ts)
+[closed, fixed in 09.12] F1: no test asserts "None" in the list of users for a user without shares (test/unit/routes/users.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 09.7
 
 [note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (32 pages judged, 35 forms sent), image build, smoke test and integration tests (202 passed) pass. Left uncommitted.
 [review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (32 pages, 35 forms), smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (low) no test asserts the checkbox labels, the "Options" group or "Cancel" on the new-share, edit-share and new-user pages.
-[open low] F1: no unit test asserts `<label for>` on the checkboxes, the "Options" group or the Cancel link on the form pages (test/unit/routes/shares.test.ts, users.test.ts)
+[closed, fixed in 09.12] F1: no unit test asserts `<label for>` on the checkboxes, the "Options" group or the Cancel link on the form pages (test/unit/routes/shares.test.ts, users.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 09.8
@@ -665,7 +676,7 @@ Open items for the owner:
 
 [note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (45 pages judged, 35 forms sent), image build, smoke test and integration tests (202 passed) pass. Left uncommitted.
 [review 1] Build, lint, typecheck, unit tests (641 passed, 1 skipped), check:pages --mockup (45 pages, 35 forms), smoke test and integration tests (202 passed) pass. All acceptance criteria met. Open: F1 (low) the red panel's sentence and the enabled hint are not asserted by a unit test.
-[open low] F1: the red panel's sentence and the enabled hint on a user's page are not asserted by a unit test (test/unit/routes/users.test.ts)
+[closed, fixed in 09.12] F1: the red panel's sentence and the enabled hint on a user's page are not asserted by a unit test (test/unit/routes/users.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 09.10
@@ -674,5 +685,5 @@ Open items for the owner:
 
 ## Task 09.11
 
-[open low] F1: no unit test asserts that /public/pico-2.1.1.min.css gives 404 (test/unit/views.test.ts)
+[closed, fixed in 09.12] F1: no unit test asserts that /public/pico-2.1.1.min.css gives 404 (test/unit/views.test.ts)
 [note] Recorded, awaiting commit.

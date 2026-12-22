@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { ServiceError } from "../../src/errors.ts";
@@ -105,6 +106,44 @@ describe("pages", () => {
   });
 });
 
+describe("the pages without a menu", () => {
+  /** The card in the middle of the layout, with the app's stylesheet. */
+  function card(body: string): void {
+    assert.match(body, /<link rel="stylesheet" href="\/public\/app\.css">/);
+    assert.match(body, /<body class="app center">\s*<main class="card">/);
+  }
+
+  it("shows the login page as a card", async () => {
+    await withWeb(async ({ app }) => {
+      const page = await new Browser(app).get("/login");
+      assert.equal(page.status, 200);
+      card(page.body);
+    });
+  });
+
+  it("shows the setup page as a card, with where to find the token", async () => {
+    await withWeb(
+      async ({ app }) => {
+        const page = await new Browser(app).get("/setup");
+        assert.equal(page.status, 200);
+        card(page.body);
+        assert.match(page.body, /<code>docker logs sambadrome<\/code>/);
+      },
+      { password: null },
+    );
+  });
+
+  it("shows the closed page as a card", async () => {
+    await withWeb(async ({ app, dir }) => {
+      await writeFile(join(dir, "admin.json"), "{");
+      const page = await new Browser(app).get("/login");
+      assert.equal(page.status, 503);
+      assert.equal(title(page.body), "The admin password cannot be read - Sambadrome");
+      card(page.body);
+    });
+  });
+});
+
 describe("messages", () => {
   const change = (browser: Browser, ...notices: Notice[]) =>
     browser.get(`/change?data=${encodeURIComponent(JSON.stringify(notices))}`);
@@ -183,7 +222,13 @@ describe("static files", () => {
 
   it("serves nothing else", async () => {
     await start(async (browser) => {
-      for (const url of ["/public/", "/public/../package.json", "/public/app.css.map"]) {
+      for (const url of [
+        "/public/",
+        "/public/../package.json",
+        "/public/app.css.map",
+        // Pico CSS was removed, and must not come back.
+        "/public/pico-2.1.1.min.css",
+      ]) {
         const response = await browser.get(url);
         assert.equal(response.status, 404, url);
       }
