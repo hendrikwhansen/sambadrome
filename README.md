@@ -290,6 +290,7 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 - If `config.json` cannot be used, the container stops and says why in `docker logs sambadrome`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
 - The compose examples take away all of root's privileges except the few that are listed there, each with its reason. A `compose.yaml` from before keeps working. To get the same protection, copy `cap_drop`, `cap_add` and `security_opt` from the example and run `docker compose up -d`.
 - Stopping the container takes 1 to 3 seconds, and the exit code is then 0. Exit code 137 means that Docker killed it before it was done. If that happens on your server, give it more time with `stop_grace_period: 10s` in `compose.yaml`.
+- `docker ps` shows `healthy` when both Samba and the web UI answer, and `unhealthy` after three failed checks in a row, 30 seconds apart. `docker inspect -f '{{json .State.Health}}' sambadrome` shows which of them did not answer. Docker does not restart an unhealthy container by itself. The check says that the web UI answers, not that a login works.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
 
 ## License

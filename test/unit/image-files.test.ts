@@ -232,3 +232,16 @@ test("avahi runs from the discovery folder and announces only SMB", () => {
   assert.ok(init.includes("publish-addresses=no"));
   assert.ok(init.includes("allow-interfaces=$interface"));
 });
+
+test("the health check is made executable and asks for a file that is served", () => {
+  const script = read("rootfs/usr/local/bin/healthcheck");
+  assert.ok(script.startsWith("#!/bin/sh\n"));
+  assert.ok(script.includes("/public/logo.svg"));
+  assert.ok(existsSync(join(root, "public/logo.svg")));
+  assert.ok(dockerfile.includes("/usr/local/bin/healthcheck \\"));
+  assert.ok(
+    dockerfile.includes(
+      'HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 CMD ["/usr/local/bin/healthcheck"]',
+    ),
+  );
+});

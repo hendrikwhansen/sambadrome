@@ -50,6 +50,7 @@ RUN chmod -R a=rX,u+w /app \
       /usr/local/bin/smbctl \
       /usr/local/bin/sambadrome \
       /usr/local/bin/reset-admin \
+      /usr/local/bin/healthcheck \
  && find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 
 # Stop the container if a service or init step fails to start.
@@ -61,4 +62,6 @@ ENV S6_KILL_GRACETIME=1000
 ENV S6_STAGE2_HOOK=/etc/s6-overlay/scripts/stage2-hook
 
 EXPOSE 445 8080
+# Docker only shows the result. It does not restart an unhealthy container.
+HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 CMD ["/usr/local/bin/healthcheck"]
 ENTRYPOINT ["/init"]

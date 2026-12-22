@@ -244,8 +244,8 @@ Open items for the owner:
 | 09.12 | done | a539e4e | 1 |
 | 07.1 | done | 0a82f8a | 1 |
 | 07.2 | done | 130bc8a | 1 |
-| 07.3 | in progress | | |
-| 07.4 | pending | | |
+| 07.3 | done | a831ddf | 1 |
+| 07.4 | in progress | | |
 | 07.5 | pending | | |
 | 07.6 | pending | | |
 | 07.7 | pending | | |
@@ -715,4 +715,10 @@ Open items for the owner:
 ## Task 07.3
 
 [note] Done as planned. Plain `docker stop` gives exit code 0 (1.5 s idle, 2.5 s with a request that never ends). Lint, typecheck, unit tests (647 passed, 1 skipped), image build, smoke test and integration tests (209 passed) pass. Left uncommitted.
+[note] Recorded, awaiting commit.
+
+## Task 07.4
+
+[note] Done as planned; the script only adds a `port` variable. Lint, typecheck, unit tests (648 passed, 1 skipped), image build, ShellCheck, smoke test and integration tests (217 passed) pass; check:pages was not run, as no page changed. Left uncommitted.
+[open low] F1: The health check bullet says the web UI listens on 127.0.0.1 by default (it is 0.0.0.0; only the check asks 127.0.0.1), and "does smbd and the web UI answer?" should be "do" (VISION.md)
 [note] Recorded, awaiting commit.

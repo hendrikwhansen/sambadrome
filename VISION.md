@@ -135,6 +135,7 @@ flowchart LR
 
   `smbctl` only touches Linux accounts in the group `smbusers`, which it has created itself.
 - **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
+- **healthcheck** is the image's `HEALTHCHECK`, a shell script. It asks `smbd` with `smbcontrol smbd ping`, and asks the web UI for a static file on the address and port it listens on (`WEBUI_ADDRESS`, else `LAN_IP`, else `127.0.0.1`, and `WEBUI_PORT`), so it writes nothing to the log or the audit log and is not a login attempt. It says which of the two does not answer. It runs every 30 seconds, and the container is `unhealthy` after three failures in a row. Docker only shows the result and does not restart an unhealthy container. It does not check that a login works, or the discovery services.
 
 ### What a change means for connected clients
 
@@ -342,7 +343,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   └── usr/local/bin/
 │       ├── smbctl
 │       ├── sambadrome           # starts src/cli.ts as webui
-│       └── reset-admin          # short for sambadrome reset-admin
+│       ├── reset-admin          # short for sambadrome reset-admin
+│       └── healthcheck          # Docker's health check: does smbd and the web UI answer?
 ├── src/
 │   ├── server.ts                # starts the web server
 │   ├── app.ts                   # builds the web server

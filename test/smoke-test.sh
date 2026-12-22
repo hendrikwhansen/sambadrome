@@ -126,4 +126,8 @@ setuid="$(docker exec "$container" find / -xdev -perm /6000 -type f 2>&1)" || fa
 [ -z "$setuid" ] || fail "setuid or setgid programs in the image: $setuid"
 echo "ok: no setuid or setgid programs"
 
+# 12. the health check passes
+health="$(docker exec "$container" /usr/local/bin/healthcheck 2>&1)" || fail "the health check fails: $health"
+echo "ok: the health check passes"
+
 echo "Smoke test passed: $image"

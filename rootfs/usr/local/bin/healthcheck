@@ -1,0 +1,23 @@
+#!/bin/sh
+# Docker's health check (HEALTHCHECK in the Dockerfile): does smbd answer, and does the web UI?
+# It asks for a static file, which needs no login and is not written to the log.
+set -eu
+
+# The address the web UI listens on, chosen as in src/settings.ts.
+address="${WEBUI_ADDRESS:-${LAN_IP:-127.0.0.1}}"
+case "$address" in
+  0.0.0.0) address=127.0.0.1 ;;
+  ::) address="[::1]" ;;
+  *:*) address="[$address]" ;;
+esac
+port="${WEBUI_PORT:-8080}"
+
+if ! smbcontrol -t 5 smbd ping >/dev/null 2>&1; then
+  echo "smbd does not answer"
+  exit 1
+fi
+if ! wget -q -Y off -T 5 -O /dev/null "http://$address:$port/public/logo.svg"; then
+  echo "the web UI does not answer on $address, port $port"
+  exit 1
+fi
+echo "smbd and the web UI answer"
