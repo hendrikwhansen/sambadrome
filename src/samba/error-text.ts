@@ -1,23 +1,16 @@
 /*
- * The one place where the texts of smbctl, sudo, testparm and smbpasswd are turned into plain
+ * The one place where the texts of smbctl, s6-sudo, testparm and smbpasswd are turned into plain
  * messages, so that the web UI and the CLI say the same. Texts that no rule knows are shown as they
  * are. A message is written so that sentence() can end it: lower-case start, no final full stop.
  */
 
-const NO_PRIVILEGES =
-  'the web UI may not run smbctl as root, because the container runs with "no-new-privileges". Remove no-new-privileges from security_opt in compose.yaml and create the container again';
-
-const SUDO_REFUSED =
-  "sudo refused to run smbctl as root. The rule in /etc/sudoers.d/webui is missing or was changed. Use the image as it is published";
+const NOT_REACHED =
+  "the part of Sambadrome that runs as root (smbctl) did not answer. Restart the container. If that does not help, use the image as it is published";
 
 const RULES: readonly (readonly [RegExp, (match: RegExpExecArray) => string])[] = [
-  [/^sudo: .*no new privileges/im, () => NO_PRIVILEGES],
-  [/^sudo: /m, () => SUDO_REFUSED],
-  [/^must run as root$/m, () => SUDO_REFUSED],
-  [
-    /^smbctl failed \(ENOENT\)$/m,
-    () => "sudo or smbctl is missing in the container. Use the image as it is published",
-  ],
+  // From the programs that connect to the s6 service smbctl.
+  [/^s6-(sudo|sudoc|ipcclient): /m, () => NOT_REACHED],
+  [/^smbctl failed \(ENOENT\)$/m, () => NOT_REACHED],
   [
     /^testparm rejected smb\.conf: /m,
     () =>

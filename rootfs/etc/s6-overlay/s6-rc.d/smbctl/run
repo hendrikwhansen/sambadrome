@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs smbctl as root for the web UI, the command line and init-samba, which all run as webui. They
+# call "s6-sudo -e /run/sambadrome-smbctl/socket <arguments of smbctl>".
+# Only the user IDs in smbctl-access get in, and the only program that is ever started is smbctl.
+# s6-ipcserver writes a line to stdout when it is ready. s6 waits for that line on descriptor 3.
+rm -rf /run/sambadrome-smbctl
+install -d -o root -g webui -m 0750 /run/sambadrome-smbctl
+exec s6-ipcserver -1 -a 0666 -c 40 -C 40 /run/sambadrome-smbctl/socket \
+  s6-ipcserver-access -v 0 -E -l 0 -i /etc/sambadrome/smbctl-access \
+  s6-sudod -t 2000 /usr/local/bin/smbctl >&3 3>&-

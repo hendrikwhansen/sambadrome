@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { emptyConfig } from "../../src/config/schema.ts";
-import { Stack, startWithConfig } from "./harness.ts";
+import { SMBCTL_SOCKET, Stack, startWithConfig } from "./harness.ts";
 
 const stack = new Stack();
 
@@ -76,9 +76,15 @@ describe("startup with empty volumes", () => {
     assert.equal((await stack.samba("id", "-g", "shareowner")).stdout.trim(), "100");
   });
 
-  it("does not let webui run other commands as root", async () => {
-    const result = await stack.compose(["exec", "-T", "-u", "webui", "samba", "sudo", "-n", "id"]);
-    assert.notEqual(result.code, 0);
+  it("lets only webui reach smbctl, and runs nothing else as root for it", async () => {
+    assert.equal((await stack.smbctl("", "status")).code, 0);
+    assert.equal((await stack.smbctl("", "id")).code, 2);
+    for (const user of ["root", "wsdd", "shareowner"]) {
+      const command = ["s6-sudo", "-e", SMBCTL_SOCKET, "status"];
+      const result = await stack.compose(["exec", "-T", "-u", user, "samba", ...command]);
+      assert.equal(result.code, 111, user);
+      assert.equal(result.stdout, "", user);
+    }
   });
 });
 

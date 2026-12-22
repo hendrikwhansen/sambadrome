@@ -56,6 +56,9 @@ const runCommand: RunCommand = (file, args, stdin) =>
     child.stdin?.end(stdin);
   });
 
+/** The s6 service smbctl listens here. It runs smbctl as root, and only for the user webui. */
+const SOCKET = "/run/sambadrome-smbctl/socket";
+
 /** The only way to the parts of Sambadrome that need root. */
 export class Smbctl {
   readonly #run: RunCommand;
@@ -143,7 +146,7 @@ export class Smbctl {
 
   async #smbctl(args: readonly string[], stdin = ""): Promise<CommandResult> {
     try {
-      return await this.#run("sudo", ["-n", "/usr/local/bin/smbctl", ...args], stdin);
+      return await this.#run("s6-sudo", ["-e", SOCKET, ...args], stdin);
     } catch (error) {
       if (!(error instanceof SmbctlError)) throw error;
       const plain = plainError(error.message);

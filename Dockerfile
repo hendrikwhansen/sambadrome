@@ -17,7 +17,7 @@ LABEL org.opencontainers.image.title="Sambadrome" \
 
 # The Avahi package announces SSH and SFTP, which the image does not have.
 # s6-overlay comes from Alpine's package. It has no /command/execlineb, so s6 scripts use #!/bin/sh.
-RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay sudo tzdata wsdd avahi \
+RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay tzdata wsdd avahi \
  && rm /etc/avahi/services/ssh.service /etc/avahi/services/sftp-ssh.service
 
 # webui runs the Node.js code. smbusers holds the Linux accounts that smbctl creates for SMB users.
@@ -30,12 +30,16 @@ COPY package.json /app/
 COPY src/ /app/src/
 COPY public/ /app/public/
 COPY rootfs/ /
+# No program may give its caller the rights of its owner or group. (s6-overlay-suexec and
+# unix_chkpwd have such a bit. Both work without it, because they are only used by root.)
 RUN chmod -R a=rX,u+w /app \
  && chmod 0644 /etc/samba/smb.conf \
       /etc/avahi/services/smb.service \
       /etc/s6-overlay/s6-rc.d/*/type \
       /etc/s6-overlay/s6-rc.d/init-samba/up \
-      /etc/s6-overlay/s6-rc.d/*/dependencies.d/init-samba \
+      /etc/s6-overlay/s6-rc.d/*/dependencies.d/* \
+      /etc/s6-overlay/s6-rc.d/smbctl/notification-fd \
+      /etc/sambadrome/smbctl-access/uid/64000/allow \
       /etc/s6-overlay/discovery/*/type \
       /etc/s6-overlay/discovery/*/dependencies.d/init-samba \
       /etc/s6-overlay/user-bundles.d/user/contents.d/* \
@@ -46,7 +50,7 @@ RUN chmod -R a=rX,u+w /app \
       /usr/local/bin/smbctl \
       /usr/local/bin/sambadrome \
       /usr/local/bin/reset-admin \
- && chmod 0440 /etc/sudoers.d/webui
+ && find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 
 # Stop the container if a service or init step fails to start.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2

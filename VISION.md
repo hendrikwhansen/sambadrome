@@ -106,7 +106,7 @@ flowchart LR
         S6[s6-overlay] --> Web
         S6 --> SMBD[smbd]
         Web["webui (Node.js, unprivileged)"] -->|read/write| CFG[(config.json)]
-        Web -->|sudo, fixed arguments| CTL["smbctl (shell, root)"]
+        Web -->|Unix socket, fixed arguments| CTL["smbctl (shell, root)"]
         CTL -->|useradd, smbpasswd, testparm,<br/>smbcontrol reload-config| SMBD
         CTL --> CONF[/etc/samba/smb.conf/]
         SMBD --> CONF
@@ -119,9 +119,9 @@ flowchart LR
 
 ### Components
 
-- **s6-overlay** starts and supervises `smbd` and `webui`, and runs an init step before the two services start. When discovery is on, it also starts `wsdd` and `avahi-daemon`. With discovery off they are left out completely, with no supervisor process either: the stage 2 hook (`stage2-hook`) only adds the services that `DISCOVERY` asks for.
+- **s6-overlay** starts and supervises `smbd` and `webui`, and runs an init step before the two services start. It also supervises the service `smbctl`, which the init step needs. When discovery is on, it also starts `wsdd` and `avahi-daemon`. With discovery off they are left out completely, with no supervisor process either: the stage 2 hook (`stage2-hook`) only adds the services that `DISCOVERY` asks for.
 - **webui** (Node.js) handles HTTP, login, validation and templates. It writes `config.json`, generates a candidate `smb.conf` and calls `smbctl`. It runs as the user `webui`.
-- **smbctl** is a small shell script with a few subcommands. It is the only thing `webui` may run with `sudo`:
+- **smbctl** is a small shell script with a few subcommands. It is the only program that runs as root for `webui`: the s6 service `smbctl` starts it for each call over the socket `/run/sambadrome-smbctl/socket`, and only for the user ID of `webui`. Its subcommands are:
   - `user-add <name>` – creates a Linux user without login and a Samba user. The password is read from stdin.
   - `user-passwd <name>` – password from stdin. Also works for a user whose Samba password is missing.
   - `user-enable|user-disable <name>`
@@ -150,10 +150,10 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 ### Example: creating a share
 
 1. The administrator fills in the form. `webui` validates it with zod.
-2. `webui` runs `sudo smbctl share-mkdir`, which creates the folder, or reports the owner and mode of one that exists. If `PUID`/`PGID` cannot use it, the UI shows a warning when the share has been created.
+2. `webui` runs `smbctl share-mkdir`, which creates the folder, or reports the owner and mode of one that exists. If `PUID`/`PGID` cannot use it, the UI shows a warning when the share has been created.
 3. `webui` writes the new `config.json` atomically (temporary file, then `rename`).
 4. `webui` generates the candidate `smb.conf` from `config.json`.
-5. `webui` sends it to `sudo smbctl apply` on stdin. The script checks it, runs `testparm`, installs the file and reloads the configuration.
+5. `webui` sends it to `smbctl apply` on stdin. The script checks it, runs `testparm`, installs the file and reloads the configuration.
 6. If step 5 fails, `config.json` is rolled back (with a new revision) and the error is shown in the UI. A folder created in step 2 stays.
 7. The action is written to the audit log.
 
@@ -163,9 +163,11 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 - `/users` and `/shares` are lists with a button to create a new one. Each user and each share has a page of its own with its details and actions.
 - Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. Everything works without JavaScript.
 - Access is changed on the page of the share, one user at a time, with a pair of buttons, Read and Read/write, and each click takes effect at once. htmx replaces only that part of the page.
-- An error that belongs to a field is shown next to it. Known errors from `smbctl`, `sudo`, `testparm` and `smbpasswd` are shown at the top of the page as a plain message that says what to do, with Samba's original text under "Details". Unknown errors are shown as they are. What was typed is kept, except passwords.
+- An error that belongs to a field is shown next to it. Known errors from `smbctl`, `s6-sudo`, `testparm` and `smbpasswd` are shown at the top of the page as a plain message that says what to do, with Samba's original text under "Details". Unknown errors are shown as they are. What was typed is kept, except passwords.
 
 ### At startup
+
+The service `smbctl` starts before `init-samba`, which needs it for steps 3 and 4.
 
 1. `init-samba` creates `shareowner` with `PUID`/`PGID` (default 1000) and the folders Samba needs, and sets the owner of `/data/config`.
 2. The settings are checked. With `LAN_IP`, the address must exist in the container. `init-samba` writes the checked address, the server name and Avahi's configuration to `/run/sambadrome-network`, where only root can change them.
@@ -266,7 +268,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | Validation | zod | One schema is used for both forms and `config.json`. |
 | Login | scrypt from `node:crypto`, `@fastify/secure-session`, `@fastify/csrf-protection`, `@fastify/rate-limit` | `@fastify/secure-session` is the only dependency with native code (libsodium, with finished builds for Alpine on both architectures). Protects against CSRF and brute force. |
 | Storage | JSON files with atomic writes, and an append-only audit log (JSON Lines, written under a lock and rotated by size) | One administrator and few objects, so a database is unnecessary. |
-| Root operations | `sudo` with a sudoers rule that only allows `/usr/local/bin/smbctl` | The web process runs without root. The interface is small and easy to review. |
+| Root operations | A small s6 service (`s6-ipcserver`, `s6-sudod`) that only runs `/usr/local/bin/smbctl`, and only for `webui` | The web process runs without root. The interface is small and easy to review, it needs no extra package, and it works with `no-new-privileges`, unlike `sudo`. |
 | Running commands | `execFile` with argument lists, passwords via stdin | No shell, so no injection. Passwords never appear in the process list. |
 | Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient`, and a check of every page in an installed Chrome or Edge (`npm run check:pages`): width on a phone, contrast and forms without JavaScript | Tests the real Samba, not a mock. |
 | Lint/format | Biome | One tool for both, fast and without plugins. |
@@ -330,12 +332,13 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── etc/avahi/services/      # smb.service: the only service Avahi announces
 │   ├── etc/s6-overlay/s6-rc.d/
 │   │   ├── init-samba/          # startup: sync-users + generate smb.conf
+│   │   ├── smbctl/          # runs smbctl as root for webui, over a Unix socket
 │   │   ├── smbd/
 │   │   └── webui/
 │   ├── etc/s6-overlay/discovery/   # wsdd and avahi: only added to s6 when DISCOVERY asks for them
 │   ├── etc/s6-overlay/user-bundles.d/user/contents.d/   # services started at boot
 │   ├── etc/s6-overlay/scripts/  # the init-samba script and stage2-hook
-│   ├── etc/sudoers.d/webui
+│   ├── etc/sambadrome/smbctl-access/   # the user ID that may call smbctl
 │   └── usr/local/bin/
 │       ├── smbctl
 │       ├── sambadrome           # starts src/cli.ts as webui

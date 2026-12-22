@@ -2,8 +2,8 @@
 
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
-Scope (current run): 09.* in tasks/, in support of the epic docs/epics/09-ease-of-use.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md) and 06.* (docs/epics/06-network-discovery.md), all done.
+Scope (current run): 07.* in tasks/, in support of the epic docs/epics/07-hardening.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
 ## Task 09.12
@@ -242,6 +242,15 @@ Open items for the owner:
 | 09.10 | done | 0a6bddb | 2 |
 | 09.11 | done | 7fa970e | 1 |
 | 09.12 | done | a539e4e | 1 |
+| 07.1 | in progress | | |
+| 07.2 | pending | | |
+| 07.3 | pending | | |
+| 07.4 | pending | | |
+| 07.5 | pending | | |
+| 07.6 | pending | | |
+| 07.7 | pending | | |
+| 07.8 | pending | | |
+| 07.9 | pending | | |
 
 ## Orchestration
 
@@ -269,6 +278,8 @@ Open items for the owner:
 
 - [note] Epic 09 run: the remote exists, so each task was pushed to `main`.
 - [note] The owner asked for the open low findings of epic 09 to be fixed. The orchestrator wrote them up as task 09.12, as was done with 06.7.
+
+- [note] Epic 07 run: the first push also pushes 54b0f7f (the plan for epic 07), which was not on origin before the run.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -686,4 +697,11 @@ Open items for the owner:
 ## Task 09.11
 
 [closed, fixed in 09.12] F1: no unit test asserts that /public/pico-2.1.1.min.css gives 404 (test/unit/views.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 07.1
+
+[note] Done as planned. Commit message must call out that root is now reached through the s6 service smbctl instead of sudo; in smbctl only the header comment changed. `git rm` was followed by unstaging, so the deletion of etc/sudoers.d/webui is unstaged. Lint, typecheck, unit tests (646 passed, 1 skipped), check:pages, image build, ShellCheck, smoke test and integration tests (202 passed) pass.
+[note] Also checked by hand with no-new-privileges: the container starts, and with the service stopped `sambadrome status` shows the new message with the s6-ipcclient text as detail. The stopped container `sd-071-check` was left behind (a safety check refused a command with a removal); `docker rm sd-071-check` removes it.
+[open low] F1: the comment on the line `smbctl/` in "Repository layout" does not line up with the others (VISION.md)
 [note] Recorded, awaiting commit.

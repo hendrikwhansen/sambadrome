@@ -51,7 +51,7 @@ Do not add new dependencies without a good reason. Ask first.
 ## Rules that must not be broken
 
 - **No shell with user input.** Always run commands with `execFile`/`spawn` and an argument list, never `exec` or `shell: true`. Passwords are passed via stdin, never as an argument.
-- **The web process runs without root.** Anything that needs root goes through `rootfs/usr/local/bin/smbctl` via `sudo`. Do not extend `smbctl` or the sudoers rule without calling it out clearly.
+- **The web process runs without root.** Anything that needs root goes through `rootfs/usr/local/bin/smbctl`, which the s6 service `smbctl` runs as root for the user `webui` only. Do not extend `smbctl` or change that service without calling it out clearly.
 - **Validate twice.** User and share names are validated in Node with zod and again in `smbctl`. Names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`, and reserved names are rejected.
 - **`config.json` is the source of truth.** `smb.conf` is always generated from it and never edited by hand. Every new `smb.conf` must pass `testparm -s` before it is used.
 - **Passwords are never stored** in `config.json`, logs, the audit log or git.

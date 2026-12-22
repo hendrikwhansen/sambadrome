@@ -41,6 +41,9 @@ export function runInImage(script: string, stdin = ""): Promise<Result> {
   return docker(["run", ...options, image, "-c", script], stdin);
 }
 
+/** Where the s6 service smbctl listens in the container. */
+export const SMBCTL_SOCKET = "/run/sambadrome-smbctl/socket";
+
 /** A running Sambadrome container and a client container, with volumes of their own. */
 export class Stack {
   readonly #args: readonly string[];
@@ -119,9 +122,9 @@ export class Stack {
     return this.compose(["exec", "-T", "samba", ...command], stdin);
   }
 
-  /** Runs smbctl the way the Node.js code does: as webui, through sudo. */
+  /** Runs smbctl the way the Node.js code does: as webui, through the s6 service smbctl. */
   smbctl(stdin: string, ...args: string[]): Promise<Result> {
-    const command = ["sudo", "-n", "/usr/local/bin/smbctl", ...args];
+    const command = ["s6-sudo", "-e", SMBCTL_SOCKET, ...args];
     return this.compose(["exec", "-T", "-u", "webui", "samba", ...command], stdin);
   }
 

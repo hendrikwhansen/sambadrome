@@ -19,11 +19,15 @@ function fake(stderr = ""): { run: RunCommand; calls: Call[] } {
   return { run, calls };
 }
 
-test("apply runs smbctl through sudo with the text on stdin", async () => {
+test("apply runs smbctl through the s6 service with the text on stdin", async () => {
   const { run, calls } = fake();
   await new Smbctl(run).apply("[global]\n");
   assert.deepEqual(calls, [
-    { file: "sudo", args: ["-n", "/usr/local/bin/smbctl", "apply"], stdin: "[global]\n" },
+    {
+      file: "s6-sudo",
+      args: ["-e", "/run/sambadrome-smbctl/socket", "apply"],
+      stdin: "[global]\n",
+    },
   ]);
 });
 
@@ -35,7 +39,7 @@ test("syncUsers sends one line per user and returns the warnings", async () => {
   ] as User[];
   const warnings = await new Smbctl(run).syncUsers(users);
   assert.equal(calls[0]?.stdin, "alice enabled\ntv disabled\n");
-  assert.deepEqual(calls[0]?.args, ["-n", "/usr/local/bin/smbctl", "sync-users"]);
+  assert.deepEqual(calls[0]?.args, ["-e", "/run/sambadrome-smbctl/socket", "sync-users"]);
   assert.deepEqual(warnings, ["warning: one", "warning: two"]);
 });
 
@@ -83,7 +87,7 @@ test("userDisconnect still returns false for exit code 3", async () => {
   assert.equal(await new Smbctl(run).userDisconnect("alice"), false);
 });
 
-const PREFIX = ["-n", "/usr/local/bin/smbctl"];
+const PREFIX = ["-e", "/run/sambadrome-smbctl/socket"];
 
 test("the user commands call smbctl with the right arguments", async () => {
   const { run, calls } = fake();
@@ -177,7 +181,7 @@ test("shareMkdir passes the folder as an argument", async () => {
     return { stdout: "created 1:1 755 ok\n", stderr: "" };
   };
   await new Smbctl(run).shareMkdir("data");
-  assert.deepEqual(calls[0]?.args, ["-n", "/usr/local/bin/smbctl", "share-mkdir", "data"]);
+  assert.deepEqual(calls[0]?.args, ["-e", "/run/sambadrome-smbctl/socket", "share-mkdir", "data"]);
 });
 
 test("shareDisconnect returns false for exit code 3 and rejects for 1", async () => {
@@ -190,7 +194,12 @@ test("shareDisconnect returns false for exit code 3 and rejects for 1", async ()
   await assert.rejects(new Smbctl(failing(1)).shareDisconnect("Data"), SmbctlError);
   const { run, calls } = fake();
   assert.equal(await new Smbctl(run).shareDisconnect("Data"), true);
-  assert.deepEqual(calls[0]?.args, ["-n", "/usr/local/bin/smbctl", "share-disconnect", "Data"]);
+  assert.deepEqual(calls[0]?.args, [
+    "-e",
+    "/run/sambadrome-smbctl/socket",
+    "share-disconnect",
+    "Data",
+  ]);
 });
 
 test("status calls smbctl status and returns stdout, or undefined for exit code 4", async () => {
@@ -201,8 +210,8 @@ test("status calls smbctl status and returns stdout, or undefined for exit code 
   };
   assert.equal(await new Smbctl(run).status(), "{}");
   assert.deepEqual(calls[0], {
-    file: "sudo",
-    args: ["-n", "/usr/local/bin/smbctl", "status"],
+    file: "s6-sudo",
+    args: ["-e", "/run/sambadrome-smbctl/socket", "status"],
     stdin: "",
   });
   const failing =

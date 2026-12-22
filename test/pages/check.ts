@@ -386,7 +386,11 @@ async function trouble(visitor: Visitor, web: TestWeb): Promise<void> {
   await logIn(visitor);
   service.fail("status", 4, "smbd is not running");
   await visitor.page("/", "dashboard-stopped");
-  service.fail("status", 1, `sudo: a password is required ${"and more text ".repeat(20)}`);
+  service.fail(
+    "status",
+    1,
+    `s6-ipcclient: fatal: unable to connect to /run/sambadrome-smbctl/socket: Connection refused ${"and more text ".repeat(20)}`,
+  );
   await visitor.page("/", "dashboard-unreadable");
 
   const refused = { name: "New", path: "../new" };

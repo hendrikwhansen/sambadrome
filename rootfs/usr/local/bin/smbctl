@@ -1,5 +1,6 @@
 #!/bin/sh
-# The only program the unprivileged web process may run as root (see /etc/sudoers.d/webui).
+# The only program that runs as root for the unprivileged web process. The s6 service smbctl starts
+# it, and only for the user webui (see /etc/s6-overlay/s6-rc.d/smbctl/run).
 # It trusts nothing it is given: every argument and every line on stdin is checked here,
 # also when the caller has already done so.
 #

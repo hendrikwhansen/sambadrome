@@ -40,7 +40,7 @@ test("Dockerfile uses the pinned Alpine base and Alpine's s6-overlay", () => {
   assert.ok(froms.length >= 1);
   for (const from of froms) assert.match(from, /^FROM (--platform=\S+ )?alpine:3\.25( AS \w+)?$/);
   assert.equal(froms.at(-1), "FROM alpine:3.25");
-  assert.match(dockerfile, /apk add .*\bs6-overlay\b.*\bsudo\b/);
+  assert.match(dockerfile, /apk add .*\bs6-overlay\b/);
   assert.ok(dockerfile.includes('ENTRYPOINT ["/init"]'));
 });
 
@@ -58,11 +58,35 @@ test("s6 scripts use /bin/sh", () => {
   assert.equal(read("rootfs/etc/s6-overlay/s6-rc.d/smbd/type").trim(), "longrun");
 });
 
-test("sudo lets webui run only smbctl as root", () => {
-  assert.equal(
-    read("rootfs/etc/sudoers.d/webui"),
-    "webui ALL=(root) NOPASSWD: /usr/local/bin/smbctl\n",
+test("only webui can reach smbctl as root, and nothing else runs as root for it", () => {
+  const dir = "rootfs/etc/s6-overlay/s6-rc.d/smbctl";
+  const run = read(`${dir}/run`);
+  assert.ok(run.startsWith("#!/bin/sh\n"));
+  assert.ok(
+    run.endsWith(`
+install -d -o root -g webui -m 0750 /run/sambadrome-smbctl
+exec s6-ipcserver -1 -a 0666 -c 40 -C 40 /run/sambadrome-smbctl/socket \\
+  s6-ipcserver-access -v 0 -E -l 0 -i /etc/sambadrome/smbctl-access \\
+  s6-sudod -t 2000 /usr/local/bin/smbctl >&3 3>&-
+`),
   );
+  assert.equal(read(`${dir}/type`), "longrun\n");
+  assert.equal(read(`${dir}/notification-fd`), "3\n");
+  assert.equal(read("rootfs/etc/s6-overlay/s6-rc.d/init-samba/dependencies.d/smbctl"), "");
+  const access = join(root, "rootfs/etc/sambadrome/smbctl-access");
+  const files = readdirSync(access, { recursive: true, encoding: "utf8" });
+  assert.deepEqual(files.map((file) => file.replaceAll("\\", "/")).sort(), [
+    "uid",
+    "uid/64000",
+    "uid/64000/allow",
+  ]);
+  assert.match(dockerfile, /adduser .* -u 64000 .* webui/);
+});
+
+test("the image has no sudo and no setuid programs", () => {
+  assert.doesNotMatch(dockerfile, /\bsudo\b/);
+  assert.ok(!existsSync(join(root, "rootfs/etc/sudoers.d")));
+  assert.ok(dockerfile.includes("&& find / -xdev -perm /6000 -type f -exec chmod a-s {} +"));
 });
 
 test("init-samba is a oneshot that runs its script", () => {

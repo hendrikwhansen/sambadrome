@@ -288,23 +288,26 @@ describe("status", () => {
 
   it("shows a status that cannot be read, with the original text", async () => {
     await withWeb(async ({ app, service, log }) => {
-      service.fail("status", 1, "sudo: a password is required");
+      service.fail("status", 1, "s6-ipcclient: fatal: Connection refused");
       const browser = new Browser(app);
       await browser.logIn();
       for (const url of ["/", "/status"]) {
         const page = await browser.get(url, HX);
         assert.equal(page.status, 200);
         assert.match(page.body, /Samba's status could not be read\./);
-        assert.match(page.body, /Sudo refused to run smbctl as root\./);
         assert.match(
           page.body,
-          /<details id="status-detail-[0-9a-f]{12}" hx-preserve>[\s\S]*sudo: a password is required/,
+          /The part of Sambadrome that runs as root \(smbctl\) did not answer\./,
+        );
+        assert.match(
+          page.body,
+          /<details id="status-detail-[0-9a-f]{12}" hx-preserve>[\s\S]*s6-ipcclient: fatal: Connection refused/,
         );
         assert.equal(figure(page.body, "shares"), "0");
         assert.equal(figure(page.body, "users"), "0");
         assert.match(page.body, /<span class="tag warn dot">Unknown<\/span>/);
       }
-      assert.match(log(), /sudo: a password is required/);
+      assert.match(log(), /s6-ipcclient: fatal: Connection refused/);
     });
   });
 
@@ -314,11 +317,11 @@ describe("status", () => {
       await browser.logIn();
       const idOf = async (): Promise<string | undefined> =>
         /<details id="([^"]+)" hx-preserve>/.exec((await browser.get("/status", HX)).body)?.[1];
-      service.fail("status", 1, "sudo: a password is required");
+      service.fail("status", 1, "s6-ipcclient: fatal: Connection refused");
       const first = await idOf();
       assert.ok(first);
       assert.equal(await idOf(), first);
-      service.fail("status", 1, "sudo: a different text");
+      service.fail("status", 1, "s6-ipcclient: fatal: Permission denied");
       const second = await idOf();
       assert.ok(second);
       assert.notEqual(second, first);

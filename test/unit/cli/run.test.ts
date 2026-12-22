@@ -546,17 +546,25 @@ test("status fails with 1 when smbd is not running", () =>
     async (ctx) => ctx.fail("status", 4, "smbd is not running"),
   ));
 
-test("status passes on a plain error from sudo", () =>
+test("status passes on a plain error when smbctl cannot be reached", () =>
   cli(
     ["status"],
     ({ code, stderr }) => {
       assert.equal(code, 1);
-      assert.match(stderr.join("\n"), /^error: sudo refused to run smbctl as root\. /);
+      assert.match(
+        stderr.join("\n"),
+        /^error: the part of Sambadrome that runs as root \(smbctl\) did not answer\. /,
+      );
       assert.doesNotMatch(stderr.join("\n"), /smbd is not running/);
     },
     undefined,
     undefined,
-    async (ctx) => ctx.fail("status", 1, "sudo: a password is required"),
+    async (ctx) =>
+      ctx.fail(
+        "status",
+        1,
+        "s6-ipcclient: fatal: unable to connect to /run/sambadrome-smbctl/socket: Connection refused",
+      ),
   ));
 
 test("status takes no arguments", () =>

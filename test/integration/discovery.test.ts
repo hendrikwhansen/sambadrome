@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { LanStack, waitFor } from "./harness.ts";
 
-const SERVICES = ["s6-linux-init-shutdownd", "s6rc-fdholder", "s6rc-oneshot-runner"];
+// These always run.
+const SERVICES = ["s6-linux-init-shutdownd", "s6rc-fdholder", "s6rc-oneshot-runner", "smbctl"];
 
 async function services(stack: LanStack): Promise<string[]> {
   const list = (await stack.samba("ls", "/run/service")).stdout.split("\n").filter(Boolean);

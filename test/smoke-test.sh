@@ -118,4 +118,9 @@ docker exec "$container" ls /run/service | grep -q avahi &&
 docker exec "$container" avahi-daemon --version >/dev/null 2>&1 || fail "avahi does not start in the image"
 echo "ok: discovery is off by default, and its daemons are in the image"
 
+# 11. no program can give its caller the rights of its owner or group
+setuid="$(docker exec "$container" find / -xdev -perm /6000 -type f 2>&1)" || fail "could not search for setuid programs: $setuid"
+[ -z "$setuid" ] || fail "setuid or setgid programs in the image: $setuid"
+echo "ok: no setuid or setgid programs"
+
 echo "Smoke test passed: $image"
