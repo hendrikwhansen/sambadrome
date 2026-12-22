@@ -289,6 +289,7 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 - `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart sambadrome` after you have edited it by hand. Do not edit `smb.conf`.
 - If `config.json` cannot be used, the container stops and says why in `docker logs sambadrome`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
 - The compose examples take away all of root's privileges except the few that are listed there, each with its reason. A `compose.yaml` from before keeps working. To get the same protection, copy `cap_drop`, `cap_add` and `security_opt` from the example and run `docker compose up -d`.
+- Stopping the container takes 1 to 3 seconds, and the exit code is then 0. Exit code 137 means that Docker killed it before it was done. If that happens on your server, give it more time with `stop_grace_period: 10s` in `compose.yaml`.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
 
 ## License

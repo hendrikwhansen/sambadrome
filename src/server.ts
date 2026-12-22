@@ -28,7 +28,11 @@ try {
   await check();
   setInterval(check, 1000).unref();
   // Lets requests finish before the container stops.
-  process.once("SIGTERM", () => app.close());
+  process.once("SIGTERM", () => {
+    app.close();
+    // A request that never ends must not keep the container from stopping.
+    setTimeout(() => app.server.closeAllConnections(), 1000).unref();
+  });
 } catch (error) {
   console.error(`sambadrome: error: the web UI cannot start: ${messageOf(error)}`);
   process.exit(1);

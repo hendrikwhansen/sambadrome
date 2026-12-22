@@ -243,8 +243,8 @@ Open items for the owner:
 | 09.11 | done | 7fa970e | 1 |
 | 09.12 | done | a539e4e | 1 |
 | 07.1 | done | 0a82f8a | 1 |
-| 07.2 | in progress | | |
-| 07.3 | pending | | |
+| 07.2 | done | 130bc8a | 1 |
+| 07.3 | in progress | | |
 | 07.4 | pending | | |
 | 07.5 | pending | | |
 | 07.6 | pending | | |
@@ -710,4 +710,9 @@ Open items for the owner:
 ## Task 07.2
 
 [note] Done as planned. The commit message must call out that init-samba, which runs as root, is changed (chmod on /data/config now runs with the group PGID). Lint, typecheck, unit tests (646 passed, 1 skipped), image build, ShellCheck, smoke test and integration tests (208 passed) pass; check:pages was not run, as no page changed.
+[note] Recorded, awaiting commit.
+
+## Task 07.3
+
+[note] Done as planned. Plain `docker stop` gives exit code 0 (1.5 s idle, 2.5 s with a request that never ends). Lint, typecheck, unit tests (647 passed, 1 skipped), image build, smoke test and integration tests (209 passed) pass. Left uncommitted.
 [note] Recorded, awaiting commit.

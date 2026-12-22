@@ -53,6 +53,10 @@ test("Dockerfile has the OCI labels", () => {
   assert.ok(dockerfile.includes('org.opencontainers.image.licenses="MIT"'));
 });
 
+test("s6-overlay stops within the time Docker gives it", () => {
+  assert.ok(dockerfile.includes("ENV S6_KILL_GRACETIME=1000"));
+});
+
 test("s6 scripts use /bin/sh", () => {
   assert.ok(read("rootfs/etc/s6-overlay/s6-rc.d/smbd/run").startsWith("#!/bin/sh\n"));
   assert.equal(read("rootfs/etc/s6-overlay/s6-rc.d/smbd/type").trim(), "longrun");

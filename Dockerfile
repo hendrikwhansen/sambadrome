@@ -54,6 +54,9 @@ RUN chmod -R a=rX,u+w /app \
 
 # Stop the container if a service or init step fails to start.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2
+# How long s6-overlay waits after the services have stopped, in milliseconds. The default of 3000
+# takes longer than some Docker installations give a container to stop.
+ENV S6_KILL_GRACETIME=1000
 # Adds the services for network discovery when DISCOVERY is on.
 ENV S6_STAGE2_HOOK=/etc/s6-overlay/scripts/stage2-hook
 
