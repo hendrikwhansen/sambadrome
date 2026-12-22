@@ -249,8 +249,8 @@ Open items for the owner:
 | 07.5 | done | 5f8afed | 2 |
 | 07.6 | done | fd2ec0a | 1 |
 | 07.7 | done | 2001ab0 | 1 |
-| 07.8 | in progress | | |
-| 07.9 | pending | | |
+| 07.8 | done | 1a42eda | 1 |
+| 07.9 | in progress | | |
 
 ## Orchestration
 
@@ -281,6 +281,7 @@ Open items for the owner:
 
 - [note] Epic 07 run: the first push also pushes 54b0f7f (the plan for epic 07), which was not on origin before the run.
 - [note] Task 07.1 left a stopped test container, `sd-071-check`, after a safety check refused one of the worker's commands. It is left for the owner to remove: `docker rm sd-071-check`.
+- [note] CI passed for every push from 07.1 to 07.7. It failed for 07.8 (run 51107470959, commit 1a42eda): the first Grype scan found three high vulnerabilities with a fix in busybox, busybox-binsh and ssl_client 1.38.0-r9 (CVE-2026-124747, CVE-2026-38755, CVE-2026-38753; all fixed in 1.38.0-r13). The image was not built or published, so `edge` is still the image from 07.7. Not fixed yet.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -749,4 +750,11 @@ Open items for the owner:
 
 [note] Done as planned. The image has never been scanned: the first Grype scan runs in CI after the push, and a finding with a fix stops the publishing of `edge`. Lint, typecheck, unit tests (768 passed, 1 skipped), check:pages, npm audit, ShellCheck (13 scripts), actionlint, image build, smoke test and integration tests pass. Left uncommitted.
 [note] "What is scanned is what is published" rests on the GitHub cache, as planned: if the entry for amd64 is evicted, or another run on `main` overwrites it between the jobs `scan` and `image`, the published layers can differ from the scanned ones.
+[note] Recorded, awaiting commit.
+
+## Task 07.9
+
+[ruling] The owner approved the CLAUDE.md edit in chat, and the orchestrator made it with the text below. Finding F1 of review 1 is fixed by that; no other change to CLAUDE.md is needed.
+[disagreement] Security finding, not fixed (this task changes no code): an anonymous SMB session can list the visible shares (with comment and folder) and the user names, and reads a hidden share whose name it guesses (`restrict anonymous = 0`); Samba also never locks an account. Seen against `sambadrome:dev`. Both are written under "What remains" in docs/security.md. Worth a task before v1.0: `restrict anonymous = 2` in `[global]` (smb-conf.ts, smbctl, rootfs smb.conf, VISION.md), then update docs/security.md and VISION.md "Security".
+[ambiguity] CLAUDE.md is not changed: the worker's rules do not let a task given by another agent change it. To meet plan step 4, apply by hand. In "Status:", after "06 (network discovery)" add ", 07 (hardening)" (before "and 09"), and append the sentence: "The container runs without `sudo`, with only the capabilities in the compose examples and with `no-new-privileges`, and Docker shows its health." Under "Rules that must not be broken", append to "The web process runs without root.": "A change to what runs as root, or to the compose examples' privileges, updates [docs/security.md](docs/security.md) in the same change."
 [note] Recorded, awaiting commit.

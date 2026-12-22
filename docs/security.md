@@ -1,6 +1,99 @@
 # Security
 
-This document is for anyone who wants to use Sambadrome and know which risks remain: what in the container runs as root, and what has been reviewed and accepted as it is. How to report a vulnerability will be described in `SECURITY.md`, which comes with the first release.
+This document is for anyone who wants to decide whether Sambadrome is safe enough for them: what it protects, against whom, what it expects of the host, the network and a reverse proxy, what in the container runs as root, and which risks remain. How to report a vulnerability will be described in `SECURITY.md`, which comes with the first release.
+
+## What Sambadrome protects
+
+- **The files in the shares:** only the users that have been given access to a share can read or write it over SMB.
+- **The SMB passwords:** Samba keeps them as hashes on the volume `samba-state`. They are never in `config.json`, the logs or the audit log.
+- **The admin login:** whoever has it decides who reaches every share.
+- **The host:** a fault in Samba or in the web UI should not give more than the container has, which is kept small.
+
+Sambadrome is made for a trusted LAN, never for the internet.
+
+## Who it protects against
+
+### Another machine on the LAN
+
+**What it sees:** port 445 (SMB) and the port of the web UI, on the LAN address only. With `DISCOVERY` on, it also sees:
+
+| Port | What | What it tells |
+|---|---|---|
+| UDP 3702 and TCP 5357 | WS-Discovery (`wsd`, `all`) | That there is a server, its name and its LAN address. |
+| UDP 5353 | mDNS (`mdns`, `all`) | That the server has SMB, its name and its LAN address. Avahi's socket for this port is on every address of the host, but it only sends and answers on the LAN interface. |
+
+`wsdd` also uses one random UDP port on the LAN address. No shares or users are announced, but SMB itself tells more (see "What remains"). Discovery needs host networking: see [What host networking means](../README.md#what-host-networking-means).
+
+**What stops it:** there is no guest access to any share, SMB is at least version 2.1, a new installation can only be claimed with the setup token from the container's log, and wrong passwords in the web UI are limited (10 in 15 minutes from one address, 100 in total).
+
+**What remains:**
+
+- **Anyone who reaches port 445 can list the user names and the shares, without a password.** Samba accepts an anonymous session for this. It gets the name, comment and folder under `/shares` of every visible share, the user names, and details of an account such as when its password was last set. It also gets those of a hidden share whose name it guesses. It cannot open a share. Do not put anything secret in a name or a comment.
+- **SMB passwords can be guessed without limit.** The limit on wrong passwords is for the web UI only: Samba does not lock an account, and SMB logins are not in the audit log. Together with the user names above, this makes long passwords for SMB users important.
+- Without a reverse proxy, the admin password and the session cookie are sent unencrypted.
+- SMB encryption is not demanded, and neither is signing: it is up to the client.
+- Somebody can block new logins to the web UI for everyone for 15 minutes, with 100 wrong attempts from several addresses, and can do it again.
+
+### An SMB user
+
+**What stops them:** they only get the shares and the level (read, or read and write) that they were given. They cannot use the web UI, and their account has no login on the system.
+
+**What remains:**
+
+- Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas.
+- Two shares may use the same folder, or one inside the other. Access to one then also reaches those files.
+- They see the names of the other users and of the visible shares. A hidden share is not protected by being hidden, only by its list of users.
+
+### Someone who takes over the web process
+
+The web process is the part that reads what anyone on the LAN sends to the web UI.
+
+**What stops them:** it has no root and no capabilities, and cannot get new privileges. What needs root it can only do through the fixed subcommands of `smbctl`.
+
+**What remains:** it can still do much, also without `smbctl`. It can read files in the shares, change the configuration and the audit log, and see passwords that are typed into the web UI. See [A web process that has been taken over](#a-web-process-that-has-been-taken-over) under "Accepted risks". It can also open connections from the network the container is on. With host networking, that is the host's own network, with the services that only listen on the host itself.
+
+### Someone with access to Docker or the volumes
+
+Someone who can use Docker on the host is as powerful as root there. Sambadrome does not protect against that: they can run commands in the container, read the setup token in the log and reset the admin password.
+
+**What remains for you to protect:** `config` and `samba-state`, and every backup of them, must be kept from others. They hold the hash of the admin password, the key of the session cookies and the hashes of the SMB passwords. An SMB password hash is as good as the password for logging in over SMB. The files in `shares` can also be read by other accounts on the host, unless a folder above them keeps those accounts out.
+
+## What it expects
+
+- **The host** is kept up to date, and only the administrator can use Docker on it.
+- **The network:** `LAN_IP` is an address on a LAN whose devices you trust, and no port is ever opened to the internet. With host networking, the host's firewall applies to the ports.
+- **The reverse proxy:** the web UI is behind a proxy with TLS ([how to](../README.md#reverse-proxy-with-tls)), and `TRUSTED_PROXY` is set to that proxy alone, never to a network where others can connect.
+- **The image** is updated. Fixes for Samba come with a new image: pull it and create the container again. There is no scheduled rebuild yet, so a fix from Alpine only arrives when a new image is built.
+
+## The container's privileges
+
+The compose examples drop all capabilities and add back these:
+
+| Capability | What it is for | `compose.example.yaml` | `compose.discovery.example.yaml` |
+|---|---|---|---|
+| `CHOWN` | Give the configuration and new share folders their owner. | yes | yes |
+| `FOWNER` | Set permissions on files that belong to other users. | yes | yes |
+| `DAC_OVERRIDE` | Reach those files whatever their permissions are. | yes | yes |
+| `SETUID` | Run the web UI and other programs without root. | yes | yes |
+| `SETGID` | The same, for their group. | yes | yes |
+| `KILL` | Stop the programs that run without root. | yes | yes |
+| `NET_BIND_SERVICE` | Port 445 on the host's own network. Docker before 20.10 and some other container engines also need it with `compose.example.yaml`. | no | yes |
+| `SYS_CHROOT` | Avahi locks itself in a folder. Not needed with `DISCOVERY` `off` or `wsd`. | no | yes |
+
+- **`no-new-privileges`** is set in both examples: no program in the container can get more rights than the one that started it.
+- **The image has no setuid or setgid programs.**
+
+A `compose.yaml` without `cap_drop`, `cap_add` and `security_opt` still works, but has Docker's wider default.
+
+## Read-only root file system
+
+It is not supported in v1.0, because the container writes under `/etc` while it runs: `init-samba` writes `/etc/passwd`, `/etc/group`, `/etc/shadow` and `/etc/avahi/hosts`, `stage2-hook` writes under `/etc/s6-overlay`, and `smbctl` writes `/etc/samba/smb.conf` and adds and removes accounts. All shares, users and settings are on volumes, which are writable in any case.
+
+## How it is checked
+
+- Tests send difficult values (line breaks, `..`, quotes, shell characters, very long values and more) through every name and text field of the web UI, the command line, `config.json` and `smbctl`. A test fails if the code starts a command through a shell.
+- A test compares the privileges of the compose examples with those the tests run with, and checks the capabilities of the running processes.
+- CI runs `npm audit` on the production dependencies, scans the amd64 image with [Grype](https://github.com/anchore/grype) before anything is published, and runs ShellCheck on the shell scripts. The scan fails on high and critical vulnerabilities that have a fix. Exceptions, with a reason, are in [`.grype.yaml`](../.grype.yaml).
 
 ## What runs as root
 

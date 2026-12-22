@@ -107,7 +107,7 @@ flowchart LR
         S6 --> SMBD[smbd]
         Web["webui (Node.js, unprivileged)"] -->|read/write| CFG[(config.json)]
         Web -->|Unix socket, fixed arguments| CTL["smbctl (shell, root)"]
-        CTL -->|useradd, smbpasswd, testparm,<br/>smbcontrol reload-config| SMBD
+        CTL -->|adduser, smbpasswd, testparm,<br/>smbcontrol reload-config| SMBD
         CTL --> CONF[/etc/samba/smb.conf/]
         SMBD --> CONF
         SMBD --> PDB[(passdb.tdb)]
@@ -135,7 +135,7 @@ flowchart LR
 
   `smbctl` only touches Linux accounts in the group `smbusers`, which it has created itself.
 - **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
-- **healthcheck** is the image's `HEALTHCHECK`, a shell script. It asks `smbd` with `smbcontrol smbd ping`, and asks the web UI for a static file on the address and port it listens on (`WEBUI_ADDRESS`, else `LAN_IP`, else `127.0.0.1`, and `WEBUI_PORT`), so it writes nothing to the log or the audit log and is not a login attempt. It says which of the two does not answer. It runs every 30 seconds, and the container is `unhealthy` after three failures in a row. Docker only shows the result and does not restart an unhealthy container. It does not check that a login works, or the discovery services.
+- **healthcheck** is the image's `HEALTHCHECK`, a shell script. It asks `smbd` with `smbcontrol smbd ping`, and asks the web UI for a static file on the address and port it listens on (`WEBUI_ADDRESS`, else `LAN_IP`, and `WEBUI_PORT`; `127.0.0.1` when it listens on every address), so it writes nothing to the log or the audit log and is not a login attempt. It says which of the two does not answer. It runs every 30 seconds, and the container is `unhealthy` after three failures in a row. Docker only shows the result and does not restart an unhealthy container. It does not check that a login works, or the discovery services.
 
 ### What a change means for connected clients
 
@@ -326,15 +326,16 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── compose.example.yaml
 ├── compose.discovery.example.yaml   # host networking with network discovery
 ├── .env.example
+├── .gitattributes, .gitignore
 ├── .grype.yaml                  # exceptions for the image scan in CI
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
-├── .github/workflows/           # ci.yml, release.yml
+├── .github/workflows/           # ci.yml (release.yml comes with epic 08)
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # no shares; replaced at startup
 │   ├── etc/avahi/services/      # smb.service: the only service Avahi announces
 │   ├── etc/s6-overlay/s6-rc.d/
 │   │   ├── init-samba/          # startup: sync-users + generate smb.conf
-│   │   ├── smbctl/          # runs smbctl as root for webui, over a Unix socket
+│   │   ├── smbctl/              # runs smbctl as root for webui, over a Unix socket
 │   │   ├── smbd/
 │   │   └── webui/
 │   ├── etc/s6-overlay/discovery/   # wsdd and avahi: only added to s6 when DISCOVERY asks for them
@@ -370,13 +371,16 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 │   ├── unit/
 │   ├── integration/
 │   ├── pages/                   # npm run check:pages: every page in a browser
+│   ├── difficult-values.ts      # the values that the input tests send everywhere
+│   ├── form-fields.ts           # every field of every form, for those tests
 │   ├── smoke-test.sh            # checks a built image
 │   └── shellcheck.sh            # ShellCheck on every shell script
 ├── docs/
 │   ├── design/                  # the approved design of the web UI
 │   ├── epics/                   # one file per epic
-│   └── security.md              # what runs as root, and the accepted risks
+│   └── security.md              # threat model, what runs as root, and the accepted risks
 ├── tasks/                       # task files planned from the epics
+├── CLAUDE.md                    # rules for working on the code
 ├── LICENSE
 ├── README.md
 ├── THIRD_PARTY_NOTICES.md
@@ -424,19 +428,20 @@ Sambadrome serves plain HTTP. The LAN port in `compose.example.yaml` is the defa
 
 ## Security
 
+The threat model, what runs as root and the risks that remain are in [docs/security.md](docs/security.md).
+
 - **Network:** Bind port 445 and the web UI to the host's LAN address only. With published ports, Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. With host networking, Sambadrome does the binding itself (`LAN_IP`). Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
 - **Web UI access:** login, the first-run wizard with a setup token, sessions and password reset are described under [Authentication](#authentication).
 - **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks, `%`, `"` or `\`, which Samba would interpret. Share paths are restricted in the same way. This makes it impossible to inject lines into `smb.conf`.
 - **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
 - **Privileges:** the compose examples drop all of root's capabilities except the few that are needed (see [Deployment](#deployment)) and set `no-new-privileges`, and the web process has no capabilities at all.
-- **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers.
+- **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers. Samba still lets an anonymous session list the visible shares and the user names, and does not limit password guessing (see [docs/security.md](docs/security.md#another-machine-on-the-lan)).
 - **Host networking:** Docker no longer limits which interfaces the ports are on. With `LAN_IP`, Sambadrome binds `smbd` and the web UI to that address itself, and the host's firewall applies to the ports, unlike with published ports. `smbctl apply` demands the address that `init-samba` has checked, so the web UI cannot change the binding. `wsdd` runs as the user `wsdd`, and Avahi drops root by itself. Avahi's socket is on every address, but it only answers on the LAN interface (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
 - **Audit log:** who did what and when, but never passwords.
   - **Format:** JSON Lines in `/data/config/audit.log` (mode `0640`, owner and mode put back by `init-samba` at every start). Fields: `time` (UTC, ISO 8601), `actor` (`admin` or `cli`), `source` (`web` or `cli`), `address` (web only), `action`, `target`, `level`, `result`, `error` and `original` (Samba's own error text).
   - **Logged:** every change to users, shares and access that reached Samba, also one that was rolled back, and login, failed login, logout, setup, a wrong setup token, a changed or refused admin password and `reset-admin`. Not logged: changes refused before Samba, and attempts refused by the rate limit or before the password or token was compared.
   - **Rotation:** at `AUDIT_LOG_MAX_MB` (default 10) the file becomes `audit.log.1`, and one old file is kept. The web UI and the CLI write under a lock in `/run/sambadrome` (`audit.lock`), so lines are never mixed or cut.
   - **Never written:** passwords, password hashes, setup tokens, session IDs and CSRF tokens. If an entry cannot be written, the action stays done, the failure goes to the container's log and a warning is shown.
-- **Accepted risks:** what runs as root and which risks remain are written down in [docs/security.md](docs/security.md).
 - **Vulnerability reports:** handled privately via GitHub's security advisories, as described in `SECURITY.md`.
 
 ## Deployment

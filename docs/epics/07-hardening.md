@@ -44,17 +44,17 @@ Found in the code and by running the image of epic 09 (Samba 4.23.14, Docker 29.
 - Find the smallest set of capabilities for each of the two compose examples, starting from the table above. Settle the cases that are not tested: host networking, a restart with existing volumes, and shares with other owners.
 - `compose.example.yaml` and `compose.discovery.example.yaml` get `cap_drop: [ALL]` and the needed `cap_add`, with a comment that says what each one is for. The same in VISION.md ("Deployment") and the README, also in its reverse proxy examples.
 - The integration tests run with the same settings as the examples, and a test fails when the two differ.
-- Find out what a read-only root filesystem needs, and document it if it is chosen (see the questions).
+- A read-only root filesystem is not supported in v1.0, because the container writes under `/etc` while it runs. `docs/security.md` says so.
 
 ### The privilege boundary
 
-- Review `smbctl`, `init-samba`, `stage2-hook` and the sudoers rule as a whole. Findings are fixed here, or recorded in `docs/security.md` as accepted, with the reason.
-- Decide whether `sudo` stays, and carry out the decision. The alternative is a small root service under s6 that runs `smbctl` for `webui` over a Unix socket. `s6-ipcserver` is already in the image and may do the job without new dependencies. Such a service must:
-  - be ready before `init-samba` runs `startup.ts`, or startup must call `smbctl` in another way,
-  - only accept `webui`, and only pass on the fixed subcommands of `smbctl`,
-  - keep passwords on stdin, and pass back stdout, stderr and the exit code (3 and 4 have a meaning),
-  - also work for the CLI, which runs as `webui` with `docker exec`.
-- If `sudo` goes, so do the package, the sudoers rule and the messages about `sudo` in `src/samba/error-text.ts`. The compose examples then get `no-new-privileges`. CLAUDE.md, VISION.md and `THIRD_PARTY_NOTICES.md` are updated where they mention `sudo`.
+- Review `smbctl`, `init-samba`, `stage2-hook` and the way `webui` reaches `smbctl` as a whole. Findings are fixed here, or recorded in `docs/security.md` as accepted, with the reason.
+- `sudo` is replaced by a small root service under s6 that runs `smbctl` for `webui` over a Unix socket, with `s6-ipcserver` and `s6-sudod`, which were already in the image. The service:
+  - is ready before `init-samba` runs `startup.ts`,
+  - only accepts `webui`, and only passes on the subcommands of `smbctl`,
+  - keeps passwords on stdin, and passes back stdout, stderr and the exit code (3 and 4 have a meaning),
+  - also works for the CLI, which runs as `webui` with `docker exec`.
+- With `sudo` went the package, the sudoers rule and the messages about `sudo` in `src/samba/error-text.ts`. The compose examples have `no-new-privileges`.
 
 ### Input tests
 
@@ -102,27 +102,27 @@ Found in the code and by running the image of epic 09 (Samba 4.23.14, Docker 29.
 
 ## Done when
 
-- [ ] Both compose examples run with `cap_drop: [ALL]` and only the necessary `cap_add`, and the integration tests pass with those settings.
-- [ ] The decision on `sudo` versus a root process is made, implemented and described in VISION.md.
-- [ ] `smbctl`, `init-samba` and `stage2-hook` are reviewed, and every finding is fixed or recorded as accepted.
-- [ ] The input tests show that no field can add lines to `smb.conf` or reach a shell.
-- [ ] The integration test suite covers every success criterion in VISION.md that can be automated, and runs on every pull request.
-- [ ] `HEALTHCHECK` reports unhealthy when `smbd` or the web UI stops, and healthy with `LAN_IP` set.
-- [ ] The exit code after a plain `docker stop` is 0, or the reason why it is not is documented.
-- [ ] CI fails on severe known vulnerabilities in dependencies or the image, and on ShellCheck findings.
-- [ ] The Content Security Policy no longer allows `data:`.
-- [ ] `docs/security.md` exists.
+- [x] Both compose examples run with `cap_drop: [ALL]` and only the necessary `cap_add`, and the integration tests pass with those settings.
+- [x] The decision on `sudo` versus a root process is made, implemented and described in VISION.md.
+- [x] `smbctl`, `init-samba` and `stage2-hook` are reviewed, and every finding is fixed or recorded as accepted.
+- [x] The input tests show that no field can add lines to `smb.conf` or reach a shell.
+- [ ] The integration test suite covers every success criterion in VISION.md that can be automated, and runs on every pull request. (Ticked after the first run on GitHub.)
+- [x] `HEALTHCHECK` reports unhealthy when `smbd` or the web UI stops, and healthy with `LAN_IP` set.
+- [x] The exit code after a plain `docker stop` is 0, or the reason why it is not is documented.
+- [ ] CI fails on severe known vulnerabilities in dependencies or the image, and on ShellCheck findings. (Ticked after the first run on GitHub.)
+- [x] The Content Security Policy no longer allows `data:`.
+- [x] `docs/security.md` exists.
 
 ## Questions to settle when planning
 
-- Keep `sudo`, or replace it with a root process behind a Unix socket, so the container can run with `no-new-privileges`? (Recommendation: replace it, if the change to `smbctl` stays small. Try it in a prototype first, because startup also depends on it.)
-- Should a read-only root filesystem be the documented default, only an option, or left out of v1.0? (Recommendation: leave it out. Accounts and `smb.conf` are written under `/etc` while the container runs, so it needs a larger change than the rest of this epic.)
-- Which image scanner (for example Trivy or Grype), and at which severity should CI fail? (Recommendation: Trivy, failing on high and critical findings that have a fix. Otherwise the build can stop on something nobody can repair.)
-- Should the image scan also run on a schedule, or does that wait for the weekly rebuild in epic 08? (Recommendation: wait.)
+- `sudo`: settled, replaced by a root service behind a Unix socket, and both compose examples have `no-new-privileges`.
+- A read-only root filesystem: settled, left out of v1.0. Accounts and `smb.conf` are written under `/etc` while the container runs, so it needs a larger change than the rest of this epic.
+- The image scanner: settled, Grype, failing on high and critical findings that have a fix. Otherwise the build can stop on something nobody can repair.
+- A scheduled scan: settled, it waits for the weekly rebuild in epic 08.
 
 ## References
 
 - VISION.md: "Principles", "Architecture", "Security", "Deployment", "Success criteria".
-- CLAUDE.md: "Rules that must not be broken". A change to `smbctl` or the sudoers rule must be called out clearly.
+- CLAUDE.md: "Rules that must not be broken". A change to `smbctl` or to the service that runs it must be called out clearly.
 - Epic 01: the shutdown and s6-overlay. `tasks/01-overview.md` has the measurements of the exit code.
 - Epic 06: host networking, `LAN_IP` and the discovery services.

@@ -10,7 +10,7 @@ Work in progress. Users, shares and access are managed in the web UI or on the c
 
 - [VISION.md](VISION.md): goals, architecture and data model.
 - [docs/epics](docs/epics/README.md): the plan, split into epics.
-- [docs/security.md](docs/security.md): what runs as root, and the risks that are accepted.
+- [docs/security.md](docs/security.md): what Sambadrome protects and against whom, what it expects of the host and the network, and the risks that remain.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party software in the image.
 
 ## Development
@@ -290,7 +290,7 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 - A share's name and folder cannot be changed. Delete the share and create it again: the files stay, and access must be granted again.
 - `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart sambadrome` after you have edited it by hand. Do not edit `smb.conf`.
 - If `config.json` cannot be used, the container stops and says why in `docker logs sambadrome`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
-- The compose examples take away all of root's privileges except the few that are listed there, each with its reason. A `compose.yaml` from before keeps working. To get the same protection, copy `cap_drop`, `cap_add` and `security_opt` from the example and run `docker compose up -d`.
+- The compose examples take away all of root's privileges except the few that are listed there, each with its reason (see [docs/security.md](docs/security.md#the-containers-privileges)). A `compose.yaml` from before keeps working. To get the same protection, copy `cap_drop`, `cap_add` and `security_opt` from the example and run `docker compose up -d`.
 - Stopping the container takes 1 to 3 seconds, and the exit code is then 0. Exit code 137 means that Docker killed it before it was done. If that happens on your server, give it more time with `stop_grace_period: 10s` in `compose.yaml`.
 - `docker ps` shows `healthy` when both Samba and the web UI answer, and `unhealthy` after three failed checks in a row, 30 seconds apart. `docker inspect -f '{{json .State.Health}}' sambadrome` shows which of them did not answer. Docker does not restart an unhealthy container by itself. The check says that the web UI answers, not that a login works.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
