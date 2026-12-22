@@ -14,7 +14,7 @@ Branch: main
 
 ## Summary (epic 09)
 
-Tasks 09.1 to 09.11 of epic 09 are done and pushed to `main`; 09.12 fixes their open low findings.
+All twelve tasks of epic 09 are done and pushed to `main`; 09.12 fixed the open low findings of 09.1-09.11.
 
 - 09.1 Share folder field: done, 6461fc3
 - 09.2 Page check: done, c086f83
@@ -27,7 +27,7 @@ Tasks 09.1 to 09.11 of epic 09 are done and pushed to `main`; 09.12 fixes their 
 - 09.9 User page: done, 3406ab7
 - 09.10 Audit log: done, 0a6bddb (2 review rounds)
 - 09.11 Remove Pico and docs: done, 7fa970e
-- 09.12 Open low findings: done
+- 09.12 Open low findings: done, a539e4e
 
 Open items for the owner:
 
@@ -241,7 +241,7 @@ Open items for the owner:
 | 09.9 | done | 3406ab7 | 1 |
 | 09.10 | done | 0a6bddb | 2 |
 | 09.11 | done | 7fa970e | 1 |
-| 09.12 | in progress | | |
+| 09.12 | done | a539e4e | 1 |
 
 ## Orchestration
 
