@@ -55,6 +55,15 @@ The image uses Node.js from Alpine's `nodejs` package in the pinned base image (
 
 `.github/workflows/ci.yml` runs the checks and builds and smoke-tests both architectures on every pull request and push. The checks include lint, type check, unit tests, the pages in a browser, ShellCheck on the shell scripts, `npm audit` of the production dependencies and a scan of the amd64 image with [Grype](https://github.com/anchore/grype), before anything is published. The image build upgrades the packages of the base image, so it gets the fixes that Alpine has for them. The build fails on high and critical vulnerabilities that have a fix (`npm audit` also fails on those without one). An exception for the image scan goes in `.grype.yaml`, with a reason. The integration tests run on amd64. Pushes to `main` publish `ghcr.io/hendrikwhansen/sambadrome:edge` and `:sha-<commit>`. `edge` is not for production use.
 
+`.github/workflows/release.yml` publishes a version when a git tag `vX.Y.Z` is pushed. Wait until CI has passed on the commit on `main`, then tag that commit:
+
+```sh
+git tag v1.2.3 <commit>
+git push origin v1.2.3
+```
+
+The image that CI tested and published as `:sha-<commit>` then also gets the tag `:1.2.3`. Nothing is built again. If the commit has no such image, the workflow fails and publishes nothing. Only the last commit of a push to `main` gets one. If CI was still running, run the failed job again on GitHub when CI has passed.
+
 ## Using it
 
 Copy `compose.example.yaml` to `compose.yaml` and `.env.example` to `.env`, set `LAN_IP` to the host's LAN address, and run:
@@ -72,6 +81,16 @@ Then, in the web UI:
 3. On the page of the share that opens, give `alice` read/write access.
 
 Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/Data` on macOS and Linux (use your own `LAN_IP`). The files are in `./shares/data`. Every change takes effect at once, without a restart.
+
+### Using a fixed version
+
+`edge` changes with every push to `main`. To stay on one version, replace `edge` with its number in the `image:` line of `compose.yaml`:
+
+```yaml
+image: ghcr.io/hendrikwhansen/sambadrome:0.6.0
+```
+
+Then run `docker compose up -d`. To move to another version, change the number and run the command again. A published version is never overwritten. Versions before 1.0 are for testing.
 
 ### The command line
 

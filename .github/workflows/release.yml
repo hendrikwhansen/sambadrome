@@ -1,0 +1,79 @@
+name: Release
+
+# Gives the image that ci.yml has built, tested and published as sha-<commit> a version tag.
+# Nothing is built here, so what is released is what was tested. Without that image (CI has not
+# passed on the commit, or it is not on main) nothing is published.
+# The tags X.Y, X and latest, attestations and GitHub Releases come with epic 10.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/hendrikwhansen/sambadrome
+
+jobs:
+  publish:
+    name: Publish the version
+    if: github.repository == 'hendrikwhansen/sambadrome'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Only reads from the registry.
+      - name: Find the tested image
+        id: tested
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          source="$IMAGE:sha-$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
+
+          # Only "not found" means that the version is free. Any other error stops the release.
+          if found="$(docker buildx imagetools inspect "$IMAGE:$version" 2>&1)"; then
+            echo "::error::$IMAGE:$version is already published, and a version is never overwritten."
+            exit 1
+          fi
+          case "$found" in
+            *": not found") ;;
+            *) echo "::error::Could not check whether $IMAGE:$version exists: $found"; exit 1 ;;
+          esac
+
+          if ! digest="$(docker buildx imagetools inspect "$source" --format '{{.Manifest.Digest}}')"; then
+            echo "::error::$source could not be read. If CI is still running on this commit, run this job again when it has passed."
+            exit 1
+          fi
+
+          # Both architectures, built from this commit: the tag only has the first 7 characters.
+          revisions="$(docker buildx imagetools inspect "$IMAGE@$digest" --format '{{range $platform, $image := .Image}}{{$platform}}={{index $image.Config.Labels "org.opencontainers.image.revision"}} {{end}}')"
+          if [ "$revisions" != "linux/amd64=$GITHUB_SHA linux/arm64=$GITHUB_SHA " ]; then
+            echo "::error::$source is not this commit for linux/amd64 and linux/arm64: $revisions"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Give it the version tag
+        env:
+          VERSION: ${{ steps.tested.outputs.version }}
+          DIGEST: ${{ steps.tested.outputs.digest }}
+        run: |
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"
+          published="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')"
+          if [ "$published" != "$DIGEST" ]; then
+            echo "::error::$IMAGE:$VERSION is $published, not the tested image $DIGEST."
+            exit 1
+          fi
+          echo "Published $IMAGE:$VERSION ($DIGEST)" >> "$GITHUB_STEP_SUMMARY"

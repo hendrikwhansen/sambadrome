@@ -2,8 +2,8 @@
 
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
-Scope (current run): 07.* in tasks/, in support of the epic docs/epics/07-hardening.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
+Scope (current run): 08.* in tasks/, in support of the epic docs/epics/08-publish-image.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
 ## Summary (epic 07)
@@ -283,6 +283,8 @@ Open items for the owner:
 | 07.10 | done | 40394d4 | 1 |
 | 07.11 | done | 3d7a088 | 1 |
 | 07.12 | done | ffeddb8 | 1 |
+| 08.1 | in progress |  |  |
+| 08.2 | pending |  |  |
 
 ## Orchestration
 
@@ -811,4 +813,8 @@ Open items for the owner:
 [note] No fault was found in `src/` or `rootfs/`; only tests and documents changed. Each new or stricter test was seen to fail: `share-mkdir` with another folder, `{ shell }` added to the call of `execFile`, and an image in which a refused `user add` first creates an account (both the web UI and the command line test failed).
 [review 1] Build, lint, typecheck, unit tests (769 passed, 1 skipped), smoke test and integration tests (241 passed) pass. All acceptance criteria met, and the new tests were seen to fail in a copy and a changed image. One low finding: F1 (VISION.md, why the health check is not logged).
 [closed, fixed by the orchestrator after 07.12] F1: the health check bullet gives the wrong reason why nothing is logged: static files are left out of the log, not pages without a login (VISION.md)
+[note] Recorded, awaiting commit.
+
+## Task 08.1
+
 [note] Recorded, awaiting commit.

@@ -274,7 +274,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 | Running commands | `execFile` with argument lists, passwords via stdin | No shell, so no injection. Passwords never appear in the process list. |
 | Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient`, and a check of every page in an installed Chrome or Edge (`npm run check:pages`): width on a phone, contrast and forms without JavaScript | Tests the real Samba, not a mock. |
 | Lint/format | Biome | One tool for both, fast and without plugins. |
-| CI/CD | GitHub Actions: lint, test, ShellCheck, `npm audit`, a scan of the image with Grype, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. The image scan fails on high and critical vulnerabilities that have a fix, before anything is published. Releases are built from git tags. |
+| CI/CD | GitHub Actions: lint, test, ShellCheck, `npm audit`, a scan of the image with Grype, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. The image scan fails on high and critical vulnerabilities that have a fix, before anything is published. A git tag gives the image that was tested for that commit its version tags. |
 | Dependencies | Renovate or Dependabot | Keeps Node packages, GitHub Actions and the base image up to date. |
 
 ## Open source and distribution
@@ -304,12 +304,12 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 
 | Tag | Meaning |
 |---|---|
-| `1.2.3`, `1.2`, `1` | Semantic versions, built from git tags `v1.2.3`. |
+| `1.2.3`, `1.2`, `1` | Semantic versions, from git tags `v1.2.3`. |
 | `latest` | The newest release. |
 | `edge` | The newest commit on `main`. Not for production use. |
 | `sha-<commit>` | A specific commit, for debugging. |
 
-- Releases are created from a git tag `vX.Y.Z`. GitHub Actions builds the image, pushes it with the tags above, and creates a GitHub Release with release notes.
+- A release is made by pushing a git tag `vX.Y.Z` on a commit on `main`. GitHub Actions gives the image that was already tested and published for that commit (`sha-<commit>`) the tags above, instead of building it again, and creates a GitHub Release with release notes. Without that image nothing is published. A release never overwrites a version that exists. Only the regular rebuild below does that.
 - Images get build provenance and an SBOM as attestations, so users can verify where an image comes from.
 - Versions before v1.0 only get the tag `X.Y.Z`, and are for testing on a real server (epic 08). The tags `X.Y`, `X` and `latest`, GitHub Releases, attestations and regular rebuilds come with v1.0 (epic 10).
 - The base image and Samba are rebuilt regularly (for example weekly) so security fixes from Alpine reach users without a new release of our own code. Every build also upgrades the packages that come with the base image, because a fix is in Alpine's repository before it is in the base image.
@@ -331,7 +331,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── .gitattributes, .gitignore
 ├── .grype.yaml                  # exceptions for the image scan in CI
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
-├── .github/workflows/           # ci.yml (release.yml comes with epic 08)
+├── .github/workflows/           # ci.yml, and release.yml for version tags
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # no shares; replaced at startup
 │   ├── etc/avahi/services/      # smb.service: the only service Avahi announces

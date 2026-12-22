@@ -40,13 +40,13 @@ Only Linux hosts are covered. Docker Desktop on Windows and macOS is not tested 
 ## Done when
 
 - [ ] Pushing a tag `vX.Y.Z` publishes `ghcr.io/hendrikwhansen/sambadrome:X.Y.Z` for both architectures, without manual steps.
-- [ ] A tag on a commit that has not passed CI publishes nothing.
+- [x] A tag on a commit that has not passed CI publishes nothing.
 - [ ] `ghcr.io/hendrikwhansen/sambadrome:0.6.0` can be pulled without logging in, and passes the smoke test on both architectures.
-- [ ] The README says how to use a fixed version.
+- [x] The README says how to use a fixed version.
 
 ## Questions to settle when planning
 
-- Build the image again for the version, or give the image `sha-<commit>` from `ci.yml` the version tag? (Recommendation: tag the existing image. What is released is then exactly what was tested, and the workflow is small. The scheduled rebuild in epic 10 needs a build of its own.)
+- Build the image again for the version, or give the image `sha-<commit>` from `ci.yml` the version tag: settled, the existing image gets the version tag. What is released is then exactly what was tested, and the workflow is small. The scheduled rebuild in epic 10 needs a build of its own.
 
 ## References
 
