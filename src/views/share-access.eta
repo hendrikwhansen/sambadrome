@@ -3,69 +3,67 @@
  * Who has access to a share. With htmx, every form here replaces only this section and the messages
  * at the top, so the next click always has the newest revision. Without JavaScript they work too.
  * The answer is a whole page in both cases. The IDs of the buttons let htmx keep the focus.
+ *
+ * Each user has a pair of buttons, "Read" and "Read/write". The current level is pressed and does
+ * nothing. The other one sends its level at once.
  */
 const action = `/shares/${it.share.name}/access`;
 %>
-<section id="access" hx-target="#access" hx-select="#access" hx-swap="outerHTML" hx-select-oob="#messages:innerHTML" hx-sync="this:drop">
-<h2>Access</h2>
+<section id="access" class="panel" hx-target="#access" hx-select="#access" hx-swap="outerHTML" hx-select-oob="#messages:innerHTML" hx-sync="this:drop">
+<header><h2>Access</h2><% if (it.access.length > 0) { %><p class="hint">Every change takes effect at once. A user whose access is removed or reduced to read is disconnected and can connect again with the access that is left.</p><% } %></header>
 <% if (it.access.length === 0) { %>
-<p>Nobody has access to this share yet.</p>
+<p class="text">Nobody has access to this share yet.</p>
 <% } else { %>
-<p>Every change takes effect at once. A user whose access is removed or reduced to read is disconnected and can connect again with the access that is left.</p>
 <% if (it.share.readOnly) { %>
-<p>The share is read-only, so nobody can write to it now.</p>
+<div class="text"><p><span class="tag">Read-only</span> The share is read-only, so nobody can write to it now.</p></div>
 <% } %>
-<div class="overflow-auto">
-<table>
-<thead><tr><th scope="col">User</th><th scope="col">Access</th><th scope="col">Change</th><th scope="col">Remove</th></tr></thead>
+<div class="scroll"><table class="stack">
+<thead><tr><th scope="col">User</th><th scope="col">Access</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
 <tbody>
 <% for (const { user, level, enabled } of it.access) { %>
-<% const other = level === "rw" ? "read" : "read/write"; %>
 <tr>
-<th scope="row"><a href="/users/<%= user %>"><%= user %></a><%= enabled ? "" : " (disabled)" %></th>
-<td><%= level === "rw" ? "Read/write" : "Read" %></td>
+<th scope="row"><span class="tags"><a href="/users/<%= user %>"><%= user %></a><% if (!enabled) { %><span class="tag warn">Disabled</span><% } %></span></th>
 <td>
-<form method="post" action="<%= action %>" hx-post="<%= action %>">
+<form method="post" action="<%= action %>" hx-post="<%= action %>" class="seg" role="group" aria-label="Access for <%= user %>">
 <%~ include("./change", it) %>
 <input type="hidden" name="user" value="<%= user %>">
 <input type="hidden" name="level" value="<%= level === "rw" ? "r" : "rw" %>">
-<button type="submit" id="change-<%= user %>" class="secondary" aria-label="Change to <%= other %> for <%= user %>">Change to <%= other %></button>
+<button type="<%= level === "r" ? "button" : "submit" %>" id="read-<%= user %>" aria-pressed="<%= level === "r" %>" aria-label="Read for <%= user %>">Read</button>
+<button type="<%= level === "rw" ? "button" : "submit" %>" id="write-<%= user %>" aria-pressed="<%= level === "rw" %>" aria-label="Read/write for <%= user %>">Read/write</button>
 </form>
 </td>
-<td>
+<td class="end">
 <form method="post" action="<%= action %>/remove" hx-post="<%= action %>/remove">
 <%~ include("./change", it) %>
 <input type="hidden" name="user" value="<%= user %>">
-<button type="submit" id="remove-<%= user %>" class="secondary outline" aria-label="Remove <%= user %>">Remove</button>
+<button type="submit" id="remove-<%= user %>" class="btn small" aria-label="Remove <%= user %>">Remove</button>
 </form>
 </td>
 </tr>
 <% } %>
 </tbody>
-</table>
-</div>
+</table></div>
 <% } %>
-<h3>Give a user access</h3>
 <% if (it.others.length > 0) { %>
-<form class="narrow" method="post" action="<%= action %>" hx-post="<%= action %>">
+<form method="post" action="<%= action %>" hx-post="<%= action %>" class="inline">
 <%~ include("./change", it) %>
-<label for="user">User</label>
+<div><label for="user">Give a user access</label>
 <select id="user" name="user">
 <% for (const user of it.others) { %>
 <option><%= user %></option>
 <% } %>
-</select>
-<label for="level">Access</label>
+</select></div>
+<div><label for="level">Access</label>
 <select id="level" name="level"<% if (it.errors?.level) { %> aria-invalid="true" aria-describedby="level-error"<% } %>>
 <option value="r">Read</option>
 <option value="rw">Read/write</option>
 </select>
-<% if (it.errors?.level) { %><small class="err" id="level-error"><%= it.errors.level %></small><% } %>
-<button type="submit" id="give">Give access</button>
+<% if (it.errors?.level) { %><small class="err" id="level-error"><%= it.errors.level %></small><% } %></div>
+<button type="submit" id="give" class="btn primary">Give access</button>
 </form>
 <% } else if (it.access.length > 0) { %>
-<p>All users have access to this share.</p>
+<p class="text muted">All users have access to this share.</p>
 <% } else { %>
-<p>There are no users yet. <a href="/users/_new">Create a user</a> first.</p>
+<p class="text muted">There are no users yet. <a href="/users/_new">Create a user</a> first.</p>
 <% } %>
 </section>

@@ -238,13 +238,15 @@ describe("the page of a share", () => {
       assert.match((await browser.get("/shares")).body, /<a href="\/shares\/Data">Data<\/a>/);
       const { status, body } = await browser.get("/shares/Data");
       assert.equal(status, 200);
-      assert.match(body, /<h1>Share Data<\/h1>/);
-      assert.match(body, /Folder<\/th><td>\/shares\/files\/data<\/td>/);
-      assert.match(body, /Comment<\/th><td>Shared files<\/td>/);
-      assert.match(body, /Hidden<\/th><td>No<\/td>/);
-      assert.match(body, /Read-only<\/th><td>No<\/td>/);
-      assert.match(body, /alice<\/a><\/th>\s*<td>Read\/write<\/td>/);
-      assert.match(body, /tv<\/a> \(disabled\)<\/th>\s*<td>Read<\/td>/);
+      assert.match(body, /<title>Share Data - Sambadrome<\/title>/);
+      assert.match(body, /<h1>Data<\/h1>/);
+      assert.match(body, /<dt>Folder<\/dt><dd class="mono">\/shares\/files\/data<\/dd>/);
+      assert.match(body, /<dt>Comment<\/dt><dd>Shared files<\/dd>/);
+      assert.match(body, /<dt>In the list of shares<\/dt><dd>Visible<\/dd>/);
+      assert.match(body, /<dt>Writing<\/dt><dd>Allowed<\/dd>/);
+      assert.match(body, /id="write-alice" aria-pressed="true"/);
+      assert.match(body, /tv<\/a><span class="tag warn">Disabled<\/span>/);
+      assert.match(body, /id="read-tv" aria-pressed="true"/);
       assert.doesNotMatch(body, /nobody can write to it now/);
     });
   });
@@ -253,18 +255,21 @@ describe("the page of a share", () => {
     await start(async (browser) => {
       const empty = await browser.get("/shares/Media");
       assert.match(empty.body, /Nobody has access to this share yet\./);
-      assert.match(empty.body, /Comment<\/th><td>None<\/td>/);
-      assert.match(empty.body, /Hidden<\/th><td>Yes<\/td>/);
+      assert.match(empty.body, /<dt>Comment<\/dt><dd>None<\/dd>/);
+      assert.match(empty.body, /<dt>In the list of shares<\/dt><dd>Hidden<\/dd>/);
+      assert.match(empty.body, /<dt>Writing<\/dt><dd>Nobody, the share is read-only<\/dd>/);
     });
     const readOnly = { ...config, shares: [{ ...data, readOnly: true }] };
     await start(async (browser) => {
-      assert.match((await browser.get("/shares/Data")).body, /nobody can write to it now\./);
+      const { body } = await browser.get("/shares/Data");
+      assert.match(body, /<span class="tag">Read-only<\/span> The share is read-only/);
+      assert.match(body, /nobody can write to it now\./);
     }, readOnly);
   });
 
   it("is found in any case, and gives 404 for an unknown share", async () => {
     await start(async (browser) => {
-      assert.match((await browser.get("/shares/data")).body, /<h1>Share Data<\/h1>/);
+      assert.match((await browser.get("/shares/data")).body, /<h1>Data<\/h1>/);
       for (const url of ["/shares/Nope", "/shares/Nope/edit", "/shares/Nope/delete"]) {
         assert.equal((await browser.get(url)).status, 404, url);
       }
@@ -358,7 +363,10 @@ describe("editing a share", () => {
 describe("deleting a share", () => {
   it("asks first, and says that the folder is kept", async () => {
     await start(async (browser, { store }) => {
-      assert.match((await browser.get("/shares/Data")).body, /<a href="\/shares\/Data\/delete">/);
+      assert.match(
+        (await browser.get("/shares/Data")).body,
+        /<a href="\/shares\/Data\/delete" class="btn danger" aria-label="Delete the share">Delete<\/a>/,
+      );
       const { status, body } = await browser.get("/shares/Data/delete");
       assert.equal(status, 200);
       assert.match(body, /<h1>Delete share Data\?<\/h1>/);
@@ -418,22 +426,35 @@ describe("an old page of a share", () => {
 const htmx = { "hx-request": "true", "hx-target": "access" };
 
 describe("the access list", () => {
-  it("has a button to switch and to remove for each user, and a form for the others", async () => {
+  it("has a pair of buttons and a button to remove for each user, and a form for the others", async () => {
     await start(async (browser) => {
       const { body } = await browser.get("/shares/Data");
+      // The type, whether it is pressed, the accessible name and the text.
+      const pair = (id: string) =>
+        new RegExp(
+          `<button type="(\\w+)" id="${id}" aria-pressed="(\\w+)" aria-label="(.*?)">(.*?)</button>`,
+        )
+          .exec(body)
+          ?.slice(1);
+      assert.deepEqual(pair("read-alice"), ["submit", "false", "Read for alice", "Read"]);
+      assert.deepEqual(pair("write-alice"), [
+        "button",
+        "true",
+        "Read/write for alice",
+        "Read/write",
+      ]);
+      assert.deepEqual(pair("read-tv"), ["button", "true", "Read for tv", "Read"]);
+      assert.deepEqual(pair("write-tv"), ["submit", "false", "Read/write for tv", "Read/write"]);
+      assert.match(body, /role="group" aria-label="Access for alice">/);
       const button = (id: string) => new RegExp(`id="${id}"[^>]*>(.*?)</button>`).exec(body)?.[1];
-      assert.equal(button("change-alice"), "Change to read");
-      assert.equal(button("change-tv"), "Change to read/write");
-      assert.equal(button("remove-alice"), "Remove");
       for (const [id, user] of [
-        ["change-alice", "alice"],
-        ["change-tv", "tv"],
         ["remove-alice", "alice"],
         ["remove-tv", "tv"],
       ]) {
+        assert.equal(button(id), "Remove");
         const label = new RegExp(`id="${id}"[^>]*aria-label="(.*?)"`).exec(body)?.[1] ?? "";
         assert.ok(
-          label.startsWith(button(id) ?? "\0"),
+          label.startsWith("Remove"),
           `${id}: label "${label}" starts with the visible text`,
         );
         assert.ok(label.includes(user), `${id}: label "${label}" names the user`);
@@ -464,7 +485,7 @@ describe("the access list", () => {
       ]) {
         assert.ok(section.includes(attribute), attribute);
       }
-      const forms = [...section.matchAll(/<form[^>]* action="(.*?)" hx-post="(.*?)">/g)];
+      const forms = [...section.matchAll(/<form[^>]* action="([^"]*)" hx-post="([^"]*)"/g)];
       assert.equal(forms.length, 5);
       for (const [, action, post] of forms) assert.equal(action, post);
       // Nothing outside the section may send the revision, as it is not replaced.

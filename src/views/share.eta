@@ -1,18 +1,16 @@
-<% layout("./layout-pico", { title: `Share ${it.share.name}` }) %>
-<p><a href="/shares">Back to shares</a></p>
-<div class="overflow-auto">
-<table>
-<tbody>
-<tr><th scope="row">Folder</th><td>/shares/<%= it.share.path %></td></tr>
-<tr><th scope="row">Comment</th><td><%= it.share.comment || "None" %></td></tr>
-<tr><th scope="row">Hidden</th><td><%= it.share.browseable ? "No" : "Yes" %></td></tr>
-<tr><th scope="row">Read-only</th><td><%= it.share.readOnly ? "Yes" : "No" %></td></tr>
-</tbody>
-</table>
-</div>
-<p><a href="/shares/<%= it.share.name %>/edit" role="button">Edit the share</a></p>
+<% layout("./layout", { title: `Share ${it.share.name}`, heading: it.share.name, back: { url: "/shares", text: "Shares" } }) %>
+<% block("actions", () => { %><a href="/shares/<%= it.share.name %>/edit" class="btn" aria-label="Edit the share">Edit</a><% }) %>
+<section class="panel">
+<header><h2>Details</h2></header>
+<dl class="facts">
+<div><dt>Folder</dt><dd class="mono">/shares/<%= it.share.path %></dd></div>
+<div><dt>Comment</dt><dd><%= it.share.comment || "None" %></dd></div>
+<div><dt>In the list of shares</dt><dd><%= it.share.browseable ? "Visible" : "Hidden" %></dd></div>
+<div><dt>Writing</dt><dd><%= it.share.readOnly ? "Nobody, the share is read-only" : "Allowed" %></dd></div>
+</dl>
+</section>
 <%~ include("./share-access", it) %>
-<section>
-<h2>Delete</h2>
-<p><a href="/shares/<%= it.share.name %>/delete">Delete the share</a></p>
+<section class="danger-zone">
+<div><h2>Delete the share</h2><p class="muted">The folder and its files are kept.</p></div>
+<a href="/shares/<%= it.share.name %>/delete" class="btn danger" aria-label="Delete the share">Delete</a>
 </section>
