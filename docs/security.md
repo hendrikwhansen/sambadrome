@@ -63,7 +63,7 @@ Someone who can use Docker on the host is as powerful as root there. Sambadrome 
 - **The host** is kept up to date, and only the administrator can use Docker on it.
 - **The network:** `LAN_IP` is an address on a LAN whose devices you trust, and no port is ever opened to the internet. With host networking, the host's firewall applies to the ports.
 - **The reverse proxy:** the web UI is behind a proxy with TLS ([how to](../README.md#reverse-proxy-with-tls)), and `TRUSTED_PROXY` is set to that proxy alone, never to a network where others can connect.
-- **The image** is updated. Fixes for Samba come with a new image: pull it and create the container again. There is no scheduled rebuild yet, so a fix from Alpine only arrives when a new image is built.
+- **The image** is updated. Fixes for Samba come with a new image: pull it and create the container again. A build also upgrades the packages that come with Alpine's base image, so it has Alpine's fixes for all packages. There is no scheduled rebuild yet, so a fix from Alpine only arrives when a new image is built.
 
 ## The container's privileges
 

@@ -310,7 +310,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 
 - Releases are created from a git tag `vX.Y.Z`. GitHub Actions builds the image, pushes it with the tags above, and creates a GitHub Release with release notes.
 - Images get build provenance and an SBOM as attestations, so users can verify where an image comes from.
-- The base image and Samba are rebuilt regularly (for example weekly) so security fixes from Alpine reach users without a new release of our own code.
+- The base image and Samba are rebuilt regularly (for example weekly) so security fixes from Alpine reach users without a new release of our own code. Every build also upgrades the packages that come with the base image, because a fix is in Alpine's repository before it is in the base image.
 
 ### Community
 

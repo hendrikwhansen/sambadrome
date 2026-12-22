@@ -53,7 +53,7 @@ The image uses Node.js from Alpine's `nodejs` package in the pinned base image (
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the checks and builds and smoke-tests both architectures on every pull request and push. The checks include lint, type check, unit tests, the pages in a browser, ShellCheck on the shell scripts, `npm audit` of the production dependencies and a scan of the amd64 image with [Grype](https://github.com/anchore/grype), before anything is published. The build fails on high and critical vulnerabilities that have a fix (`npm audit` also fails on those without one). An exception for the image scan goes in `.grype.yaml`, with a reason. The integration tests run on amd64. Pushes to `main` publish `ghcr.io/hendrikwhansen/sambadrome:edge` and `:sha-<commit>`. `edge` is not for production use.
+`.github/workflows/ci.yml` runs the checks and builds and smoke-tests both architectures on every pull request and push. The checks include lint, type check, unit tests, the pages in a browser, ShellCheck on the shell scripts, `npm audit` of the production dependencies and a scan of the amd64 image with [Grype](https://github.com/anchore/grype), before anything is published. The image build upgrades the packages of the base image, so it gets the fixes that Alpine has for them. The build fails on high and critical vulnerabilities that have a fix (`npm audit` also fails on those without one). An exception for the image scan goes in `.grype.yaml`, with a reason. The integration tests run on amd64. Pushes to `main` publish `ghcr.io/hendrikwhansen/sambadrome:edge` and `:sha-<commit>`. `edge` is not for production use.
 
 ## Using it
 

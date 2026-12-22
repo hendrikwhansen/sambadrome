@@ -42,6 +42,8 @@ test("Dockerfile uses the pinned Alpine base and Alpine's s6-overlay", () => {
   // CI builds this stage again every time, by its name.
   assert.equal(froms.at(-1), "FROM alpine:3.25 AS image");
   assert.match(dockerfile, /apk add .*\bs6-overlay\b/);
+  // Fixes from Alpine for the packages of the base image. "apk add" does not upgrade them.
+  assert.match(dockerfile, /^RUN apk upgrade --no-cache \\\r?\n && apk add --no-cache /m);
   assert.ok(dockerfile.includes('ENTRYPOINT ["/init"]'));
 });
 

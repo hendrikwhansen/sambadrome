@@ -17,7 +17,10 @@ LABEL org.opencontainers.image.title="Sambadrome" \
 
 # The Avahi package announces SSH and SFTP, which the image does not have.
 # s6-overlay comes from Alpine's package. It has no /command/execlineb, so s6 scripts use #!/bin/sh.
-RUN apk add --no-cache samba-server samba-common-tools nodejs s6-overlay tzdata wsdd avahi \
+# "apk add" leaves installed packages as they are, so those of the base image are upgraded first:
+# Alpine's security fixes for them are in the repository before they are in the base image.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache samba-server samba-common-tools nodejs s6-overlay tzdata wsdd avahi \
  && rm /etc/avahi/services/ssh.service /etc/avahi/services/sftp-ssh.service
 
 # webui runs the Node.js code. smbusers holds the Linux accounts that smbctl creates for SMB users.

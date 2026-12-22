@@ -81,7 +81,7 @@ Found in the code and by running the image of epic 09 (Samba 4.23.14, Docker 29.
 ### Checks in CI
 
 - `npm audit` for production dependencies.
-- A scan of the built image for known vulnerabilities, before it is published. Severe findings fail the build. A finding that cannot be fixed yet can be excepted in a file in the repository, with a reason.
+- A scan of the built image for known vulnerabilities, before it is published. Severe findings fail the build. A finding that cannot be fixed yet can be excepted in a file in the repository, with a reason. The image build upgrades the packages of the base image, so a fix that Alpine has for them does not wait for a new base image.
 - ShellCheck on the scripts in `rootfs/`.
 
 ### Web UI

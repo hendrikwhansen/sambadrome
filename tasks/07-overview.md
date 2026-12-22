@@ -16,6 +16,7 @@ Context files: `VISION.md`, `CLAUDE.md`
 | [07.7](07.7-input-tests-in-the-container.md) | Difficult values in the container | 07.1, 07.5, 07.6 | The same table goes through the web UI, the CLI, `config.json` and `smbctl` to the real Samba, passwords included. |
 | [07.8](07.8-ci-checks.md) | Security checks in CI | 07.1 | CI fails on high and critical vulnerabilities in the image (Grype, D3) and the production npm packages, and on ShellCheck findings. |
 | [07.9](07.9-threat-model-and-docs.md) | Threat model and documents | 07.1–07.8 | `docs/security.md` is complete, also on the read-only file system (D2), and all documents match the code. |
+| [07.10](07.10-upgrade-base-packages.md) | Upgrade the packages of the base image | 07.8, 07.9 | The image gets Alpine's fixes for the packages of the base image, so the scan passes and `edge` is published again. |
 
 What runs as root is changed in 07.1 (the new service, `sudo` removed), 07.2 (`init-samba`), 07.4 (the new health check script) and 07.5 (`smbctl` refuses a NUL byte in a password, and fixes from the review if there are any). The commit messages must call this out.
 
@@ -31,6 +32,8 @@ The code of 07.1–07.8 was tried in a prototype outside the repository (Docker 
 ## Open risk
 
 The image has never been scanned. The first scan runs in CI after the push, so no worker sees the result. If it fails, `edge` is not published until the package is updated or an exception with a reason is added to `.grype.yaml`.
+
+The first scan (run 51107470959, commit 1a42eda) failed on `busybox`, `busybox-binsh` and `ssl_client` 1.38.0-r9 from `alpine:3.25`: CVE-2026-124747, CVE-2026-38755 and CVE-2026-38753 (high) and CVE-2025-60876 (medium), all fixed by r13. 07.10 fixes this by upgrading the base image's packages in the build.
 
 ## Assumptions
 
