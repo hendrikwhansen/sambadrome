@@ -423,6 +423,7 @@ Sambadrome serves plain HTTP. The LAN port in `compose.example.yaml` is the defa
 - **Web UI access:** login, the first-run wizard with a setup token, sessions and password reset are described under [Authentication](#authentication).
 - **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks, `%`, `"` or `\`, which Samba would interpret. Share paths are restricted in the same way. This makes it impossible to inject lines into `smb.conf`.
 - **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
+- **Privileges:** the compose examples drop all of root's capabilities except the few that are needed (see [Deployment](#deployment)) and set `no-new-privileges`, and the web process has no capabilities at all.
 - **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers.
 - **Host networking:** Docker no longer limits which interfaces the ports are on. With `LAN_IP`, Sambadrome binds `smbd` and the web UI to that address itself, and the host's firewall applies to the ports, unlike with published ports. `smbctl apply` demands the address that `init-samba` has checked, so the web UI cannot change the binding. `wsdd` runs as the user `wsdd`, and Avahi drops root by itself. Avahi's socket is on every address, but it only answers on the LAN interface (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
 - **Audit log:** who did what and when, but never passwords.
@@ -453,8 +454,22 @@ services:
       - ./config:/data/config
       - ./samba-state:/var/lib/samba
       - ./shares:/shares
+    cap_drop:
+      - ALL
+    cap_add:   # the few of root's privileges that Sambadrome needs
+      - CHOWN   # give the configuration and new share folders their owner
+      - FOWNER   # set permissions on files that belong to other users
+      - DAC_OVERRIDE   # reach those files whatever their permissions are
+      - SETUID   # run the web UI and other programs without root
+      - SETGID
+      - KILL   # stop the programs that run without root
+      # Docker before 20.10 and some other container engines also need NET_BIND_SERVICE, for port 445.
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 ```
+
+The container drops all of root's capabilities except those listed, and cannot get new privileges. With host networking it also needs `NET_BIND_SERVICE`, and `SYS_CHROOT` for mDNS.
 
 Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge` tag, which follows `main`. It switches to `:1` with the v1.0 release (epic 08).
 

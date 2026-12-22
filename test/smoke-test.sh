@@ -30,8 +30,11 @@ fail() {
   exit 1
 }
 
-# Empty folders for the state and the configuration, as with bind mounts on a new host.
-set -- --mount type=volume,dst=/var/lib/samba,volume-nocopy \
+# Empty folders for the state and the configuration, as with bind mounts on a new host, and the
+# privileges of compose.example.yaml.
+set -- --cap-drop ALL --cap-add CHOWN --cap-add FOWNER --cap-add DAC_OVERRIDE \
+  --cap-add SETUID --cap-add SETGID --cap-add KILL --security-opt no-new-privileges:true \
+  --mount type=volume,dst=/var/lib/samba,volume-nocopy \
   --mount type=volume,dst=/data/config,volume-nocopy "$image"
 [ -z "$platform" ] || set -- --platform "$platform" "$@"
 container="$(docker run -d "$@")" || fail "could not start $image"

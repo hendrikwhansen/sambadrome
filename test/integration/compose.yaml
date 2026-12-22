@@ -3,6 +3,10 @@
 services:
   samba:
     image: ${SAMBADROME_IMAGE:-sambadrome:dev}
+    # The same privileges as in compose.example.yaml. privileges.test.ts compares them.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     environment:
       PUID: "1234"
       PGID: "100" # an ID that Alpine already uses

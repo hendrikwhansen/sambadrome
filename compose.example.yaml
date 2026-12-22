@@ -14,4 +14,16 @@ services:
       - ./config:/data/config
       - ./samba-state:/var/lib/samba
       - ./shares:/shares
+    cap_drop:
+      - ALL
+    cap_add:   # the few of root's privileges that Sambadrome needs
+      - CHOWN   # give the configuration and new share folders their owner
+      - FOWNER   # set permissions on files that belong to other users
+      - DAC_OVERRIDE   # reach those files whatever their permissions are
+      - SETUID   # run the web UI and other programs without root
+      - SETGID
+      - KILL   # stop the programs that run without root
+      # Docker before 20.10 and some other container engines also need NET_BIND_SERVICE, for port 445.
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped

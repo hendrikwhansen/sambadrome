@@ -55,7 +55,9 @@ chmod 0700 /var/lib/samba/private
 
 # webui owns the configuration, and PGID can read it on the host. Links are never followed.
 chown -h "webui:$PGID" /data/config || true
-chmod 2750 /data/config || true
+# As the group PGID: without the capability FSETID, the kernel drops the setgid bit when the caller
+# is not in the group of the folder.
+s6-applyuidgid -g "$PGID" chmod 2750 /data/config || true
 if [ -f /data/config/config.json ] && [ ! -L /data/config/config.json ]; then
   chown -h "webui:$PGID" /data/config/config.json || true
   chmod 0640 /data/config/config.json || true
