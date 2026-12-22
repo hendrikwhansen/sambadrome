@@ -8,7 +8,7 @@ Branch: main
 
 ## Summary (epic 07)
 
-All nine planned tasks of epic 07 are done and pushed to `main`. The orchestrator added 07.10, because the first image scan in CI failed, and 07.11, because the owner asked for it.
+All nine planned tasks of epic 07 are done and pushed to `main`. The orchestrator added 07.10, because the first image scan in CI failed, and 07.11 and 07.12, because the owner asked for them.
 
 - 07.1 Replace sudo with a root service: done, 0a82f8a
 - 07.2 Drop capabilities: done, 130bc8a
@@ -21,6 +21,7 @@ All nine planned tasks of epic 07 are done and pushed to `main`. The orchestrato
 - 07.9 Threat model and documents: done, af71c10 (2 review rounds)
 - 07.10 Upgrade the packages of the base image: done, 40394d4
 - 07.11 Refuse anonymous SMB sessions: done, 3d7a088
+- 07.12 Open low findings: done, ffeddb8
 
 Open items for the owner:
 
@@ -32,7 +33,7 @@ Open items for the owner:
 - **What runs as root was changed** in 07.1 (the s6 service `smbctl` replaces `sudo`), 07.2 and 07.5 (`init-samba`), 07.4 (the health check script), and 07.5 and 07.11 (`smbctl`). The commit messages of 07.1, 07.2, 07.5 and 07.11 call it out.
 - **CLAUDE.md** was changed in 07.9, after the owner approved the text in chat.
 - **CI:** passed for every push except 1a42eda (07.8) and af71c10 (07.9). The scan of 1a42eda failed on busybox. It passes again from 40394d4 (run 51116623362), which published `edge` for both architectures. The two items in epic 07 that waited for a run on GitHub are ticked; no pull request has run yet, only pushes.
-- **Seven open low findings:** 07.1 F1, 07.4 F1, 07.6 F1 and F2, 07.7 F1 and F2, 07.10 F1. They are under each task below.
+- The seven open low findings (07.1 F1, 07.4 F1, 07.6 F1 and F2, 07.7 F1 and F2, 07.10 F1) were closed in 07.12. The one that its review found, a sentence in VISION.md, was fixed by the orchestrator afterwards, without a review.
 
 ## Task 09.12
 
@@ -281,7 +282,7 @@ Open items for the owner:
 | 07.9 | done | af71c10 | 2 |
 | 07.10 | done | 40394d4 | 1 |
 | 07.11 | done | 3d7a088 | 1 |
-| 07.12 | in progress | | |
+| 07.12 | done | ffeddb8 | 1 |
 
 ## Orchestration
 
@@ -809,5 +810,5 @@ Open items for the owner:
 [note] 07.1 F1 needed no change: the comments in "Repository layout" already line up, as 07.9 (af71c10) moved the one on `smbctl/`.
 [note] No fault was found in `src/` or `rootfs/`; only tests and documents changed. Each new or stricter test was seen to fail: `share-mkdir` with another folder, `{ shell }` added to the call of `execFile`, and an image in which a refused `user add` first creates an account (both the web UI and the command line test failed).
 [review 1] Build, lint, typecheck, unit tests (769 passed, 1 skipped), smoke test and integration tests (241 passed) pass. All acceptance criteria met, and the new tests were seen to fail in a copy and a changed image. One low finding: F1 (VISION.md, why the health check is not logged).
-[open low] F1: the health check bullet gives the wrong reason why nothing is logged: static files are left out of the log, not pages without a login (VISION.md)
+[closed, fixed by the orchestrator after 07.12] F1: the health check bullet gives the wrong reason why nothing is logged: static files are left out of the log, not pages without a login (VISION.md)
 [note] Recorded, awaiting commit.

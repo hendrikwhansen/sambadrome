@@ -135,7 +135,7 @@ flowchart LR
 
   `smbctl` only touches Linux accounts in the group `smbusers`, which it has created itself.
 - **smbd** is Samba's file server. There is no `nmbd` and no NetBIOS.
-- **healthcheck** is the image's `HEALTHCHECK`, a shell script. It asks `smbd` with `smbcontrol smbd ping`, and asks the web UI for a static file on the address and port it listens on (`WEBUI_ADDRESS`, else `LAN_IP`, else every address, and `WEBUI_PORT`). When the web UI listens on every address, the check asks `127.0.0.1` (`::1` with `WEBUI_ADDRESS=::`). The file needs no login, so the check writes nothing to the log or the audit log and is not a login attempt. It says which of the two does not answer. It runs every 30 seconds, and the container is `unhealthy` after three failures in a row. Docker only shows the result and does not restart an unhealthy container. It does not check that a login works, or the discovery services.
+- **healthcheck** is the image's `HEALTHCHECK`, a shell script. It asks `smbd` with `smbcontrol smbd ping`, and asks the web UI for a static file on the address and port it listens on (`WEBUI_ADDRESS`, else `LAN_IP`, else every address, and `WEBUI_PORT`). When the web UI listens on every address, the check asks `127.0.0.1` (`::1` with `WEBUI_ADDRESS=::`). A static file needs no login and is not written to the log, so the check leaves nothing in the log or the audit log and is not a login attempt. It says which of the two does not answer. It runs every 30 seconds, and the container is `unhealthy` after three failures in a row. Docker only shows the result and does not restart an unhealthy container. It does not check that a login works, or the discovery services.
 
 ### What a change means for connected clients
 
