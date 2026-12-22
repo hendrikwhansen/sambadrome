@@ -1,19 +1,3 @@
-<% layout("./layout-pico", { title: "Dashboard" }) %>
+<% layout("./layout", { title: "Dashboard" }) %>
+<% block("actions", () => { %><span id="updated" class="hint">Updated <%= it.status.updated %></span><% }) %>
 <%~ include("./status", it.status) %>
-<% if (it.discovery) { %>
-<p>Network discovery is on: this server announces itself as <strong><%= it.discovery.name %></strong> on <%= it.discovery.address %>, with <%= it.discovery.protocols %>.</p>
-<% } else { %>
-<p>Network discovery is off.</p>
-<% } %>
-<div class="grid">
-<article>
-<h2>Shares</h2>
-<p><%= it.shares === 1 ? "1 share" : `${it.shares} shares` %></p>
-<a href="/shares">Go to shares</a>
-</article>
-<article>
-<h2>Users</h2>
-<p><%= it.users === 1 ? "1 user" : `${it.users} users` %></p>
-<a href="/users">Go to users</a>
-</article>
-</div>

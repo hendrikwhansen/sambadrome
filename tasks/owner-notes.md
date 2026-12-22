@@ -201,8 +201,8 @@ Open items for the owner:
 | 09.1 | done | 6461fc3 | 1 |
 | 09.2 | done | c086f83 | 1 |
 | 09.3 | done | d71cfe6 | 1 |
-| 09.4 | in progress | | |
-| 09.5 | pending | | |
+| 09.4 | done | 5c999ef | 1 |
+| 09.5 | in progress | | |
 | 09.6 | pending | | |
 | 09.7 | pending | | |
 | 09.8 | pending | | |
@@ -608,4 +608,9 @@ Open items for the owner:
 ## Task 09.4
 
 [note] Done as planned. Lint, typecheck, unit tests (641 passed, 1 skipped), check:pages (also --mockup; 13 pages judged), image build, smoke test and integration tests (202 passed) pass. Left uncommitted.
+[note] Recorded, awaiting commit.
+
+## Task 09.5
+
+[open low] F1: the doc comment of statusPart says '"loaded" is loaded when it is not given', which repeats a word and does not say what is loaded (src/routes/dashboard.ts)
 [note] Recorded, awaiting commit.

@@ -9,6 +9,17 @@ import { Browser, withWeb } from "../web.ts";
 const NOW = "2026-01-01T00:00:00.000Z";
 const HX = { "hx-request": "true" };
 
+/** The page as the administrator reads it. */
+const text = (body: string) =>
+  body
+    .replace(/<[^>]*>/g, " ")
+    .replaceAll("&#39;", "'")
+    .replace(/\s+/g, " ");
+
+/** The number on a card of the dashboard, such as "shares". */
+const figure = (body: string, name: string) =>
+  new RegExp(`id="fig-${name}"[\\s\\S]*?<b>(.*?)</b>`).exec(body)?.[1];
+
 describe("navigation", () => {
   it("redirects /shares and /users to /login and shows no menu when logged out", async () => {
     await withWeb(async ({ app }) => {
@@ -42,7 +53,8 @@ describe("navigation", () => {
       const below = await browser.get("/users/_new");
       assert.match(below.body, /<a href="\/users" aria-current="true">/);
       const home = await browser.get("/");
-      assert.doesNotMatch(home.body, /aria-current/);
+      assert.match(home.body, /<a href="\/" aria-current="page">/);
+      assert.equal(home.body.split("aria-current").length, 2, "only the dashboard is marked");
       assert.match(home.body, /Log out/);
     });
   });
@@ -73,10 +85,10 @@ describe("dashboard", () => {
       const browser = new Browser(app);
       await browser.logIn();
       const empty = await browser.get("/");
-      assert.match(empty.body, /0 shares/);
-      assert.match(empty.body, /0 users/);
-      assert.match(empty.body, /href="\/shares"/);
-      assert.match(empty.body, /href="\/users"/);
+      assert.equal(figure(empty.body, "shares"), "0");
+      assert.equal(figure(empty.body, "users"), "0");
+      assert.match(empty.body, /<a href="\/shares" class="fig" id="fig-shares">/);
+      assert.match(empty.body, /<a href="\/users" class="fig" id="fig-users">/);
 
       const config = emptyConfig();
       config.users.push(
@@ -93,8 +105,8 @@ describe("dashboard", () => {
       });
       await store.save(config);
       const page = await browser.get("/");
-      assert.match(page.body, /1 share</);
-      assert.match(page.body, /2 users/);
+      assert.equal(figure(page.body, "shares"), "1");
+      assert.equal(figure(page.body, "users"), "2");
     });
   });
 
@@ -106,14 +118,13 @@ describe("dashboard", () => {
       const page = await browser.get("/");
       assert.equal(page.status, 500);
       assert.match(page.body, /is not valid JSON/);
-      assert.doesNotMatch(page.body, /\d+ shares/);
+      assert.doesNotMatch(page.body, /id="fig-shares"/);
     });
   });
 });
 
 describe("network discovery", () => {
   const ON = { LAN_IP: "192.168.1.10", SERVER_NAME: "nas" };
-  const text = (body: string) => body.replace(/<[^>]*>/g, "");
 
   async function dashboard(env: Record<string, string>): Promise<string> {
     let body = "";
@@ -132,33 +143,39 @@ describe("network discovery", () => {
     const body = await dashboard({ ...ON, DISCOVERY: "all" });
     assert.ok(
       body.includes(
-        "Network discovery is on: this server announces itself as nas on 192.168.1.10, with WS-Discovery (Windows) and mDNS (macOS and Linux).",
+        "Name on the network nas Address 192.168.1.10 Discovery WS-Discovery (Windows) and mDNS (macOS and Linux)",
       ),
+      body,
     );
   });
 
   it("names only the protocol that is on", async () => {
     const wsd = await dashboard({ ...ON, DISCOVERY: "wsd" });
-    assert.match(wsd, /with WS-Discovery/);
+    assert.match(wsd, /Discovery WS-Discovery \(Windows\) /);
     assert.doesNotMatch(wsd, /mDNS/);
     const mdns = await dashboard({ ...ON, DISCOVERY: "mdns" });
-    assert.match(mdns, /with mDNS/);
+    assert.match(mdns, /Discovery mDNS \(macOS and Linux\) /);
     assert.doesNotMatch(mdns, /WS-Discovery/);
   });
 
   it("says that discovery is off, also with a LAN address", async () => {
-    assert.match(await dashboard({}), /Network discovery is off\./);
-    assert.match(await dashboard({ LAN_IP: "192.168.1.10" }), /Network discovery is off\./);
+    const envs: Record<string, string>[] = [{}, { LAN_IP: "192.168.1.10" }];
+    for (const env of envs) {
+      const body = await dashboard(env);
+      assert.match(body, /Discovery Off /);
+      assert.doesNotMatch(body, /Name on the network|192\.168\.1\.10/);
+    }
   });
 
-  it("is shown when smbd is not running and is not part of /status", async () => {
+  it("is shown when smbd is not running, and is refreshed with the status", async () => {
     await withWeb(
       async ({ app, service }) => {
         service.fail("status", 4, "smbd is not running");
         const browser = new Browser(app);
         await browser.logIn();
-        assert.match((await browser.get("/")).body, /Network discovery is on/);
-        assert.doesNotMatch((await browser.get("/status", HX)).body, /Network discovery/);
+        for (const url of ["/", "/status"]) {
+          assert.match(text((await browser.get(url, HX)).body), /Name on the network nas /);
+        }
       },
       { env: { ...ON, DISCOVERY: "all" } },
     );
@@ -200,21 +217,25 @@ describe("status", () => {
         await browser.logIn();
         const page = await browser.get("/");
         assert.equal(page.status, 200);
-        assert.match(page.body, /smbd is running \(Samba 4\.23\.14\)\./);
-        assert.match(
-          page.body,
-          /<td>alice<\/td><td>172\.19\.0\.3<\/td><td>SMB3_11<\/td><td>off<\/td><td>data<\/td><td>2026-12-20 23:26:12<\/td>/,
-        );
-        assert.match(page.body, /<td>data<\/td><td>a\.txt<\/td><td>alice<\/td>/);
+        const shown = text(page.body);
+        assert.match(shown, / Server Running Samba 4\.23\.14 /);
+        assert.match(shown, / alice 172\.19\.0\.3 SMB3_11 off data 2026-12-20 23:26:12 /);
+        assert.match(shown, / a\.txt data alice /);
+        assert.match(page.body, /<td class="muted" data-label="Encryption">off<\/td>/);
         assert.match(page.body, /hx-get="\/status"/);
         assert.match(page.body, /hx-trigger="every 10s"/);
         assert.match(page.body, /hx-swap="outerHTML"/);
-        assert.match(page.body, /1 share</);
-        assert.match(page.body, /1 user</);
-        assert.doesNotMatch(
-          page.body.slice(page.body.indexOf('id="status"'), page.body.indexOf("</section>")),
-          /<button|<form/,
-        );
+        for (const [name, count] of [
+          ["shares", "1"],
+          ["users", "1"],
+          ["connections", "1"],
+          ["files", "1"],
+        ]) {
+          assert.match(shown, new RegExp(` ${name} ${count} `, "i"), name);
+        }
+        const section = /<section id="status"[\s\S]*<\/section>/.exec(page.body)?.[0] ?? "";
+        assert.doesNotMatch(section, /<button|<form/);
+        assert.match(page.body, /<span id="updated" class="hint">Updated 20\d\d-/);
       });
     });
   });
@@ -227,6 +248,7 @@ describe("status", () => {
       const page = await browser.get("/");
       assert.match(page.body, /Nobody is connected\./);
       assert.match(page.body, /No files are open\./);
+      assert.match(text(page.body), / Connections 0 Open files 0 /);
     });
   });
 
@@ -238,6 +260,11 @@ describe("status", () => {
       const page = await browser.get("/status", HX);
       assert.equal(page.status, 200);
       assert.match(page.body, /^<section id="status"/);
+      // "Updated" in the heading is replaced too.
+      assert.match(
+        page.body,
+        /<\/section>\s*<span id="updated" class="hint" hx-swap-oob="true">Updated /,
+      );
       assert.doesNotMatch(page.body, /<html|name="_csrf"|id="messages"/);
       assert.equal(page.headers["set-cookie"], undefined);
     });
@@ -250,9 +277,12 @@ describe("status", () => {
       await browser.logIn();
       const page = await browser.get("/");
       assert.equal(page.status, 200);
-      assert.match(page.body, /smbd is not running\./);
-      assert.match(page.body, /0 shares/);
-      assert.match((await browser.get("/status", HX)).body, /smbd is not running\./);
+      assert.match(page.body, /Samba is not running\./);
+      assert.match(page.body, /<span class="tag bad dot">Stopped<\/span>/);
+      assert.equal(figure(page.body, "shares"), "0");
+      assert.match(text(page.body), / Connections – Open files – /);
+      assert.doesNotMatch(page.body, /Nobody is connected/);
+      assert.match((await browser.get("/status", HX)).body, /Samba is not running\./);
     });
   });
 
@@ -270,10 +300,9 @@ describe("status", () => {
           page.body,
           /<details id="status-detail-[0-9a-f]{12}" hx-preserve>[\s\S]*sudo: a password is required/,
         );
-        if (url === "/") {
-          assert.match(page.body, /0 shares/);
-          assert.match(page.body, /0 users/);
-        }
+        assert.equal(figure(page.body, "shares"), "0");
+        assert.equal(figure(page.body, "users"), "0");
+        assert.match(page.body, /<span class="tag warn dot">Unknown<\/span>/);
       }
       assert.match(log(), /sudo: a password is required/);
     });

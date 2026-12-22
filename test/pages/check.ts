@@ -181,6 +181,21 @@ class Visitor {
     problems.push(...found.map((problem) => `${view}: ${problem}`));
   }
 
+  /** Waits for htmx to refresh the dashboard, which must keep the focus and "Updated" in the heading. */
+  async refresh(): Promise<void> {
+    await this.#navigate("/", { script: true });
+    const found = await this.#chrome.evaluate<string>(`(async () => {
+      document.getElementById("fig-shares").focus();
+      const updated = () => document.getElementById("updated").textContent;
+      const before = updated();
+      for (let i = 0; i < 150 && updated() === before; i++) await new Promise((done) => setTimeout(done, 100));
+      if (updated() === before) return "the dashboard was not refreshed";
+      if (document.querySelectorAll("#updated, #status").length !== 2) return "a part is missing or twice";
+      return document.activeElement.id === "fig-shares" ? "" : "the focus was lost";
+    })()`);
+    if (found) problems.push(`the dashboard: ${found}`);
+  }
+
   /**
    * Measures the page that is open in both sizes, light and dark, and takes screenshots. In two of
    * the four views it also presses Tab through the page.
@@ -281,6 +296,7 @@ async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   for (let i = 0; i < 15; i++) for (const entry of AUDIT) await web.audit.append(entry);
   await logIn(visitor);
   await visitor.page("/", "dashboard");
+  await visitor.refresh();
   await visitor.page("/shares", "shares");
   await visitor.page("/shares/_new", "share-new");
   await visitor.page("/shares/Data", "share");

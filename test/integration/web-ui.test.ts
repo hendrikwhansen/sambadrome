@@ -98,7 +98,7 @@ describe("the web UI", () => {
     assert.equal(done.location, "/");
     const dashboard = await first.get("/");
     assert.equal(dashboard.status, 200);
-    assert.match(dashboard.body, /0 shares/);
+    assert.match(dashboard.body, /id="fig-shares"[\s\S]*?<b>0<\/b>/);
 
     const other = await new Browser(stack).get("/setup");
     assert.equal(other.status, 303);
@@ -203,8 +203,8 @@ describe("the web UI", () => {
     });
     assert.equal(done.status, 303);
     const dashboard = await first.get("/");
-    assert.match(dashboard.body, /1 share\b/);
-    assert.match(dashboard.body, /1 user\b/);
+    assert.match(dashboard.body, /id="fig-shares"[\s\S]*?<b>1<\/b>/);
+    assert.match(dashboard.body, /id="fig-users"[\s\S]*?<b>1<\/b>/);
 
     // Same password as before the reset: a session from before it must still be invalid.
     const old = await second.get("/");

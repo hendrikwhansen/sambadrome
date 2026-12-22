@@ -1,44 +1,68 @@
-<section id="status" hx-get="/status" hx-trigger="every 10s" hx-swap="outerHTML">
-<h2>Samba</h2>
+<%
+/*
+ * Everything on the dashboard below the heading. htmx replaces it every 10 seconds with GET /status,
+ * which also sends "Updated" for the heading ("refresh"). The links to shares and users have IDs,
+ * so that htmx keeps the keyboard focus on them. Nothing here is a form or a button.
+ */
+const count = (value) => value ?? "–";
+%>
+<section id="status" class="group" hx-get="/status" hx-trigger="every 10s" hx-swap="outerHTML">
 <% if (it.error !== undefined) { %>
-<p><strong>Samba's status could not be read.</strong> <%= it.error %></p>
-<% if (it.detail) { %>
-<details id="<%= it.detailId %>" hx-preserve><summary>Details</summary><pre><code><%= it.detail %></code></pre></details>
-<% } %>
+<div class="msg bad"><%~ include("./icon", { icon: "bad" }) %><div><p><strong>Samba's status could not be read.</strong> <%= it.error %></p>
+<% if (it.detail) { %><details id="<%= it.detailId %>" hx-preserve><summary>Details</summary><pre><code><%= it.detail %></code></pre></details><% } %></div></div>
 <% } else if (!it.running) { %>
-<p><strong>smbd is not running.</strong> Clients cannot connect. Look in the container's log for the reason, or restart the container.</p>
-<% } else { %>
-<p>smbd is running (Samba <%= it.version %>).</p>
-<h3>Connections</h3>
-<% if (it.connections.length === 0) { %>
-<p>Nobody is connected.</p>
-<% } else { %>
-<div class="overflow-auto">
-<table>
-<thead><tr><% for (const column of it.connectionColumns) { %><th scope="col"><%= column %></th><% } %></tr></thead>
-<tbody>
-<% for (const row of it.connections) { %>
-<tr><% for (const cell of row) { %><td><%= cell %></td><% } %></tr>
+<div class="msg bad"><%~ include("./icon", { icon: "bad" }) %><p><strong>Samba is not running.</strong> Clients cannot connect. Look in the container's log for the reason, or restart the container.</p></div>
 <% } %>
-</tbody>
-</table>
+<div class="figs">
+<a href="/shares" class="fig" id="fig-shares"><span><%~ include("./icon", { icon: "folder" }) %>Shares</span><b><%= count(it.shares) %></b></a>
+<a href="/users" class="fig" id="fig-users"><span><%~ include("./icon", { icon: "users" }) %>Users</span><b><%= count(it.users) %></b></a>
+<div class="fig"><span><%~ include("./icon", { icon: "plug" }) %>Connections</span><b><%= count(it.connections?.length) %></b></div>
+<div class="fig"><span><%~ include("./icon", { icon: "file" }) %>Open files</span><b><%= count(it.openFiles?.length) %></b></div>
 </div>
-<% } %>
-<h3>Open files</h3>
-<% if (it.openFiles.length === 0) { %>
-<p>No files are open.</p>
+<section class="panel">
+<header><h2>Server</h2><% if (it.error !== undefined) { %><span class="tag warn dot">Unknown</span><% } else if (it.running) { %><span class="tag ok dot">Running</span><% } else { %><span class="tag bad dot">Stopped</span><% } %></header>
+<dl class="facts">
+<div><dt>Samba</dt><dd class="mono"><%= it.version ?? "–" %></dd></div>
+<% if (it.discovery) { %>
+<div><dt>Name on the network</dt><dd class="mono"><%= it.discovery.name %></dd></div>
+<div><dt>Address</dt><dd class="mono"><%= it.discovery.address %></dd></div>
+<div><dt>Discovery</dt><dd><%= it.discovery.protocols %></dd></div>
 <% } else { %>
-<div class="overflow-auto">
-<table>
-<thead><tr><% for (const column of it.openFileColumns) { %><th scope="col"><%= column %></th><% } %></tr></thead>
-<tbody>
-<% for (const row of it.openFiles) { %>
-<tr><% for (const cell of row) { %><td><%= cell %></td><% } %></tr>
+<div><dt>Discovery</dt><dd>Off</dd></div>
 <% } %>
-</tbody>
-</table>
-</div>
-<% } %>
-<% } %>
-<p><small>Updated <%= it.updated %>.</small></p>
+</dl>
 </section>
+<% if (it.running) { %>
+<section class="panel">
+<header><h2>Connections</h2></header>
+<% if (it.connections.length === 0) { %>
+<p class="text muted">Nobody is connected.</p>
+<% } else { %>
+<div class="scroll"><table class="stack">
+<thead><tr><th scope="col">User</th><th scope="col">Address</th><th scope="col">Protocol</th><th scope="col">Encryption</th><th scope="col">Share</th><th scope="col">Since</th></tr></thead>
+<tbody>
+<% for (const [user, address, protocol, encryption, share, since] of it.connections) { %>
+<tr><th scope="row"><%= user %></th><td class="mono"><%= address %></td><td class="mono muted"><%= protocol %></td><td class="muted" data-label="Encryption"><%= encryption %></td><td data-label="Share"><%= share %></td><td class="muted" data-label="Since"><%= since %></td></tr>
+<% } %>
+</tbody>
+</table></div>
+<% } %>
+</section>
+<section class="panel">
+<header><h2>Open files</h2></header>
+<% if (it.openFiles.length === 0) { %>
+<p class="text muted">No files are open.</p>
+<% } else { %>
+<div class="scroll"><table class="stack">
+<thead><tr><th scope="col">File</th><th scope="col">Share</th><th scope="col">User</th></tr></thead>
+<tbody>
+<% for (const [share, file, user] of it.openFiles) { %>
+<tr><th scope="row"><%= file %></th><td data-label="Share"><%= share %></td><td data-label="User"><%= user %></td></tr>
+<% } %>
+</tbody>
+</table></div>
+<% } %>
+</section>
+<% } %>
+</section>
+<% if (it.refresh) { %><span id="updated" class="hint" hx-swap-oob="true">Updated <%= it.updated %></span><% } %>

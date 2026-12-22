@@ -47,11 +47,11 @@ describe("status and audit log", () => {
     const client = await stack.connect("data", `alice%${passwords.alice}`);
     try {
       const dashboard = text(await browser.get("/"));
-      assert.match(dashboard, /smbd is running \(Samba /);
+      assert.match(dashboard, / Running Samba \d/);
       assert.match(dashboard, /alice/);
       assert.match(dashboard, /data/);
       const status = text(await browser.get("/status"));
-      assert.match(status, /smbd is running \(Samba /);
+      assert.match(status, / Running Samba \d/);
       assert.match(status, /alice/);
       assert.match(status, /data/);
 
@@ -161,10 +161,10 @@ describe("status and audit log", () => {
       );
 
       const status = text(await browser.get("/status"));
-      assert.match(status, /smbd is not running\./);
+      assert.match(status, /Samba is not running\./);
       const dashboard = await browser.get("/");
       assert.equal(dashboard.status, 200);
-      assert.match(text(dashboard), /smbd is not running\./);
+      assert.match(text(dashboard), /Samba is not running\./);
       const result = await cli("", "status");
       assert.equal(result.code, 1);
       assert.match(result.stderr, /smbd is not running/);
