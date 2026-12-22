@@ -1,40 +1,41 @@
-<% layout("./layout-pico", { title: "Audit log" }) %>
-<p>The newest entries come first. Times are in the container's time zone.</p>
-<form method="get" action="/audit">
-<label for="action">Action</label>
+<% layout("./layout", { title: "Audit log" }) %>
+<% block("actions", () => { %><span class="hint">Newest first. Times are in the container's time zone.</span><% }) %>
+<form method="get" action="/audit" class="inline filter">
+<div><label for="action">Action</label>
 <select id="action" name="action">
 <option value="">All actions</option>
 <% for (const name of it.actions) { %>
 <option value="<%= name %>"<%= name === it.action ? " selected" : "" %>><%= name %></option>
 <% } %>
-</select>
-<label for="target">Target</label>
-<input type="search" id="target" name="target" value="<%= it.target %>">
-<button type="submit">Filter</button>
-<% if (it.action || it.target) { %>
-<a href="/audit">Show all</a>
-<% } %>
+</select></div>
+<div><label for="target">Target</label>
+<input type="search" id="target" name="target" value="<%= it.target %>"></div>
+<button type="submit" class="btn">Filter</button>
+<% if (it.action || it.target) { %><a href="/audit" class="btn">Show all</a><% } %>
 </form>
 <% if (it.total === 0) { %>
-<p><%= it.action || it.target ? "No entries match the filter." : "No entries." %></p>
+<section class="panel empty">
+<%~ include("./icon", { icon: "log" }) %>
+<h2><%= it.action || it.target ? "No entries match the filter." : "No entries." %></h2>
+</section>
 <% } else { %>
-<div class="overflow-auto">
-<table>
-<thead><tr><th scope="col">Time</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Result</th></tr></thead>
+<section class="panel">
+<div class="scroll"><table class="stack log">
+<thead><tr><th scope="col">Time</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Who</th><th scope="col">Result</th></tr></thead>
 <tbody>
 <% for (const row of it.rows) { %>
-<tr><td><%= row.time %></td><td><%= row.who %></td><td><%= row.action %></td><td><%= row.target %></td><td><%= row.result %><% if (row.original) { %><details><summary>Details</summary><pre><code><%= row.original %></code></pre></details><% } %></td></tr>
+<tr><th scope="row" class="mono"><%= row.time %></th><td class="mono"><%= row.action %></td><td><%= row.target %></td><td class="muted" data-label="Who"><%= row.who %></td><td><% if (row.ok) { %><span class="tag ok">OK</span><% } else { %><span class="tag bad">Failed</span> <%= row.error %><% if (row.original) { %><details><summary>Details</summary><pre><code><%= row.original %></code></pre></details><% } %><% } %></td></tr>
 <% } %>
 </tbody>
-</table>
-</div>
-<p>Page <%= it.page %> of <%= it.pages %> (<%= it.total %> entries).</p>
+</table></div>
+<footer class="pages">
+<span class="hint">Page <%= it.page %> of <%= it.pages %> (<%= it.total %> entries).</span>
 <% if (it.newer || it.older) { %>
-<nav aria-label="Pages">
-<ul>
-<% if (it.newer) { %><li><a href="<%= it.newer %>">Newer entries</a></li><% } %>
-<% if (it.older) { %><li><a href="<%= it.older %>">Older entries</a></li><% } %>
-</ul>
+<nav aria-label="Pages" class="actions">
+<% if (it.newer) { %><a class="btn small" href="<%= it.newer %>">Newer entries</a><% } %>
+<% if (it.older) { %><a class="btn small" href="<%= it.older %>">Older entries</a><% } %>
 </nav>
 <% } %>
+</footer>
+</section>
 <% } %>

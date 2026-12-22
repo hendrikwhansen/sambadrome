@@ -16,13 +16,13 @@ function describe(entry: AuditEntry) {
         ? `admin from ${entry.address}`
         : "admin";
   const action = entry.level ? `${entry.action} ${entry.level}` : entry.action;
-  const result = entry.result === "ok" ? "ok" : `failed: ${entry.error ?? ""}`;
   return {
     time: localTime(new Date(entry.time)),
     who,
     action,
     target: entry.target ?? "",
-    result,
+    ok: entry.result === "ok",
+    error: entry.error ?? "",
     original: entry.original,
   };
 }

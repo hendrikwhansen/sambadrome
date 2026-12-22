@@ -33,6 +33,9 @@ function line(entry: object): string {
   return `${JSON.stringify(entry)}\n`;
 }
 
+/** The start of a row in the table of entries. */
+const ROW = '<tr><th scope="row" class="mono">';
+
 function count(body: string, text: string): number {
   return body.split(text).length - 1;
 }
@@ -44,12 +47,12 @@ describe("the audit log page", () => {
       for (let i = 0; i < 120; i++) await web.audit.append({ ...web1, target: `t-${i}` });
       const first = await browser.get("/audit?action=share.add");
       assert.equal(first.status, 200);
-      assert.equal(count(first.body, "<tr><td>"), 50);
+      assert.equal(count(first.body, ROW), 50);
       assert.ok(first.body.indexOf(">t-119<") < first.body.indexOf(">t-118<"));
       assert.match(first.body, /href="\/audit\?action=share\.add&amp;page=2">Older entries/);
       assert.doesNotMatch(first.body, /Newer entries/);
       const last = await browser.get("/audit?action=share.add&page=3");
-      assert.equal(count(last.body, "<tr><td>"), 20);
+      assert.equal(count(last.body, ROW), 20);
       assert.match(last.body, />t-0</);
       assert.match(last.body, /Page 3 of 3 \(120 entries\)\./);
       assert.match(last.body, /href="\/audit\?action=share\.add&amp;page=2">Newer entries/);
@@ -63,9 +66,9 @@ describe("the audit log page", () => {
       for (let i = 0; i < 3; i++) await web.audit.append({ ...web1, target: `t-${i}` });
       const body = (await browser.get("/audit")).body;
       assert.match(body, /Page 1 of 1 \(4 entries\)\./);
-      assert.doesNotMatch(body, /<nav aria-label="Pages">/);
+      assert.doesNotMatch(body, /<nav aria-label="Pages"/);
       for (let i = 3; i < 60; i++) await web.audit.append({ ...web1, target: `t-${i}` });
-      assert.match((await browser.get("/audit")).body, /<nav aria-label="Pages">/);
+      assert.match((await browser.get("/audit")).body, /<nav aria-label="Pages"/);
     });
   });
 
@@ -76,9 +79,9 @@ describe("the audit log page", () => {
       await web.audit.append({ ...web1, action: "user.add", target: "alice" });
       const byAction = await browser.get("/audit?action=user.add");
       assert.match(byAction.body, /<option value="user\.add" selected>/);
-      assert.equal(count(byAction.body, "<tr><td>"), 1);
+      assert.equal(count(byAction.body, ROW), 1);
       const byTarget = await browser.get("/audit?target=T-11");
-      assert.equal(count(byTarget.body, "<tr><td>"), 11);
+      assert.equal(count(byTarget.body, ROW), 11);
       assert.match(byTarget.body, />t-110</);
       assert.match(byTarget.body, /value="T-11"/);
       const both = await browser.get("/audit?action=share.add&target=t-");
@@ -136,12 +139,16 @@ describe("the audit log page", () => {
         original: "raw samba text",
       });
       const body = (await browser.get("/audit")).body;
-      assert.match(body, /admin from 192\.168\.1\.50<\/td><td>share\.add<\/td><td>web-entry/);
-      assert.match(body, /command line<\/td><td>share\.add<\/td><td>cli-entry/);
+      const who = '<td class="muted" data-label="Who">';
+      assert.ok(
+        body.includes(`share.add</td><td>web-entry</td>${who}admin from 192.168.1.50</td>`),
+      );
+      assert.ok(body.includes(`share.add</td><td>cli-entry</td>${who}command line</td>`));
       assert.match(body, /access\.grant rw/);
+      assert.match(body, /<td><span class="tag ok">OK<\/span><\/td>/);
       assert.match(
         body,
-        /failed: something went wrong<details><summary>Details<\/summary><pre><code>raw samba text</,
+        /<span class="tag bad">Failed<\/span> something went wrong<details><summary>Details<\/summary><pre><code>raw samba text</,
       );
     });
   });
@@ -183,9 +190,9 @@ describe("the audit log page", () => {
     await withWeb(async (web) => {
       const browser = await loggedIn(web);
       const body = (await browser.get("/audit")).body;
-      assert.match(body, /<a href="\/audit" aria-current="page">Audit log<\/a>/);
+      assert.match(body, /<a href="\/audit" aria-current="page">.*<span>Audit log<\/span><\/a>/);
       assert.equal(count(body, "<script"), 1);
-      assert.match(body, /<form method="get" action="\/audit">/);
+      assert.match(body, /<form method="get" action="\/audit"/);
       const anonymous = await new Browser(web.app).get("/audit");
       assert.equal(anonymous.status, 303);
       assert.equal(anonymous.location, "/login");

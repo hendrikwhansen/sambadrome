@@ -833,3 +833,17 @@ body.app {
     color: var(--muted);
   }
 }
+
+/* The audit log: the page number on the left of the paging links. */
+.panel > footer.pages {
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* The audit log table: keep short tokens (times, actions) whole on a wide screen. */
+.log :is(th, td).mono {
+  white-space: nowrap;
+}
+.log td {
+  overflow-wrap: break-word;
+}

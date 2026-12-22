@@ -109,9 +109,12 @@ describe("status and audit log", () => {
     const setup = await browser.get("/audit?action=setup");
     assert.equal(setup.status, 200);
     assert.match(text(setup), /\(1 entries\)/);
-    const rows = setup.body.match(/<tr><td>[\s\S]*?<\/tr>/g) ?? [];
+    const rows = setup.body.match(/<tr><th scope="row"[\s\S]*?<\/tr>/g) ?? [];
     assert.equal(rows.length, 1, setup.body);
-    assert.match(rows[0] ?? "", /<td>setup<\/td><td>[^<]*<\/td><td>ok\b/);
+    assert.match(
+      rows[0] ?? "",
+      /<td class="mono">setup<\/td>[\s\S]*<span class="tag ok">OK<\/span>/,
+    );
   });
 
   it("writes the audit log as webui, readable for PGID", async () => {
