@@ -3,6 +3,7 @@ import { lstat, open, opendir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Share } from "../config/schema.ts";
 import type { Notice } from "./notices.ts";
+import { realFolder } from "./storages.ts";
 import type { ServiceContext } from "./transaction.ts";
 
 /** GB as macOS shows them. */
@@ -110,8 +111,8 @@ export async function uncountedBackup(folder: string): Promise<string | undefine
 /** Warns when the limit of a Time Machine share is larger than the room there is for backups. */
 export async function spaceWarning(ctx: ServiceContext, share: Share): Promise<Notice[]> {
   const limitGB = share.timeMachineGB;
-  if (limitGB === undefined) return [];
-  const folder = join(ctx.sharesDir, share.path);
+  const folder = realFolder(ctx.storages, share);
+  if (limitGB === undefined || folder === undefined) return [];
   try {
     const room = (await ctx.freeBytes(folder)) + (await usedByBackups(folder));
     if (limitGB * BYTES_PER_GB <= room) return [];
@@ -124,13 +125,15 @@ export async function spaceWarning(ctx: ServiceContext, share: Share): Promise<N
 
 /** Warns when the folder of a Time Machine share has files that the limit does not count. */
 export async function otherFilesWarning(ctx: ServiceContext, share: Share): Promise<Notice[]> {
-  if (share.timeMachineGB === undefined) return [];
-  const other = await hasOtherFiles(join(ctx.sharesDir, share.path)).catch(() => false);
+  const folder = realFolder(ctx.storages, share);
+  if (share.timeMachineGB === undefined || folder === undefined) return [];
+  const other = await hasOtherFiles(folder).catch(() => false);
   return other ? [{ level: "warning", code: "other-files", share: share.name }] : [];
 }
 
 /** The backup in a Time Machine share that the limit does not work for, if there is one. */
 export async function notCounted(ctx: ServiceContext, share: Share): Promise<string | undefined> {
-  if (share.timeMachineGB === undefined) return undefined;
-  return uncountedBackup(join(ctx.sharesDir, share.path)).catch(() => undefined);
+  const folder = realFolder(ctx.storages, share);
+  if (share.timeMachineGB === undefined || folder === undefined) return undefined;
+  return uncountedBackup(folder).catch(() => undefined);
 }

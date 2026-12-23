@@ -4,17 +4,20 @@ import {
   type AccessLevel,
   accessLevelSchema,
   commentSchema,
-  DEFAULT_STORAGE,
   folderProblem,
-  foldersOverlap,
   type Share,
   sameName,
+  shareFolder,
+  shareFoldersOverlap,
   shareNameSchema,
   sharePathSchema,
+  storageFolder,
+  storageOf,
   typedLimitSchema,
 } from "../config/schema.ts";
 import { messageOf, parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
+import { realFolder } from "./storages.ts";
 import { otherFilesWarning, spaceWarning } from "./time-machine.ts";
 import {
   type BasedOn,
@@ -33,6 +36,10 @@ const parseLimit = (value: string) =>
 
 const readOnlyTimeMachine = () =>
   new ServiceError("invalid", "a Time Machine share cannot be read-only", { field: "readOnly" });
+
+/** The folder as a notice names it. The storage is only set when the share has the field. */
+const noticeFolder = ({ storage }: Share, path: string): { path: string; storage?: string } =>
+  storage === undefined ? { path } : { path, storage };
 
 export async function addShare(
   ctx: ServiceContext,
@@ -72,14 +79,19 @@ export async function addShare(
     if (problem !== undefined) {
       throw new ServiceError("conflict", `the folder ${problem}`, { field: "path" });
     }
-    const folder = await ctx.smbctl.shareMkdir(DEFAULT_STORAGE, share.path);
+    const folder = await ctx.smbctl.shareMkdir(storageOf(share), share.path);
     const next = structuredClone(config);
     next.shares.push(share);
     const notices = await saveAndApply(ctx, config, next);
     const owned = folder.uid === ctx.owner.uid && folder.gid === ctx.owner.gid;
     if (!owned || !folder.usable) {
-      const { path } = share;
-      notices.push({ level: "warning", code: "folder-not-owned", path, folder, owner: ctx.owner });
+      notices.push({
+        level: "warning",
+        code: "folder-not-owned",
+        ...noticeFolder(share, share.path),
+        folder,
+        owner: ctx.owner,
+      });
     }
     notices.push(...(await spaceWarning(ctx, share)), ...(await otherFilesWarning(ctx, share)));
     return notices;
@@ -145,20 +157,22 @@ export async function deletionProblem(
   share: Share,
   others: readonly Share[],
 ): Promise<string | undefined> {
-  const folder = `/shares/${share.path}`;
-  const other = others.find((candidate) => foldersOverlap(share.path, candidate.path));
+  const folder = shareFolder(share);
+  const other = others.find((candidate) => shareFoldersOverlap(share, candidate));
   if (other !== undefined) {
-    return `the share '${other.name}' uses /shares/${other.path}, which is the folder ${folder}, or inside or above it`;
+    return `the share '${other.name}' uses ${shareFolder(other)}, which is the folder ${folder}, or inside or above it`;
   }
   if (share.path.includes("  ")) {
     return `the folder ${folder} has several spaces in a row, which Samba reads as one`;
   }
-  const real = join(ctx.sharesDir, share.path);
+  const root = realFolder(ctx.storages, { ...share, path: "" });
+  if (root === undefined) return `nothing is mounted at ${storageFolder(storageOf(share))} now`;
+  const real = join(root, share.path);
   const mounts = await ctx.mountPoints().catch(() => []);
   if (mounts.some((point) => point === real || point.startsWith(`${real}${sep}`))) {
     return `${folder} is a mount point, or has one below it`;
   }
-  let current = ctx.sharesDir;
+  let current = root;
   for (const part of share.path.split("/")) {
     current = join(current, part);
     // A folder that does not exist, or that cannot be looked at here, is left to smbctl.
@@ -200,8 +214,8 @@ export async function deleteShare(
   ctx: ServiceContext,
   input: BasedOn & { name: string; deleteFiles?: boolean; beforePurge?: () => Promise<void> },
 ): Promise<Notice[]> {
-  const { notices, setAside } = await ctx.lock.run(
-    async (): Promise<{ notices: Notice[]; setAside?: string | undefined }> => {
+  const { notices, setAside, share } = await ctx.lock.run(
+    async (): Promise<{ notices: Notice[]; setAside?: string; share?: Share }> => {
       const config = await loadForChange(ctx, input);
       const share = getShare(config, input.name);
       const { name, path } = share;
@@ -223,7 +237,7 @@ export async function deleteShare(
       const kept = (reason: string): Notice => ({
         level: "warning",
         code: "files-kept",
-        path,
+        ...noticeFolder(share, path),
         reason,
       });
       // A client that is still connected could still be writing.
@@ -231,19 +245,20 @@ export async function deleteShare(
         return { notices: [...notices, kept("a client could not be disconnected")] };
       }
       try {
-        return { notices, setAside: await ctx.smbctl.shareSetAside(DEFAULT_STORAGE, path) };
+        return { notices, setAside: await ctx.smbctl.shareSetAside(storageOf(share), path), share };
       } catch (error) {
         return { notices: [...notices, kept(reasonOf(error))] };
       }
     },
   );
-  if (setAside === undefined) return notices;
+  if (setAside === undefined || share === undefined) return notices;
   await input.beforePurge?.();
   // Outside the lock: a large folder takes long, and others only wait a few seconds for the lock.
   try {
-    await ctx.smbctl.sharePurge(DEFAULT_STORAGE, setAside);
+    await ctx.smbctl.sharePurge(storageOf(share), setAside);
   } catch (error) {
-    notices.push({ level: "warning", code: "files-left", path: setAside, reason: reasonOf(error) });
+    const left = noticeFolder(share, setAside);
+    notices.push({ level: "warning", code: "files-left", ...left, reason: reasonOf(error) });
   }
   return notices;
 }

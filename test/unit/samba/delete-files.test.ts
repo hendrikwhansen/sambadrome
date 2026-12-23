@@ -249,3 +249,51 @@ test("deleteShare touches no file when apply fails", async () => {
     assert.deepEqual(content(await ctx.store.load()), content(initial));
   });
 });
+
+const inMedia: Share = { ...share("Films", "data"), storage: "media" };
+const withMedia = config(share("Data", "data"), inMedia);
+
+test("deleteShare deletes the files in the storage of the share", async () => {
+  await withContext(withMedia, async (ctx) => {
+    ctx.storages = [...ctx.storages, { name: "media", dir: join(ctx.dir, "media") }];
+    assert.deepEqual(await remove(ctx, "Films"), []);
+    assert.deepEqual(ctx.calls.map((call) => call.args).slice(2), [
+      ["share-setaside", "media", "data"],
+      ["share-purge", "media", SET_ASIDE],
+    ]);
+  });
+});
+
+test("a notice about files in another storage names its folder", async () => {
+  await withContext(withMedia, async (ctx) => {
+    ctx.storages = [...ctx.storages, { name: "media", dir: join(ctx.dir, "media") }];
+    ctx.fail("share-purge", 1, "no");
+    const notices = await remove(ctx, "Films");
+    assert.deepEqual(notices, [
+      { level: "warning", code: "files-left", path: SET_ASIDE, storage: "media", reason: "no" },
+    ]);
+    assert.match(
+      describeNotice(notices[0] as (typeof notices)[0]).text,
+      /What is left is in \/storage\/media\/\.sambadrome-deleting-abc123/,
+    );
+    assert.equal(
+      describeNotice({ level: "warning", code: "files-kept", path: "a", reason: "no" }).text,
+      "the files in /shares/a were kept: no",
+    );
+  });
+});
+
+test("the files of a share in a storage that is gone cannot be deleted", async () => {
+  await withContext(withMedia, async (ctx) => {
+    const before = await ctx.store.load();
+    await assert.rejects(
+      remove(ctx, "Films"),
+      /nothing is mounted at \/storage\/media now, so the files of 'Films' cannot be deleted/,
+    );
+    assert.deepEqual(ctx.calls, []);
+    assert.deepEqual(await ctx.store.load(), before);
+    // Without its files it can be deleted.
+    await deleteShare(ctx, { name: "Films" });
+    assert.equal((await ctx.store.load()).shares.length, 1);
+  });
+});

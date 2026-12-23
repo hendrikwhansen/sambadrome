@@ -6,6 +6,7 @@ import { messageOf, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
 import { renderSmbConf } from "./smb-conf.ts";
 import type { Smbctl } from "./smbctl.ts";
+import type { Storage } from "./storages.ts";
 
 /** What the service functions need. The CLI and the web UI build one each. */
 export interface ServiceContext {
@@ -16,8 +17,8 @@ export interface ServiceContext {
   owner: { uid: number; gid: number };
   /** The only address smbd listens on. Undefined without LAN_IP: then it listens on all of them. */
   lanAddress: string | undefined;
-  /** The folder that the shares are in. */
-  sharesDir: string;
+  /** The storages that are mounted. */
+  storages: readonly Storage[];
   /** The space on the disk of a folder that programs without root can still use. */
   freeBytes: (folder: string) => Promise<number>;
   /** The folders that something is mounted on. */
@@ -55,7 +56,12 @@ export async function saveAndApply(
   next: Config,
 ): Promise<Notice[]> {
   const apply = async (): Promise<Notice[]> => {
-    const warnings = await ctx.smbctl.apply(renderSmbConf(next, ctx.lanAddress));
+    const warnings = await ctx.smbctl.apply(
+      renderSmbConf(next, {
+        lanAddress: ctx.lanAddress,
+        storages: ctx.storages.map((storage) => storage.name),
+      }),
+    );
     return warnings.map((line) => ({
       level: "warning",
       code: "apply-warning",

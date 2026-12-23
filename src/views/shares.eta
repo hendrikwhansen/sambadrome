@@ -6,7 +6,7 @@
 <thead><tr><th scope="col">Name</th><th scope="col">Folder</th><th scope="col">Access</th><th scope="col">Options</th></tr></thead>
 <tbody>
 <% for (const share of it.shares) { %>
-<tr><th scope="row"><a href="/shares/<%= share.name %>"><%= share.name %></a></th><td class="mono muted">/shares/<%= share.path %></td><% if (share.access.length > 0) { %><td data-label="Access"><%= share.access.map((entry) => entry.user).join(", ") %></td><% } else { %><td><span class="tag warn">Nobody has access</span></td><% } %><td class="end"><% if (share.timeMachineGB !== undefined || !share.browseable || share.readOnly) { %><span class="tags"><% if (share.timeMachineGB !== undefined) { %><span class="tag">Time Machine, <%= share.timeMachineGB %> GB</span><% } %><% if (!share.browseable) { %><span class="tag">Hidden</span><% } %><% if (share.readOnly) { %><span class="tag">Read-only</span><% } %></span><% } %></td></tr>
+<tr><th scope="row"><a href="/shares/<%= share.name %>"><%= share.name %></a></th><td class="mono muted"><%= share.folder %></td><% if (share.access.length > 0) { %><td data-label="Access"><%= share.access.map((entry) => entry.user).join(", ") %></td><% } else { %><td><span class="tag warn">Nobody has access</span></td><% } %><td class="end"><% if (share.timeMachineGB !== undefined || !share.browseable || share.readOnly) { %><span class="tags"><% if (share.timeMachineGB !== undefined) { %><span class="tag">Time Machine, <%= share.timeMachineGB %> GB</span><% } %><% if (!share.browseable) { %><span class="tag">Hidden</span><% } %><% if (share.readOnly) { %><span class="tag">Read-only</span><% } %></span><% } %></td></tr>
 <% } %>
 </tbody>
 </table></div>

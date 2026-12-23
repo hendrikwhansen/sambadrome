@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Config } from "../../../src/config/schema.ts";
 import { renderSmbConf } from "../../../src/samba/smb-conf.ts";
@@ -49,7 +50,34 @@ test("smb.conf is bound to the LAN address", async () => {
     ctx.lanAddress = "192.168.1.10";
     const next = changed();
     await saveAndApply(ctx, base, next);
-    assert.equal(ctx.calls[0]?.stdin, renderSmbConf(next, "192.168.1.10"));
+    assert.equal(ctx.calls[0]?.stdin, renderSmbConf(next, { lanAddress: "192.168.1.10" }));
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("smb.conf has the shares of the storages that are mounted", async () => {
+  const share = {
+    path: "films",
+    comment: "",
+    browseable: true,
+    readOnly: false,
+    access: [],
+  };
+  const previous: Config = {
+    ...base,
+    shares: [
+      { ...share, name: "Films", storage: "media" },
+      { ...share, name: "Gone", storage: "files" },
+    ],
+  };
+  const ctx = await context(previous);
+  try {
+    ctx.storages = ["shares", "media"].map((name) => ({ name, dir: join(ctx.dir, name) }));
+    await saveAndApply(ctx, previous, { ...previous, users: changed().users });
+    const conf = ctx.calls[0]?.stdin ?? "";
+    assert.match(conf, /^\s*path = \/storage\/media\/films$/m);
+    assert.doesNotMatch(conf, /\[Gone\]/);
   } finally {
     await ctx.cleanup();
   }

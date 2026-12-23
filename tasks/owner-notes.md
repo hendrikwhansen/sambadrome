@@ -352,8 +352,8 @@ Open items for the owner:
 | 04.11 | done | 151aab9 | 1 |
 | 04.12 | done | fba548e | 1 |
 | 12.1 | done | 5d0132e | 1 |
-| 12.2 | in progress | | |
-| 12.3 | pending | | |
+| 12.2 | done | cb3becc | 1 |
+| 12.3 | in progress | | |
 | 12.4 | pending | | |
 | 12.5 | pending | | |
 | 12.6 | pending | | |
@@ -1014,3 +1014,9 @@ Open items for the owner:
 
 [note] `smbctl` (runs as root) was changed: `share-mkdir`, `share-setaside` and `share-purge` take the name of a storage before the folder, and they and `apply` accept folders in every storage named in `/run/sambadrome-storage/names` (only root can write it), where before only `/shares`. A link from one storage to another is refused, and `share-mkdir` refuses a folder that is not on a mount. The commit message must call this out.
 [note] Recorded, awaiting commit.
+
+## Task 12.3
+
+[note] The text about a leading `/` in a share path changed, so the tests that expected the old text were updated. The help of `share add` still says that the folder is relative to `/shares`, which is true until 12.4 adds `--storage`.
+[note] Recorded, awaiting commit.
+- [note] Outside the repository: the implementing worker overwrote `%TEMP%\edit.py` without checking whether it existed, so any earlier file there is lost. An existing `%TEMP%\edit2.py` also ran once by accident and stopped on its first step with a missing file; the lines the worker had appended to it were removed.

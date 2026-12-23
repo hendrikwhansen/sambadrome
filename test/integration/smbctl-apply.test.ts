@@ -277,7 +277,7 @@ describe("smbctl apply with a LAN address", () => {
     after(() => stack.samba("rm", "-rf", "/run/sambadrome-network"));
 
     it("accepts exactly that address, and the shares after it", async () => {
-      const candidate = renderSmbConf(emptyConfig(), address) + share();
+      const candidate = renderSmbConf(emptyConfig(), { lanAddress: address }) + share();
       const result = await stack.smbctl(candidate, "apply");
       assert.equal(result.code, 0, result.stderr);
       assert.equal(await smbConf(), candidate);

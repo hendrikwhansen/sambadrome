@@ -1,3 +1,5 @@
+import { shareFolder, storageFolder, storageOf } from "../config/schema.ts";
+
 export interface FolderState {
   created: boolean;
   uid: number;
@@ -16,13 +18,15 @@ export type Notice =
       level: "warning";
       code: "folder-not-owned";
       path: string;
+      /** Only set when the share has the field: missing means "shares". */
+      storage?: string;
       folder: FolderState;
       owner: { uid: number; gid: number };
     }
   /** The files of a deleted share were to be deleted, but none were touched. */
-  | { level: "warning"; code: "files-kept"; path: string; reason: string }
+  | { level: "warning"; code: "files-kept"; path: string; storage?: string; reason: string }
   /** Deleting failed or was only partly done. The path is that of the folder with what is left. */
-  | { level: "warning"; code: "files-left"; path: string; reason: string }
+  | { level: "warning"; code: "files-left"; path: string; storage?: string; reason: string }
   | { level: "note"; code: "access-after-reconnect"; share: string }
   | { level: "note"; code: "limit-after-reconnect"; share: string }
   | { level: "warning"; code: "limit-over-space"; share: string; limitGB: number; roomGB: number }
@@ -43,9 +47,8 @@ function describeFolder(notice: Extract<Notice, { code: "folder-not-owned" }>): 
   // With ./ first, a folder name that starts with - is not read as an option.
   const path = shellQuote(`./${notice.path}`);
   const wanted = `${owner.uid}:${owner.gid}`;
-  const what = `the folder /shares/${notice.path} is owned by ${folder.uid}:${folder.gid} with mode ${folder.mode}`;
-  const fix =
-    "Nothing was changed. To fix it, run this on the host, in the folder that is mounted at /shares";
+  const what = `the folder ${shareFolder(notice)} is owned by ${folder.uid}:${folder.gid} with mode ${folder.mode}`;
+  const fix = `Nothing was changed. To fix it, run this on the host, in the folder that is mounted at ${storageFolder(storageOf(notice))}`;
   if (folder.uid !== owner.uid || folder.gid !== owner.gid) {
     return {
       text: `${what}, not by ${wanted} (PUID:PGID), so clients may be denied access. ${fix}`,
@@ -54,7 +57,7 @@ function describeFolder(notice: Extract<Notice, { code: "folder-not-owned" }>): 
   }
   if (/^[0-7]?7[0-7]{2}$/.test(folder.mode)) {
     return {
-      text: `clients cannot use the folder /shares/${notice.path}, because a folder above it does not let ${wanted} (PUID:PGID) in`,
+      text: `clients cannot use the folder ${shareFolder(notice)}, because a folder above it does not let ${wanted} (PUID:PGID) in`,
     };
   }
   return {
@@ -75,10 +78,10 @@ export function describeNotice(notice: Notice): NoticeText {
     case "folder-not-owned":
       return describeFolder(notice);
     case "files-kept":
-      return { text: `the files in /shares/${notice.path} were kept: ${notice.reason}` };
+      return { text: `the files in ${shareFolder(notice)} were kept: ${notice.reason}` };
     case "files-left":
       return {
-        text: `not all files were deleted. What is left is in /shares/${notice.path}, which you can delete by hand on the server: ${notice.reason}`,
+        text: `not all files were deleted. What is left is in ${shareFolder(notice)}, which you can delete by hand on the server: ${notice.reason}`,
       };
     case "access-after-reconnect":
       return {

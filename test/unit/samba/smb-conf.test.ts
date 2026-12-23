@@ -60,7 +60,7 @@ test("the example from VISION.md renders exactly", () => {
 test("a LAN address adds two lines last in [global] and nothing else", () => {
   const config = configWith(share({ name: "Data", access: [{ user: "alice", level: "rw" }] }));
   const plain = renderSmbConf(config);
-  const bound = renderSmbConf(config, "192.168.1.10");
+  const bound = renderSmbConf(config, { lanAddress: "192.168.1.10" });
   const lastGlobalLine = "   fruit:veto_appledouble = no\n";
   assert.equal(
     bound,
@@ -145,4 +145,35 @@ test("the smallest and the largest limit are written in full", () => {
 test("an ordinary share has no setting for Macs", () => {
   const text = renderSmbConf(configWith(share({ name: "Data" })));
   assert.ok(!text.slice(text.indexOf("[Data]")).includes("fruit"));
+});
+
+test("a share gets the path of its storage, and is left out when the storage is gone", () => {
+  const config = configWith(
+    share({ name: "A", path: "films" }),
+    share({ name: "B", path: "films", storage: "shares" }),
+    share({ name: "C", path: "films", storage: "media" }),
+  );
+  const paths = (storages?: string[]) =>
+    renderSmbConf(config, storages === undefined ? {} : { storages })
+      .split("\n")
+      .filter((line) => line.startsWith("[") || line.startsWith("   path = "))
+      .map((line) => line.trim());
+  assert.deepEqual(paths(["shares", "media"]), [
+    "[global]",
+    "[A]",
+    "path = /shares/films",
+    "[B]",
+    "path = /shares/films",
+    "[C]",
+    "path = /storage/media/films",
+  ]);
+  assert.deepEqual(paths(["media"]), ["[global]", "[C]", "path = /storage/media/films"]);
+  assert.deepEqual(paths(), [
+    "[global]",
+    "[A]",
+    "path = /shares/films",
+    "[B]",
+    "path = /shares/films",
+  ]);
+  assert.equal(renderSmbConf(config, { storages: [] }), renderSmbConf(emptyConfig()));
 });

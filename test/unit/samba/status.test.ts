@@ -240,3 +240,21 @@ test("connections are sorted by user, share and address, and open files by share
     ["archive y.txt", "data 0.txt", "data a.txt", "data z.txt"],
   );
 });
+
+test("the same folder name in two storages gives open files of two shares", () => {
+  const withMedia = {
+    ...config,
+    shares: [...config.shares, { ...config.shares[0], name: "films", storage: "media" }],
+  } as typeof config;
+  const status = changeWith(withMedia, (json) => {
+    json.open_files.m = {
+      service_path: "/storage/media/data",
+      filename: "m.txt",
+      opens: { "289/7": { server_id: { pid: "289" } } },
+    };
+  });
+  assert.deepEqual(
+    status.openFiles.map((file) => `${file.share} ${file.file}`),
+    ["data a.txt", "films m.txt"],
+  );
+});

@@ -1,30 +1,40 @@
 // Run by the s6 step init-samba as the user webui, before smbd starts.
 import { stat } from "node:fs/promises";
-import { ConfigError, ConfigStore } from "./config/store.ts";
+import { shareFolder } from "./config/schema.ts";
+import { ConfigError } from "./config/store.ts";
 import { detailOf } from "./errors.ts";
 import { protocolNames } from "./network.ts";
+import { containerService } from "./samba/service.ts";
 import { renderSmbConf } from "./samba/smb-conf.ts";
-import { Smbctl } from "./samba/smbctl.ts";
+import { listStorages, realFolder, storageProblem } from "./samba/storages.ts";
 import { readSettings } from "./settings.ts";
 
 async function main(): Promise<void> {
   const { lanAddress, discovery } = readSettings(process.env);
-  const store = new ConfigStore("/data/config");
-  const smbctl = new Smbctl();
+  const { store, smbctl, storages } = containerService(process.env);
   const config = await store.loadOrCreate();
   for (const warning of await smbctl.syncUsers(config.users))
     console.warn(`sambadrome: ${warning}`);
-  for (const warning of await smbctl.apply(renderSmbConf(config, lanAddress)))
-    console.warn(`sambadrome: ${warning}`);
+  const smbConf = renderSmbConf(config, {
+    lanAddress,
+    storages: storages.map((storage) => storage.name),
+  });
+  for (const warning of await smbctl.apply(smbConf)) console.warn(`sambadrome: ${warning}`);
+  for (const storage of await listStorages({ storages }, config)) {
+    const problem = storageProblem(storage);
+    if (problem !== undefined) console.warn(`sambadrome: warning: ${problem}`);
+  }
   for (const share of config.shares) {
-    const folder = `/shares/${share.path}`;
-    const missing = await stat(folder).then(
+    const real = realFolder(storages, share);
+    // The warning for its storage names the share.
+    if (real === undefined) continue;
+    const missing = await stat(real).then(
       (info) => !info.isDirectory(),
       (error: NodeJS.ErrnoException) => error.code === "ENOENT" || error.code === "ENOTDIR",
     );
     if (missing) {
       console.warn(
-        `sambadrome: warning: the folder ${folder} of share '${share.name}' does not exist. Is a disk not mounted?`,
+        `sambadrome: warning: the folder ${shareFolder(share)} of share '${share.name}' does not exist. Is a disk not mounted?`,
       );
     }
   }

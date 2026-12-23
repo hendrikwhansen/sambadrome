@@ -6,7 +6,7 @@
 <section class="panel">
 <header><h2>Details</h2></header>
 <dl class="facts">
-<div><dt>Folder</dt><dd class="mono">/shares/<%= it.share.path %></dd></div>
+<div><dt>Folder</dt><dd class="mono"><%= it.folder %></dd></div>
 <div><dt>Comment</dt><dd><%= it.share.comment || "None" %></dd></div>
 <div><dt>In the list of shares</dt><dd><%= it.share.browseable ? "Visible" : "Hidden" %></dd></div>
 <div><dt>Writing</dt><dd><%= it.share.readOnly ? "Nobody, the share is read-only" : "Allowed" %></dd></div>

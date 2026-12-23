@@ -152,3 +152,11 @@ test("the other notices have a text", () => {
     "something from smbctl",
   );
 });
+
+test("a folder in another storage is fixed in the folder of that storage", () => {
+  const notice = folderNotice("data", { uid: 0, gid: 0, mode: "755", usable: false });
+  const text = noticeText({ ...notice, storage: "media" } as Notice);
+  assert.match(text, /the folder \/storage\/media\/data is owned by 0:0/);
+  assert.match(text, /mounted at \/storage\/media/);
+  assert.ok(text.endsWith("sudo chown -R 1000:1000 './data'"));
+});

@@ -4,6 +4,7 @@ import { FileLock } from "../config/lock.ts";
 import { ConfigStore } from "../config/store.ts";
 import { lanAddress } from "../settings.ts";
 import { Smbctl } from "./smbctl.ts";
+import { readStorages } from "./storages.ts";
 import type { ServiceContext } from "./transaction.ts";
 
 /** The bytes that programs without root can use. Linux counts the blocks in units of frsize. */
@@ -23,6 +24,7 @@ export const mountPointsIn = (mountinfo: string): string[] =>
 /** The service layer in the container, as the CLI and the web UI use it. */
 export function containerService(
   env: Readonly<Record<string, string | undefined>>,
+  storages = readStorages(),
 ): ServiceContext {
   return {
     store: new ConfigStore("/data/config"),
@@ -30,7 +32,7 @@ export function containerService(
     lock: new FileLock("/run/sambadrome"),
     owner: { uid: Number(env.PUID || 1000), gid: Number(env.PGID || 1000) },
     lanAddress: lanAddress(env),
-    sharesDir: "/shares",
+    storages,
     freeBytes: async (folder) => freeSpace(await statfs(folder)),
     mountPoints: async () => mountPointsIn(await readFile("/proc/self/mountinfo", "utf8")),
   };

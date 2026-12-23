@@ -228,7 +228,9 @@ The command line and the web UI use the same function of the service layer. It f
 ```
 
 - `revision` goes up by at least one every time the web UI or the CLI changes the file. Every form in the web UI sends the revision it was loaded from, and the change is refused if the file has another one, so that nobody overwrites a change made in another tab or with the CLI. A change that is rolled back also gets a new revision. A file without `revision` counts as revision 0.
-- `path` is relative to `/shares` and may have several levels. Absolute paths, `.` and `..`, control characters and `% " \ : * ? < > |` are rejected. Two shares may use the same folder, unless one of them is a Time Machine share.
+- `path` is relative to the share's storage (see below) and may have several levels. Absolute paths, `.` and `..`, control characters and `% " \ : * ? < > |` are rejected. Two shares may use the same folder, unless one of them is a Time Machine share. Folders are only compared within a storage: the same `path` in two storages is two folders.
+- `storage` is optional: the storage that the share's folder is in. A storage is a folder mounted in the container: `/shares`, with the name `shares`, or a folder directly below `/storage`, whose name is the name of the storage. The field is only written for a storage other than `shares`, so that a file without it still works with an older version. `"storage": "shares"` written by hand means the same as leaving it out, and the name has the same case as the mount. A version of Sambadrome from before 0.8 refuses a file with this field.
+- A storage that is gone, for example because its line was removed from `compose.yaml`, stops only its shares. The container starts and the other shares work. The affected ones are left out of `smb.conf` and kept in `config.json`, so they come back with the storage. The log names the storage and its shares. Such a share can be deleted, but not its files. With no storage at all, the container and the web UI start too.
 - `timeMachineGB` is only in a Time Machine share: its limit in whole GB (1000³ bytes, as macOS shows them), from 1 to 1,000,000. Such a share is never read-only, and its folder is not the folder of another share, or inside or above one. A version of Sambadrome from before 0.7 refuses a file with this field.
 - Sambadrome warns when the limit of a Time Machine share is larger than the free space and the share's backups together, when a new share's folder has other files than backups, and, on the page of the share, when Samba does not count a backup.
 - Share names and user names are unique without regard to case, because SMB treats them that way.
@@ -265,6 +267,7 @@ The command line and the web UI use the same function of the service layer. It f
    write list = alice
 ```
 
+- `path` is the storage's folder and the share's `path`, such as `/storage/media/films`. A share whose storage is not mounted is left out.
 - With a LAN address, `interfaces = <LAN address>` and `bind interfaces only = yes` come after these lines in `[global]`, so `smbd` only listens there.
 - The last four lines of `[global]` are for Macs (`vfs_fruit`), and they are there for every share, also without a Time Machine share: a Mac negotiates them on the first share it opens, for all of them, and they decide how a file's extra information is stored. Clients can store such information with a file (named streams, for example a Mac's tags or where a file was downloaded from), and it is kept in extended attributes. `fruit:veto_appledouble = no` keeps the `._` files that a Mac makes on other servers visible and usable.
 - `force user`/`force group` point to an internal user `shareowner` with `PUID`/`PGID` from the environment. That is why all files on the host are owned by the same user.
@@ -380,7 +383,7 @@ The command line and the web UI use the same function of the service layer. It f
 │   ├── time.ts                  # times shown in the container's time zone
 │   ├── audit/                   # the audit log file and its entries
 │   ├── config/                  # zod schemas, read/write and lock config.json
-│   ├── samba/                   # service layer: users and shares, smb.conf, calls to smbctl
+│   ├── samba/                   # service layer: users, shares and storages, smb.conf, calls to smbctl
 │   ├── views.ts                 # renders the Eta templates
 │   ├── auth/                    # admin.json, password hashes, sessions, setup mode and login attempts
 │   ├── routes/                  # setup, login, dashboard and status, users, shares, audit log, account and static files

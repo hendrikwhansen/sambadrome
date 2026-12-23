@@ -186,3 +186,52 @@ describe("what is in the folder of a Time Machine share", () => {
     }
   });
 });
+
+describe("a Time Machine share in another storage", () => {
+  const share: Share = {
+    name: "Mac",
+    path: "mac",
+    storage: "media",
+    comment: "",
+    browseable: true,
+    readOnly: false,
+    access: [],
+    timeMachineGB: 500,
+  };
+
+  it("is looked at in its own storage, and not at all when that is gone", async () => {
+    const ctx = await context();
+    try {
+      const dir = join(ctx.dir, "media");
+      const folder = join(dir, share.path);
+      await bundle(folder, "Mac.sparsebundle", 10);
+      await bundle(folder, "Old.backupbundle", 1);
+      await writeFile(join(folder, "a.txt"), "");
+      // The same path in "shares" has nothing to warn about.
+      await mkdir(join(ctx.sharesDir, share.path), { recursive: true });
+      const asked: string[] = [];
+      ctx.freeBytes = async (path) => {
+        asked.push(path);
+        return 0;
+      };
+
+      ctx.storages = [...ctx.storages, { name: "media", dir }];
+      assert.deepEqual(await spaceWarning(ctx, share), [
+        { level: "warning", code: "limit-over-space", share: "Mac", limitGB: 500, roomGB: 10 },
+      ]);
+      assert.deepEqual(asked, [folder]);
+      assert.deepEqual(await otherFilesWarning(ctx, share), [
+        { level: "warning", code: "other-files", share: "Mac" },
+      ]);
+      assert.equal(await notCounted(ctx, share), "Old.backupbundle");
+
+      ctx.storages = ctx.storages.filter((storage) => storage.name !== "media");
+      assert.deepEqual(await spaceWarning(ctx, share), []);
+      assert.deepEqual(await otherFilesWarning(ctx, share), []);
+      assert.equal(await notCounted(ctx, share), undefined);
+      assert.deepEqual(asked, [folder]);
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+});

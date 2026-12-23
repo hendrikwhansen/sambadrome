@@ -1,21 +1,20 @@
 <% layout("./layout", { title: `Delete share ${it.share.name}?`, narrow: true, back: { url: `/shares/${it.share.name}`, text: it.share.name } }) %>
-<% const folder = `/shares/${it.share.path}`; %>
 <form method="post" action="/shares/<%= it.share.name %>/delete" class="panel">
 <%~ include("./change", it) %>
 <div class="text">
 <p>The share and its access list are deleted, and all connections to it are closed at once. This cannot be undone.</p>
 <% if (it.problem) { %>
-<p><strong>The folder <span class="mono"><%= folder %></span> and the files in it are kept.</strong></p>
+<p><strong>The folder <span class="mono"><%= it.folder %></span> and the files in it are kept.</strong></p>
 <p>Sambadrome cannot delete them, because <%= it.problem %>.</p>
 <% } else if (it.missing) { %>
-<p>The folder <span class="mono"><%= folder %></span> does not exist, so there are no files to delete.</p>
+<p>The folder <span class="mono"><%= it.folder %></span> does not exist, so there are no files to delete.</p>
 <% } else { %>
-<p><strong>The folder <span class="mono"><%= folder %></span> and the files in it are deleted for good, unless you uncheck the box below.</strong></p>
+<p><strong>The folder <span class="mono"><%= it.folder %></span> and the files in it are deleted for good, unless you uncheck the box below.</strong></p>
 <p><%= it.holds %></p>
 <% } %>
 </div>
 <% if (!it.problem && !it.missing) { %>
-<div class="row"><span class="label">Files</span><div><%~ include("./checkbox", { name: "deleteFiles", label: "Also delete the folder and all files in it", hint: `Everything in ${folder} is deleted for good. This cannot be undone. A large folder takes a while.`, checked: it.deleteFiles, error: undefined }) %></div></div>
+<div class="row"><span class="label">Files</span><div><%~ include("./checkbox", { name: "deleteFiles", label: "Also delete the folder and all files in it", hint: `Everything in ${it.folder} is deleted for good. This cannot be undone. A large folder takes a while.`, checked: it.deleteFiles, error: undefined }) %></div></div>
 <%~ include("./field", { name: "confirmName", label: "Type the name of the share to confirm", type: "text", value: it.confirmName, autocomplete: "off", autocapitalize: "none", optional: true, row: "confirm", hint: `The name is ${it.share.name}. Capital and small letters count.`, error: it.errors?.confirmName }) %>
 <% } %>
 <footer><a href="/shares/<%= it.share.name %>" class="btn">Cancel</a><button type="submit" class="btn danger"><span>Delete the share<span class="with-files"> and its files</span></span></button></footer>

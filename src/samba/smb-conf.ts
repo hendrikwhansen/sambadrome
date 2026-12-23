@@ -1,4 +1,10 @@
-import type { Config, Share } from "../config/schema.ts";
+import {
+  type Config,
+  DEFAULT_STORAGE,
+  type Share,
+  shareFolder,
+  storageOf,
+} from "../config/schema.ts";
 
 /**
  * Kept identical to the first lines of rootfs/etc/samba/smb.conf and to the copy in smbctl.
@@ -31,7 +37,7 @@ function renderShare(share: Share): string {
   const writers = share.readOnly
     ? []
     : share.access.filter((entry) => entry.level === "rw").map((entry) => entry.user);
-  const lines = [`[${share.name}]`, `   path = /shares/${share.path}`];
+  const lines = [`[${share.name}]`, `   path = ${shareFolder(share)}`];
   if (share.comment !== "") lines.push(`   comment = ${share.comment}`);
   lines.push(`   browseable = ${yesNo(share.browseable)}`, "   read only = yes");
   // An empty list would let every SMB user in. shareowner has no Samba password, so nobody gets in.
@@ -52,8 +58,18 @@ function renderShare(share: Share): string {
 const lanBinding = (address: string): string =>
   `   interfaces = ${address}\n   bind interfaces only = yes\n`;
 
-/** Turns the configuration into the text of smb.conf. With a LAN address, smbd only listens there. */
-export function renderSmbConf(config: Config, lanAddress?: string): string {
+/**
+ * Turns the configuration into the text of smb.conf. With a LAN address, smbd only listens there.
+ * A share is left out when its storage is not one of those that are mounted.
+ */
+export function renderSmbConf(
+  config: Config,
+  {
+    lanAddress,
+    storages = [DEFAULT_STORAGE],
+  }: { lanAddress?: string | undefined; storages?: readonly string[] } = {},
+): string {
   const global = GLOBAL_SECTION + (lanAddress === undefined ? "" : lanBinding(lanAddress));
-  return [global, ...config.shares.map(renderShare)].join("\n");
+  const shares = config.shares.filter((share) => storages.includes(storageOf(share)));
+  return [global, ...shares.map(renderShare)].join("\n");
 }

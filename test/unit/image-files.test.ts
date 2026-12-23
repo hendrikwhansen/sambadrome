@@ -140,7 +140,7 @@ test("smbctl and the renderer write the same LAN binding", () => {
     ),
   );
   assert.equal(
-    renderSmbConf(emptyConfig(), "192.168.1.10"),
+    renderSmbConf(emptyConfig(), { lanAddress: "192.168.1.10" }),
     `${smbConf}   interfaces = 192.168.1.10\n   bind interfaces only = yes\n`,
   );
 });

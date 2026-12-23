@@ -190,7 +190,13 @@ describe("a new share", () => {
     ["a reserved name", { name: "Homes" }, 422, "name", /The share name is a reserved name\./],
     ["a name in use", { name: "data" }, 409, "name", /The share &#39;Data&#39; already exists\./],
     ["a path with ..", { path: "a/../b" }, 422, "path", /The folder must not contain \. or \.\./],
-    ["an absolute path", { path: "/etc" }, 422, "path", /The folder must be relative to \/shares/],
+    [
+      "an absolute path",
+      { path: "/etc" },
+      422,
+      "path",
+      /The folder must be relative to the storage, such as \/shares/,
+    ],
     ["a bad comment", { comment: "100 %" }, 422, "comment", /The comment must not contain any of/],
   ];
   for (const [what, fields, status, field, message] of refused) {
@@ -1013,5 +1019,61 @@ describe("htmx", () => {
         { code: "[45]..", swap: true, error: true },
       ]);
     });
+  });
+});
+
+describe("a share in another storage", () => {
+  const films: Share = { ...data, name: "Films", path: "films", storage: "media" };
+  const withFilms: Config = { ...config, shares: [films] };
+  const folder = /<span class="mono">\/storage\/media\/films<\/span>|>\/storage\/media\/films</;
+  const pages = ["/shares", "/shares/Films", "/shares/Films/edit", "/shares/Films/delete"];
+
+  /** Mounts "media", with one file in the folder of the share. "shares" has two in the same path. */
+  async function mountMedia(web: TestWeb): Promise<void> {
+    const dir = join(web.dir, "media");
+    web.service.storages = [...web.service.storages, { name: "media", dir }];
+    await mkdir(join(dir, "films"), { recursive: true });
+    await writeFile(join(dir, "films", "file"), "12345");
+    await mkdir(join(web.service.sharesDir, "films"), { recursive: true });
+    for (const name of ["a", "b"]) {
+      await writeFile(join(web.service.sharesDir, "films", name), "1234567890");
+    }
+  }
+
+  it("is shown with its folder, and the delete page counts that folder", async () => {
+    await start(async (browser, web) => {
+      await mountMedia(web);
+      for (const url of pages) {
+        const { status, body } = await browser.get(url);
+        assert.equal(status, 200, url);
+        assert.match(body, folder, url);
+        assert.doesNotMatch(body, /\/shares\/films/, url);
+      }
+      const { body } = await browser.get("/shares/Films/delete");
+      assert.match(body, /The folder holds 1 file, 5 bytes\./);
+      assert.match(body, /Everything in \/storage\/media\/films is deleted for good\./);
+
+      // The edit form that comes back with an error has the folder too.
+      await browser.get("/shares/Films/edit");
+      const stale = await browser.post("/shares/Films/edit", { revision: "3" });
+      assert.equal(stale.status, 409);
+      assert.match(stale.body, folder);
+    }, withFilms);
+  });
+
+  it("is still shown when the storage is gone, and its files cannot be deleted", async () => {
+    await start(async (browser) => {
+      for (const url of pages) {
+        const { status, body } = await browser.get(url);
+        assert.equal(status, 200, url);
+        assert.match(body, folder, url);
+      }
+      const { body } = await browser.get("/shares/Films/delete");
+      assert.match(
+        body,
+        /Sambadrome cannot delete them, because nothing is mounted at \/storage\/media/,
+      );
+      assert.doesNotMatch(body, /deleteFiles|confirmName|The folder holds/);
+    }, withFilms);
   });
 });

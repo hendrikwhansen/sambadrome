@@ -15,6 +15,8 @@ export interface Call {
 }
 
 export interface TestContext extends ServiceContext {
+  /** The folder of the storage "shares". */
+  sharesDir: string;
   calls: Call[];
   dir: string;
   /** The commands in the order they were called. */
@@ -57,6 +59,7 @@ export async function context(initial: Config = emptyConfig()): Promise<TestCont
     lock: new FileLock(dir),
     owner: { uid: 1000, gid: 1000 },
     lanAddress: undefined,
+    storages: [{ name: "shares", dir: join(dir, "shares") }],
     sharesDir: join(dir, "shares"),
     freeBytes: async () => 10 ** 15,
     mountPoints: async () => [],

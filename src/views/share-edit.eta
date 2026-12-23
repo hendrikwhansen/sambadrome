@@ -1,5 +1,5 @@
 <% layout("./layout", { title: `Edit share ${it.share.name}`, narrow: true, back: { url: `/shares/${it.share.name}`, text: it.share.name } }) %>
-<p class="muted">The name and the folder (<span class="mono">/shares/<%= it.share.path %></span>) cannot be changed. To change them, delete the share and create it again. To keep the files, uncheck &quot;Also delete the folder and all files in it&quot; when you delete it. Access must be given again.</p>
+<p class="muted">The name and the folder (<span class="mono"><%= it.folder %></span>) cannot be changed. To change them, delete the share and create it again. To keep the files, uncheck &quot;Also delete the folder and all files in it&quot; when you delete it. Access must be given again.</p>
 <form method="post" action="/shares/<%= it.share.name %>/edit" class="panel">
 <%~ include("./change", it) %>
 <%~ include("./share-fields", it) %>

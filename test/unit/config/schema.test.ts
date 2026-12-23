@@ -242,3 +242,28 @@ test("an overlap names both shares, once for each pair", () => {
 test("a configuration without a limit gets no new field", () => {
   assert.deepEqual(configSchema.parse(valid()), valid());
 });
+
+const inStorage = (share: ConfigShare, storage: string): ConfigShare => ({ ...share, storage });
+
+test("a share can name its storage", () => {
+  for (const storage of ["media", "shares", "Disk_2"]) {
+    const share = inStorage(aShare("Data", "data"), storage);
+    assert.deepEqual(withShares(share).data?.shares, [share], storage);
+  }
+  for (const storage of ["", "a/b", "..", "my disk"]) {
+    const result = withShares(inStorage(aShare("Data", "data"), storage));
+    assert.ok(!result.success, storage);
+    assert.match(formatIssues(result.error), /^shares\[0\]\.storage: /);
+  }
+});
+
+test("folders are only compared within a storage", () => {
+  const one = aShare("One", "mac", 500);
+  const two = aShare("Two", "mac", 500);
+  assert.ok(withShares(one, inStorage(two, "media")).success);
+  assert.ok(!withShares(inStorage(one, "media"), inStorage(two, "media")).success);
+  // Written out, "shares" is the same as left out.
+  const result = withShares(one, inStorage(two, "shares"));
+  assert.ok(!result.success);
+  assert.match(formatIssues(result.error), /\(\/shares\/mac\)/);
+});

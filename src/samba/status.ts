@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Config, sameName } from "../config/schema.ts";
+import { type Config, sameName, shareFolder } from "../config/schema.ts";
 import { localTime } from "../time.ts";
 import type { Smbctl } from "./smbctl.ts";
 
@@ -128,7 +128,7 @@ export function parseStatus(json: string, config: Config): RunningStatus {
 
   const shareOf = (servicePath: string | undefined, openPid: string | number | undefined) => {
     if (servicePath === undefined) return UNKNOWN;
-    const named = config.shares.filter((share) => `/shares/${share.path}` === servicePath);
+    const named = config.shares.filter((share) => shareFolder(share) === servicePath);
     if (named.length === 1) return named[0]?.name ?? servicePath;
     if (named.length > 1) {
       const used = named.filter((share) =>

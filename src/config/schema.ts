@@ -77,7 +77,8 @@ function sharePathProblem(path: string): string | undefined {
   }
   if (/[%"\\:*?<>|]/.test(path)) return 'must not contain any of % " \\ : * ? < > |';
   if (Buffer.byteLength(path) > 1024) return "must be at most 1024 bytes";
-  if (path.startsWith("/")) return "must be relative to /shares, without a leading /";
+  if (path.startsWith("/"))
+    return "must be relative to the storage, such as /shares, without a leading /";
   for (const part of path.split("/")) {
     if (part === "") return "must not end with / or contain //";
     if (part === "." || part === "..") return "must not contain . or .. as a folder name";
@@ -125,6 +126,11 @@ const accessEntrySchema = z.strictObject({ user: userNameSchema, level: accessLe
 const shareSchema = z.strictObject({
   name: shareNameSchema,
   path: sharePathSchema,
+  /**
+   * The storage that the folder is in. Left out, it is "shares". An older Sambadrome refuses a file
+   * with the field.
+   */
+  storage: storageNameSchema.optional(),
   comment: commentSchema,
   browseable: z.boolean(),
   readOnly: z.boolean(),
@@ -154,6 +160,18 @@ export function foldersOverlap(a: string, b: string): boolean {
   return first.startsWith(second) || second.startsWith(first);
 }
 
+/** The name of the storage that a share is in. */
+export const storageOf = (share: Pick<Share, "storage">): string =>
+  share.storage ?? DEFAULT_STORAGE;
+
+/** The folder of a share as it is shown, and as it is in smb.conf. */
+export const shareFolder = (share: Pick<Share, "storage" | "path">): string =>
+  `${storageFolder(storageOf(share))}/${share.path}`;
+
+/** foldersOverlap for two shares. Folders in different storages have nothing in common. */
+export const shareFoldersOverlap = (a: Share, b: Share): boolean =>
+  storageOf(a) === storageOf(b) && foldersOverlap(a.path, b.path);
+
 /**
  * Why a share cannot have its folder because of another share, or undefined. A Time Machine share
  * has its folder for itself: others could change the backup, and other files are not counted.
@@ -161,11 +179,11 @@ export function foldersOverlap(a: string, b: string): boolean {
 export function folderProblem(share: Share, others: readonly Share[]): string | undefined {
   const other = others.find((candidate) => {
     if (share.timeMachineGB === undefined && candidate.timeMachineGB === undefined) return false;
-    return foldersOverlap(share.path, candidate.path);
+    return shareFoldersOverlap(share, candidate);
   });
   if (other === undefined) return undefined;
   const { name } = other.timeMachineGB === undefined ? share : other;
-  return `must not be the folder of the share '${other.name}' (/shares/${other.path}), or inside or above it, because '${name}' is a Time Machine share`;
+  return `must not be the folder of the share '${other.name}' (${shareFolder(other)}), or inside or above it, because '${name}' is a Time Machine share`;
 }
 
 export const configSchema = z

@@ -1,7 +1,6 @@
-import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { auditRequest } from "../audit/record.ts";
-import type { AccessLevel, Config } from "../config/schema.ts";
+import { type AccessLevel, type Config, shareFolder } from "../config/schema.ts";
 import { ServiceError } from "../errors.ts";
 import { describeFolderSize, folderSize } from "../samba/folder-size.ts";
 import type { Notice } from "../samba/notices.ts";
@@ -15,6 +14,7 @@ import {
   grantAccess,
   revokeAccess,
 } from "../samba/shares.ts";
+import { realFolder } from "../samba/storages.ts";
 import { notCounted } from "../samba/time-machine.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { makeChange } from "./changes.ts";
@@ -34,7 +34,8 @@ async function shareData(service: ServiceContext, config: Config, name: string) 
   const others = config.users
     .map((user) => user.name)
     .filter((user) => !share.access.some((entry) => entry.user === user));
-  return { share, access, others, uncounted: await notCounted(service, share) };
+  const uncounted = await notCounted(service, share);
+  return { share, folder: shareFolder(share), access, others, uncounted };
 }
 
 /**
@@ -45,9 +46,12 @@ async function deleteData(service: ServiceContext, config: Config, name: string)
   const share = getShare(config, name);
   const others = config.shares.filter((other) => other.name !== share.name);
   const problem = await deletionProblem(service, share, others);
-  if (problem !== undefined) return { share, problem };
-  const size = await folderSize(join(service.sharesDir, share.path));
-  return { share, holds: describeFolderSize(size), missing: size.state === "missing" };
+  const folder = shareFolder(share);
+  // A storage that is gone is one of the problems.
+  const real = realFolder(service.storages, share);
+  if (problem !== undefined || real === undefined) return { share, folder, problem };
+  const size = await folderSize(real);
+  return { share, folder, holds: describeFolderSize(size), missing: size.state === "missing" };
 }
 
 /** The fields of share-fields.eta. A checkbox is only sent when it is checked. */
@@ -61,7 +65,8 @@ function shareFields(request: FastifyRequest) {
 
 export function shareRoutes(app: FastifyInstance, service: ServiceContext): void {
   app.get("/shares", async (_request, reply) => {
-    const { shares } = await service.store.load();
+    const config = await service.store.load();
+    const shares = config.shares.map((share) => ({ ...share, folder: shareFolder(share) }));
     return reply.page("shares", { shares });
   });
 
@@ -147,7 +152,8 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const share = getShare(config, request.params.name);
     const { comment, browseable, readOnly, timeMachineGB } = share;
     const fields = { comment, hidden: !browseable, readOnly, timeMachineGB };
-    return reply.page("share-edit", { share, ...fields, revision: config.revision });
+    const folder = shareFolder(share);
+    return reply.page("share-edit", { share, folder, ...fields, revision: config.revision });
   });
 
   app.post<NameParams>("/shares/:name/edit", (request, reply) => {
@@ -174,7 +180,8 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
         view: "share-edit",
         data: (config) => {
           const share = getShare(config, name);
-          return { share, ...fields, timeMachineGB: timeMachineGB ?? share.timeMachineGB };
+          const limit = timeMachineGB ?? share.timeMachineGB;
+          return { share, folder: shareFolder(share), ...fields, timeMachineGB: limit };
         },
       },
     });
