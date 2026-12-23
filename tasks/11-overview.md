@@ -14,7 +14,8 @@ Context files: `VISION.md`, `CLAUDE.md`, `docs/epics/README.md`
 | [11.5](11.5-web-ui.md) | Time Machine shares in the web UI | 11.3, 11.4 | The checkbox and the limit on the forms, and both in the list and on the page of the share. |
 | [11.6](11.6-announce-with-mdns.md) | Announce Time Machine shares | 11.3, 11.4 | `smbctl apply` writes Avahi's file for the visible Time Machine shares, and a failure is only a warning. |
 | [11.7](11.7-guide-and-documents.md) | Guide and documents | 11.1–11.6 | `docs/time-machine.md`, and the README, VISION.md, `docs/security.md` and the epic match the code. |
-| [11.8](11.8-release-v0.7.0.md) | Release v0.7.0 | 11.7 | The run pushes the tag `v0.7.0`, and the published image is pulled anonymously and smoke-tested on both architectures. |
+| [11.8](11.8-release-v0.7.0.md) | Release v0.7.0 | 11.7, 11.9 | The run pushes the tag `v0.7.0`, and the published image is pulled anonymously and smoke-tested on both architectures. |
+| [11.9](11.9-open-low-findings.md) | Open low findings | 11.7 | The three open low findings of 11.4 and 11.6 are fixed before the release. Added by the orchestrator after the run, at the owner's request. |
 
 11.1, 11.2 and 11.6 change what `smbctl` does or accepts as root. Each says so in its commit message and updates `docs/security.md` in the same change. 11.6 extends a test that 11.4 changes. It does not need 11.5, but 11.4, 11.5 and 11.6 all change `src/samba/shares.ts` and `src/samba/notices.ts`, so they are done one at a time.
 

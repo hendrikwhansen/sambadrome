@@ -12,6 +12,7 @@ import {
   uncountedBackup,
   usedByBackups,
 } from "../../../src/samba/time-machine.ts";
+import { infoPlists } from "../../info-plists.ts";
 import { context } from "./context.ts";
 
 const GB = 1_000_000_000;
@@ -130,6 +131,17 @@ describe("what is in the folder of a Time Machine share", () => {
         await make(folder);
         assert.equal(await usedByBackups(folder), used * GB);
         assert.equal(await hasOtherFiles(folder), other);
+        assert.equal(await uncountedBackup(folder), uncounted);
+      });
+    });
+  }
+
+  for (const { title, text, bandSize } of infoPlists) {
+    it(`reads an Info.plist as Samba does: ${title}`, async () => {
+      await inFolder(async (folder) => {
+        await bundle(folder, "Mac.sparsebundle", 10, text);
+        assert.equal(await usedByBackups(folder), 10 * (bandSize ?? 0));
+        const uncounted = bandSize === undefined ? "Mac.sparsebundle" : undefined;
         assert.equal(await uncountedBackup(folder), uncounted);
       });
     });

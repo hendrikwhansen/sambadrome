@@ -208,8 +208,8 @@ END
   printf '  </service>\n</service-group>\n'
 }
 
-# Tells Avahi which Time Machine shares to announce. Avahi reads the folder again by itself.
-announce() {
+# Writes Avahi's file for the visible Time Machine shares, or removes it when there are none.
+write_announcement() {
   names="$(visible_time_machines)" || return 1
   if [ -z "$names" ]; then
     rm -f "$TIME_MACHINE_SERVICE"
@@ -228,6 +228,19 @@ announce() {
     rm -f "$new"
     return 1
   fi
+}
+
+# Tells Avahi which Time Machine shares to announce. Avahi reads the folder again by itself.
+# It only warns when it fails. Nothing is then announced rather than old names.
+announce() {
+  reason="$(write_announcement 2>&1)" && return 0
+  if removal="$(rm -f "$TIME_MACHINE_SERVICE" 2>&1)"; then
+    outcome="Time Machine shares are not announced with mDNS, so a Mac may not find them by itself"
+  else
+    outcome="the Time Machine shares could not be announced with mDNS, and old names can still be announced"
+    reason="$reason $removal"
+  fi
+  warn "$outcome: $(printf '%s' "$reason" | tr '\n' ' ')"
 }
 
 reload_smbd() {
@@ -259,8 +272,7 @@ apply() {
     fail "smbd did not reload its configuration"
   fi
   # smb.conf is in force now, so a failure here is only a warning.
-  reason="$(announce 2>&1)" ||
-    warn "the Time Machine shares could not be announced with mDNS, so a Mac may not find them by itself: $(printf '%s' "$reason" | tr '\n' ' ')"
+  announce
 }
 
 # --- users ----------------------------------------------------------------

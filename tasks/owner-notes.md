@@ -1,5 +1,13 @@
 # Owner notes
 
+## Blocking
+
+**Task 11.8 (release v0.7.0): the tag is not pushed.** It now waits for 11.9 as well: the owner asked for the open low findings to be fixed. Do not push the tag on 5c84470 before the owner has said which commit to release.
+
+- **Problem:** auto mode denied the worker's `git tag v0.7.0 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86 && git push origin refs/tags/v0.7.0` ("Destructive or Unwanted Actions"). Nobody has tried another way. No tag exists locally or on `origin`, and `0.7.0` is not published. CI has passed on the commit and `sha-5c84470` exists (details under "Task 11.8").
+- **Solutions:** (a) run the two commands yourself: `git tag v0.7.0 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86` and then `git push origin refs/tags/v0.7.0`; or (b) allow that push, and run the task again. Either way the version is public at once.
+- **Recommendation:** (a). Then run `/implement-tasks 11.8` again. The remaining work (plan steps 6-10) is done by a new worker in implement mode, even though there are uncommitted changes: they are only notes and the epic tick, not a finished implementation to review.
+
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
 Scope (current run): 11.* in tasks/, in support of the epic docs/epics/11-time-machine.md and the vision described in VISION.md.
@@ -304,8 +312,9 @@ Open items for the owner:
 | 11.4 | done | 3f5b47f | 1 |
 | 11.5 | done | 97fe26e | 1 |
 | 11.6 | done | b653e2e | 1 |
-| 11.7 | in progress | | |
-| 11.8 | pending | | |
+| 11.7 | done | 5c84470 | 1 |
+| 11.8 | blocked | | |
+| 11.9 | in progress | | |
 
 ## Orchestration
 
@@ -339,6 +348,7 @@ Open items for the owner:
 - [note] CI passed for every push from 07.1 to 07.7. It failed for 07.8 (run 51107470959, commit 1a42eda): the first Grype scan found three high vulnerabilities with a fix in busybox, busybox-binsh and ssl_client 1.38.0-r9 (CVE-2026-124747, CVE-2026-38755, CVE-2026-38753; all fixed in 1.38.0-r13). The image was not built or published, so `edge` is still the image from 07.7. The orchestrator wrote the fix up as task 07.10.
 
 - [note] Epic 11 run: the first push also pushes ceded07 (the plan for epic 11), which was not on origin before the run.
+- [note] The owner asked for the open low findings of epic 11 to be fixed. The orchestrator wrote them up as task 11.9, as was done with 07.12. It runs before 11.8, which is paused.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -867,8 +877,8 @@ Open items for the owner:
 ## Task 11.4
 
 [review 1] Build, lint, typecheck, unit tests (811 passed, 2 skipped on Windows; the changed files also on Linux), page check, smoke test and integration tests (276 passed) pass. All acceptance criteria met. Two low findings, both in code given by the plan: F1 (free space counted with `bsize` instead of `frsize`) and F2 (an unusual `Info.plist` is not read exactly as Samba does).
-[open low] F1: free space is counted with `bsize` instead of `frsize`, too large on a disk where they differ (src/samba/service.ts)
-[open low] F2: an unusual `Info.plist` is not read exactly as Samba does, so the warning can be missing or wrong (src/samba/time-machine.ts)
+[closed in 11.9] F1: free space is counted with `bsize` instead of `frsize`, too large on a disk where they differ (src/samba/service.ts)
+[closed in 11.9] F2: an unusual `Info.plist` is not read exactly as Samba does, so the warning can be missing or wrong (src/samba/time-machine.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 11.5
@@ -879,7 +889,7 @@ Open items for the owner:
 ## Task 11.6
 
 [note] This extends `smbctl` (root): `apply` now also writes and removes `/etc/avahi/services/timemachine.service`. Call that out in the commit message.
-[open low] F1: when Avahi's file cannot be replaced, the old one stays, so a hidden or deleted Time Machine share can still be announced (rootfs/usr/local/bin/smbctl)
+[closed in 11.9] F1: when Avahi's file cannot be replaced, the old one stays, so a hidden or deleted Time Machine share can still be announced (rootfs/usr/local/bin/smbctl)
 [note] Recorded, awaiting commit.
 
 ## Task 11.7
@@ -890,3 +900,16 @@ Open items for the owner:
 - [note] Recorded, awaiting commit.
 
 ## Task 11.8
+
+[note] Blocked before the release: auto mode denied `git tag v0.7.0 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86 && git push origin refs/tags/v0.7.0` ("Destructive or Unwanted Actions"), so no tag was created or pushed and `0.7.0` is not published. To finish: the owner allows or runs that command, then the task goes on from step 6.
+[note] Ready to release: CI passed on 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86 (https://github.com/hendrikwhansen/sambadrome/actions/runs/51229015474); `sha-5c84470` has digest sha256:1329610f25474012d75a104c5a8554bfaedb79f3bdd02c6f13ebc814d3272862, and `0.7.0` was not found.
+
+## Task 11.9
+
+[note] `smbctl`, which runs as root, was changed: `apply` removes `/etc/avahi/services/timemachine.service` when it cannot replace it. Call it out in the commit message.
+[disagreement] Samba in the image does not stop at a first `band-size` key line with other text after it: it takes a later line that has only the key, and the backup is counted. Samba also requires only blanks before the key. `bandSize` does as Samba (checked by `test/integration/time-machine.test.ts` with `test/info-plists.ts`).
+[note] Two exotic differences from Samba are left in `bandSize`, outside this finding: Samba stops reading at a NUL byte, and it also reads a number of more than 15 digits.
+[assumption] The warning for an announcement that was removed now starts "Time Machine shares are not announced with mDNS"; the tests of the two failures use stand-ins for `mktemp`, `mv` and `rm` earlier in the PATH of `smbctl`, inside the test container.
+[note] Found while testing, not one of the three findings and not fixed: Avahi compares the time of `timemachine.service` in whole seconds, so of two changes to the file within the same second it only announces the first, until a later change or a restart. Seen in the image with two `share add` right after each other, and confirmed by writing the file twice with the same time. A share hidden or deleted that fast can still be announced by name.
+[open low] F1: "An old announcement can stay" does not say that Avahi misses the second of two changes within the same second, so a share hidden or deleted that fast can still be announced (docs/security.md)
+[note] Recorded, awaiting commit.

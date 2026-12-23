@@ -242,9 +242,85 @@ describe("DISCOVERY=all", () => {
       await announced([]);
     });
 
+    /** Puts a program before the real one in smbctl's PATH, which fails on Avahi's file. */
+    async function breakProgram(name: "mktemp" | "mv" | "rm", argument: string): Promise<void> {
+      const script = `printf '%s\\n' '#!/bin/sh' \\
+  'case "$*" in ${argument}) echo "${name} made to fail" >&2; exit 1 ;; esac' \\
+  'exec /bin/${name} "$@"' >/usr/sbin/${name} && chmod 0755 /usr/sbin/${name}`;
+      const result = await stack.samba("sh", "-ec", script);
+      assert.equal(result.code, 0, result.stderr);
+    }
+
+    const mendProgram = async (name: string) => {
+      assert.equal((await stack.samba("rm", "-f", `/usr/sbin/${name}`)).code, 0);
+    };
+
+    /** Hides Mac2 while Avahi's file cannot be replaced. Returns what was written to stderr. */
+    async function hideWithoutAnnouncing(): Promise<string> {
+      const result = await stack.samba("sambadrome", "share", "edit", "Mac2", "--hidden");
+      assert.equal(result.code, 0, result.stderr);
+      const smbConf = (await stack.samba("cat", "/etc/samba/smb.conf")).stdout;
+      assert.match(smbConf, /^\[Mac2\]\n(?: {3}.*\n)*? {3}browseable = no$/m);
+      return result.stderr;
+    }
+
+    const folderList = async () => (await stack.samba("ls", "-A", "/etc/avahi/services")).stdout;
+
+    /** Adds Mac and Mac2, and waits until both are announced. */
+    async function addBoth(): Promise<void> {
+      await sambadrome(stack, "share", "add", "Mac", "--time-machine", "500");
+      // Avahi compares the file's time in whole seconds, and would miss a change within the same.
+      await announced([disk(0, "Mac")]);
+      await sambadrome(stack, "share", "add", "Mac2", "--time-machine", "100");
+      await announced(both);
+    }
+
+    for (const [name, argument] of [
+      ["mktemp", "*timemachine.service.*"],
+      ["mv", "*/timemachine.service"],
+    ] as const) {
+      it(`announces no Time Machine share when ${name} fails, rather than old names`, async () => {
+        await addBoth();
+        await breakProgram(name, argument);
+        try {
+          const stderr = await hideWithoutAnnouncing();
+          assert.match(stderr, /warning: Time Machine shares are not announced with mDNS/);
+          assert.equal(await exists(), false);
+          assert.equal(await folderList(), "smb.service\n");
+          await waitFor("no disks", async () => (await disks()).length === 0);
+          await announced([]);
+        } finally {
+          await mendProgram(name);
+        }
+        await sambadrome(stack, "share", "del", "Mac2");
+        await sambadrome(stack, "share", "del", "Mac");
+      });
+    }
+
+    it("says that old names can still be announced when the file cannot be removed", async () => {
+      await addBoth();
+      await breakProgram("mv", "*/timemachine.service");
+      await breakProgram("rm", "*/timemachine.service");
+      try {
+        const stderr = await hideWithoutAnnouncing();
+        assert.match(
+          stderr,
+          /warning: the Time Machine shares could not be announced with mDNS, and old names can still be announced: .*mv made to fail.*rm made to fail/,
+        );
+        assert.equal(await folderList(), "smb.service\ntimemachine.service\n");
+        assert.equal((await inFile()).length, 2);
+      } finally {
+        await mendProgram("mv");
+        await mendProgram("rm");
+      }
+      await sambadrome(stack, "share", "del", "Mac2");
+      await sambadrome(stack, "share", "del", "Mac");
+      assert.equal(await exists(), false);
+    });
+
     it("warns when the file cannot be written, and makes the change", async () => {
       const folder = "/etc/avahi/services";
-      const warning = /warning: the Time Machine shares could not be announced with mDNS/;
+      const warning = /warning: Time Machine shares are not announced with mDNS/;
       assert.equal((await stack.samba("mv", folder, `${folder}.away`)).code, 0);
       try {
         const added = await stack.samba(

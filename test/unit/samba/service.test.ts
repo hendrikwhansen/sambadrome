@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { containerService } from "../../../src/samba/service.ts";
+import { containerService, freeSpace } from "../../../src/samba/service.ts";
 
 test("the files in the shares are owned by PUID and PGID, or 1000", () => {
   assert.deepEqual(containerService({ PUID: "1234", PGID: "100" }).owner, { uid: 1234, gid: 100 });
@@ -16,4 +16,10 @@ test("LAN_IP is the address that smbd listens on", () => {
 
 test("the shares are in /shares", () => {
   assert.equal(containerService({}).sharesDir, "/shares");
+});
+
+test("the free space is counted in units of frsize, not bsize", () => {
+  // A FUSE disk can report a larger block size for transfers than the unit it counts blocks in.
+  const answer = { bavail: 1000, bsize: 1_048_576, frsize: 4096 };
+  assert.equal(freeSpace(answer), 4_096_000);
 });

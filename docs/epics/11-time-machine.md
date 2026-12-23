@@ -91,7 +91,7 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
 - [x] With mDNS on, the visible Time Machine shares are announced and no other shares. With it off, nothing is announced.
 - [x] A `config.json` from before this epic works unchanged, and so do the files in its shares.
 - [ ] The guide describes the setup on the Mac, the limit and its risks. VISION.md, `docs/security.md`, the README and CLAUDE.md are up to date.
-- [ ] Tests pass in CI.
+- [x] Tests pass in CI.
 - [ ] `ghcr.io/hendrikwhansen/sambadrome:0.7.0` is published.
 
 Checked by hand with a real Mac on a supported version of macOS:

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { infoPlists } from "../info-plists.ts";
 import { Browser, Stack } from "./harness.ts";
 
 const stack = new Stack();
@@ -53,6 +54,26 @@ describe("a Time Machine share", () => {
     assert.deepEqual(await space("Mac"), { size: GB500, free: GB500 });
     await backup("/shares/Mac/Mac.sparsebundle", 10);
     assert.deepEqual(await space("Mac"), { size: GB500, free: 478_515_625 });
+  });
+
+  it("reads an unusual Info.plist as Sambadrome does", async () => {
+    const info = "/shares/Mac/Mac.sparsebundle/Info.plist";
+    const write = async (text: string) => {
+      const encoded = Buffer.from(text).toString("base64");
+      const result = await stack.client("sh", "-ec", `echo ${encoded} | base64 -d > ${info}`);
+      assert.equal(result.code, 0, result.stderr);
+    };
+    const original = (await stack.client("cat", info)).stdout;
+    const free: Record<string, number> = {};
+    const expected: Record<string, number> = {};
+    for (const { title, text, bandSize = 0 } of infoPlists) {
+      await write(text);
+      free[title] = (await space("Mac")).free;
+      // The backup has 10 bands.
+      expected[title] = Math.floor((500_000_000_000 - 10 * bandSize) / 1024);
+    }
+    await write(original);
+    assert.deepEqual(free, expected);
   });
 
   it("gets a new limit for new connections, and nobody is disconnected", async () => {

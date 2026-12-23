@@ -17,7 +17,10 @@ const BACKUP = /\.(sparsebundle|backupbundle)$/i;
 const isMissing = (error: unknown): boolean =>
   ["ENOENT", "ENOTDIR", "ELOOP"].includes((error as NodeJS.ErrnoException).code ?? "");
 
-/** The size of one band, read the way Samba does: the number is on the line after the key. */
+/**
+ * The size of one band, read the way Samba does: the first line that has only the key, and the
+ * number alone on the line after it. A line ends at its first CR.
+ */
 async function bandSize(bundle: string): Promise<number | undefined> {
   // SMB users write here: a link is not followed, and a pipe does not make this wait.
   const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = constants;
@@ -32,8 +35,10 @@ async function bandSize(bundle: string): Promise<number | undefined> {
     if (!(await file.stat()).isFile()) return undefined;
     const { buffer, bytesRead } = await file.read(Buffer.alloc(MAX_PLIST), 0, MAX_PLIST, 0);
     const text = buffer.toString("utf8", 0, bytesRead);
-    const pattern = /<key>band-size<\/key>[^\n]*\n[ \t]*<integer>(\d{1,15})<\/integer>(?:\n|$)/;
-    const found = pattern.exec(text);
+    const lines = text.split("\n").map((line) => line.split("\r", 1)[0] ?? "");
+    const key = lines.findIndex((line) => /^[ \t]*<key>band-size<\/key>$/.test(line));
+    if (key === -1) return undefined;
+    const found = /^[ \t]*<integer>(\d{1,15})<\/integer>$/.exec(lines[key + 1] ?? "");
     return found === null ? undefined : Number(found[1]);
   } finally {
     await file.close();
