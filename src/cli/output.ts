@@ -44,12 +44,13 @@ export function userTable(config: Config): string {
 
 export function shareTable(config: Config): string {
   return table([
-    ["NAME", "FOLDER", "VISIBLE", "READ-ONLY", "ACCESS", "COMMENT"],
+    ["NAME", "FOLDER", "VISIBLE", "READ-ONLY", "TIME MACHINE", "ACCESS", "COMMENT"],
     ...config.shares.map((share) => [
       share.name,
       share.path,
       share.browseable ? "yes" : "no",
       share.readOnly ? "yes" : "no",
+      share.timeMachineGB === undefined ? "-" : `${share.timeMachineGB} GB`,
       share.access.map((entry) => `${entry.user}:${entry.level}`).join(" ") || "-",
       share.comment || "-",
     ]),

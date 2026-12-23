@@ -38,6 +38,7 @@ const OPTIONS = {
   visible: { type: "boolean" },
   "read-only": { type: "boolean" },
   writable: { type: "boolean" },
+  "time-machine": { type: "string" },
 } as const;
 
 type Options = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>["values"];
@@ -165,10 +166,12 @@ const COMMANDS: Record<string, Command> = {
     run: async (ctx) => ctx.stdout(shareTable(await ctx.service.store.load())),
   },
   "share add": {
-    usage: "<name> [--path <folder>] [--comment <text>] [--hidden] [--read-only]",
-    summary: "Create a share. The folder is relative to /shares and defaults to the name",
+    usage:
+      "<name> [--path <folder>] [--comment <text>] [--hidden] [--read-only | --time-machine <GB>]",
+    summary:
+      "Create a share. The folder is relative to /shares and defaults to the name. With --time-machine it is for backups from a Mac, up to that size",
     arguments: 1,
-    options: ["path", "comment", "hidden", "read-only"],
+    options: ["path", "comment", "hidden", "read-only", "time-machine"],
     run: (ctx, [name = ""], options) =>
       change(
         ctx,
@@ -178,21 +181,25 @@ const COMMANDS: Record<string, Command> = {
           comment: options.comment,
           browseable: !options.hidden,
           readOnly: options["read-only"],
+          timeMachineGB: options["time-machine"],
         }),
         `Share '${name}' was created. Give users access with 'sambadrome access grant'.`,
         { action: "share.add", target: name },
       ),
   },
   "share edit": {
-    usage: "<name> [--comment <text>] [--hidden | --visible] [--read-only | --writable]",
-    summary: "Change a share. Its name and folder cannot be changed",
+    usage:
+      "<name> [--comment <text>] [--hidden | --visible] [--read-only | --writable] [--time-machine <GB>]",
+    summary:
+      "Change a share. Its name and folder cannot be changed. --time-machine changes the limit of a Time Machine share",
     arguments: 1,
-    options: ["comment", "hidden", "visible", "read-only", "writable"],
+    options: ["comment", "hidden", "visible", "read-only", "writable", "time-machine"],
     run: async (ctx, [name = ""], options) => {
       const edit = {
         comment: options.comment,
         browseable: either(options, "visible", "hidden"),
         readOnly: either(options, "read-only", "writable"),
+        timeMachineGB: options["time-machine"],
       };
       if (Object.values(edit).every((value) => value === undefined)) {
         throw new UsageError("nothing to change");

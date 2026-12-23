@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { Stack } from "./harness.ts";
+
+const stack = new Stack();
+const login = "alice%secret123";
+/** 500 GB, 600 GB and 8 GB in blocks of 1024 bytes. */
+const GB500 = 488_281_250;
+const GB600 = 585_937_500;
+const GB8 = 7_812_500;
+
+/** Runs sambadrome the way "docker exec -i" does, with the password on stdin. */
+const cli = (stdin: string, ...args: string[]) => stack.sambaInput(stdin, "sambadrome", ...args);
+
+async function mustCli(...args: string[]) {
+  const result = await cli("", ...args);
+  assert.equal(result.code, 0, `${args.join(" ")}: ${result.stderr}`);
+  return result;
+}
+
+/** The size of a share and the free space in it, in KiB, as a new connection sees them. */
+async function space(share: string): Promise<{ size: number; free: number }> {
+  const result = await stack.smb(share, login, "ls");
+  const found = /(\d+) blocks of size 1024\. (\d+) blocks available/.exec(result.stdout);
+  assert.ok(found, result.stdout + result.stderr);
+  return { size: Number(found[1]), free: Number(found[2]) };
+}
+
+/** Makes a backup as Samba counts it: band files, here empty, of 1 GB each. */
+async function backup(folder: string, bands: number): Promise<void> {
+  const script = `mkdir -p ${folder}/bands
+for i in $(seq 0 ${bands - 1}); do touch ${folder}/bands/$i; done
+printf '%s\\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0">' '<dict>' \
+  '<key>band-size</key>' '<integer>1000000000</integer>' '</dict>' '</plist>' > ${folder}/Info.plist
+chown -R 1234:100 ${folder}`;
+  const result = await stack.client("sh", "-ec", script);
+  assert.equal(result.code, 0, result.stderr);
+}
+
+before(async () => {
+  await stack.up();
+  const user = await cli("secret123\n", "user", "add", "alice");
+  assert.equal(user.code, 0, user.stderr);
+  for (const args of [["Mac", "--time-machine", "500"], ["Data"]]) {
+    await mustCli("share", "add", ...args);
+    await mustCli("access", "grant", args[0] ?? "", "alice", "rw");
+  }
+});
+after(() => stack.destroy());
+
+describe("a Time Machine share", () => {
+  it("has the limit as its size, less the backups in it", async () => {
+    assert.deepEqual(await space("Mac"), { size: GB500, free: GB500 });
+    await backup("/shares/Mac/Mac.sparsebundle", 10);
+    assert.deepEqual(await space("Mac"), { size: GB500, free: 478_515_625 });
+  });
+
+  it("gets a new limit for new connections, and nobody is disconnected", async () => {
+    const connected = await stack.connect("Mac", login);
+    try {
+      const edit = await mustCli("share", "edit", "Mac", "--time-machine", "600");
+      assert.match(edit.stderr, /note: .*'Mac' sees the new limit when it has reconnected/);
+      assert.equal((await space("Mac")).size, GB600);
+      assert.ok(await connected.canWrite("Mac"));
+    } finally {
+      connected.close();
+    }
+  });
+
+  it("has no free space when the limit is below what the backups use", async () => {
+    await mustCli("share", "edit", "Mac", "--time-machine", "8");
+    assert.deepEqual(await space("Mac"), { size: GB8, free: 0 });
+  });
+
+  it("leaves an ordinary share with the size of the disk", async () => {
+    const df = await stack.client("df", "-k", "/shares");
+    assert.equal(df.code, 0, df.stderr);
+    const size = Number(df.stdout.trim().split("\n").at(-1)?.split(/\s+/)[1]);
+    assert.equal((await space("Data")).size, size);
+  });
+
+  it("keeps its folder for itself", async () => {
+    const config = async () => (await stack.samba("cat", "/data/config/config.json")).stdout;
+    const unchanged = await config();
+    for (const args of [
+      ["Other", "--path", "Mac/inside"],
+      ["Mac2", "--path", "Mac", "--time-machine", "100"],
+    ]) {
+      const result = await cli("", "share", "add", ...args);
+      assert.equal(result.code, 1, result.stderr);
+      assert.match(result.stderr, /error: the folder must not .*'Mac'/);
+    }
+    assert.equal(await config(), unchanged);
+  });
+
+  it("refuses a bad limit, read-only and a limit for an ordinary share", async () => {
+    const config = async () => (await stack.samba("cat", "/data/config/config.json")).stdout;
+    const unchanged = await config();
+    for (const [args, reason] of [
+      [["add", "Bad", "--time-machine", "1.5"], /the limit must be a whole number of GB/],
+      [["add", "Bad", "--time-machine", "500", "--read-only"], /cannot be read-only/],
+      [["edit", "Mac", "--read-only"], /cannot be read-only/],
+      [["edit", "Data", "--time-machine", "500"], /'Data' is not a Time Machine share/],
+    ] as const) {
+      const result = await cli("", "share", ...args);
+      assert.equal(result.code, 1, result.stderr);
+      assert.match(result.stderr, reason);
+    }
+    assert.equal(await config(), unchanged);
+  });
+
+  // Last, because it restarts the container.
+  it("has the same limit after a restart", async () => {
+    await stack.restart();
+    const list = await mustCli("share", "list");
+    assert.match(list.stdout, /Mac\s+Mac\s+yes\s+no\s+8 GB\s+alice:rw/);
+    assert.match(list.stdout, /Data\s+Data\s+yes\s+no\s+-\s+alice:rw/);
+    assert.equal((await space("Mac")).size, GB8);
+  });
+});

@@ -100,6 +100,14 @@ export const timeMachineLimitSchema = z
   .min(1, LIMIT_RULE)
   .max(1_000_000, LIMIT_RULE);
 
+/** The same limit as text, from a form or the command line. */
+export const typedLimitSchema = z
+  .string()
+  .trim()
+  .regex(/^[1-9][0-9]{0,6}$/, LIMIT_RULE)
+  .transform(Number)
+  .pipe(timeMachineLimitSchema);
+
 export const accessLevelSchema = z.enum(["r", "rw"], "must be r or rw");
 
 const accessEntrySchema = z.strictObject({ user: userNameSchema, level: accessLevelSchema });

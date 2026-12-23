@@ -2,10 +2,12 @@ import {
   type AccessLevel,
   accessLevelSchema,
   commentSchema,
+  folderProblem,
   type Share,
   sameName,
   shareNameSchema,
   sharePathSchema,
+  typedLimitSchema,
 } from "../config/schema.ts";
 import { parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
@@ -20,6 +22,11 @@ import {
 } from "./transaction.ts";
 
 const parseComment = (value: string) => parseField(commentSchema, "comment", "the comment", value);
+const parseLimit = (value: string) =>
+  parseField(typedLimitSchema, "timeMachineGB", "the limit", value);
+
+const readOnlyTimeMachine = () =>
+  new ServiceError("invalid", "a Time Machine share cannot be read-only", { field: "readOnly" });
 
 export async function addShare(
   ctx: ServiceContext,
@@ -29,6 +36,8 @@ export async function addShare(
     comment?: string;
     browseable?: boolean;
     readOnly?: boolean;
+    /** The limit in GB as it was typed. Given, the share is a Time Machine share. */
+    timeMachineGB?: string;
   },
 ): Promise<Notice[]> {
   const name = parseField(shareNameSchema, "name", "the share name", input.name);
@@ -40,6 +49,11 @@ export async function addShare(
     readOnly: input.readOnly ?? false,
     access: [],
   };
+  if (input.timeMachineGB !== undefined) {
+    // Only set when there is one: a field that is undefined counts as a change.
+    share.timeMachineGB = parseLimit(input.timeMachineGB);
+    if (share.readOnly) throw readOnlyTimeMachine();
+  }
   return ctx.lock.run(async () => {
     const config = await loadForChange(ctx, input);
     const existing = config.shares.find((other) => sameName(other.name, name));
@@ -47,6 +61,10 @@ export async function addShare(
       throw new ServiceError("conflict", `the share '${existing.name}' already exists`, {
         field: "name",
       });
+    }
+    const problem = folderProblem(share, config.shares);
+    if (problem !== undefined) {
+      throw new ServiceError("conflict", `the folder ${problem}`, { field: "path" });
     }
     const folder = await ctx.smbctl.shareMkdir(share.path);
     const next = structuredClone(config);
@@ -62,14 +80,32 @@ export async function addShare(
 
 export async function editShare(
   ctx: ServiceContext,
-  input: BasedOn & { name: string; comment?: string; browseable?: boolean; readOnly?: boolean },
+  input: BasedOn & {
+    name: string;
+    comment?: string;
+    browseable?: boolean;
+    readOnly?: boolean;
+    /** A new limit in GB as it was typed, for a Time Machine share. */
+    timeMachineGB?: string;
+  },
 ): Promise<Notice[]> {
   const comment = input.comment === undefined ? undefined : parseComment(input.comment);
+  const limit = input.timeMachineGB === undefined ? undefined : parseLimit(input.timeMachineGB);
   return ctx.lock.run(async () => {
     const config = await loadForChange(ctx, input);
     const next = structuredClone(config);
     const share = getShare(next, input.name);
+    if (limit !== undefined && share.timeMachineGB === undefined) {
+      throw new ServiceError(
+        "invalid",
+        `'${share.name}' is not a Time Machine share, and an existing share cannot become one. Create a new share for Time Machine`,
+        { field: "timeMachineGB" },
+      );
+    }
+    if (input.readOnly === true && share.timeMachineGB !== undefined) throw readOnlyTimeMachine();
     const wasReadOnly = share.readOnly;
+    const newLimit = limit !== undefined && limit !== share.timeMachineGB;
+    if (limit !== undefined) share.timeMachineGB = limit;
     share.comment = comment ?? share.comment;
     share.browseable = input.browseable ?? share.browseable;
     share.readOnly = input.readOnly ?? share.readOnly;
@@ -80,6 +116,8 @@ export async function editShare(
     if (wasReadOnly && !share.readOnly && share.access.some((entry) => entry.level === "rw")) {
       return [{ level: "note", code: "access-after-reconnect", share: share.name }];
     }
+    // A Time Machine share is never read-only, so this does not hide one of the above.
+    if (newLimit) return [{ level: "note", code: "limit-after-reconnect", share: share.name }];
     return [];
   });
 }

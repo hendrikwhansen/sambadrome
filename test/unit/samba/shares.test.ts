@@ -278,6 +278,98 @@ test("editShare restores config.json when apply fails", async () => {
   });
 });
 
+const withMac: Config = {
+  ...initial,
+  shares: [
+    ...initial.shares,
+    {
+      name: "Mac",
+      path: "backup/mac",
+      comment: "",
+      browseable: true,
+      readOnly: false,
+      access: [{ user: "alice", level: "rw" }],
+      timeMachineGB: 500,
+    },
+  ],
+};
+
+/** Refused: nothing was called and nothing was stored. */
+async function refuses(
+  ctx: TestContext,
+  change: Promise<unknown>,
+  code: string,
+  field: string,
+): Promise<string> {
+  const error = await rejectsWith(change, code, field);
+  assert.deepEqual(ctx.calls, []);
+  assert.deepEqual(await ctx.store.load(), withMac);
+  return error.message;
+}
+
+test("addShare with a limit stores and applies a Time Machine share", async () => {
+  await withContext(initial, async (ctx) => {
+    assert.deepEqual(await addShare(ctx, { name: "Mac", timeMachineGB: " 500 " }), []);
+    assert.deepEqual(ctx.commands(), ["share-mkdir", "apply"]);
+    assert.equal(share(await ctx.store.load(), "Mac")?.timeMachineGB, 500);
+    assert.match(ctx.calls[1]?.stdin ?? "", /fruit:time machine max size = 500000000000\n/);
+  });
+});
+
+test("addShare without a limit adds no field for it", async () => {
+  await withContext(initial, async (ctx) => {
+    await addShare(ctx, { name: "Photos", timeMachineGB: undefined });
+    assert.ok(!("timeMachineGB" in (share(await ctx.store.load(), "Photos") ?? {})));
+  });
+});
+
+test("addShare refuses a bad limit, read-only and an overlapping folder", async () => {
+  await withContext(withMac, async (ctx) => {
+    for (const timeMachineGB of ["0", "1.5", "500 GB", ""]) {
+      const change = addShare(ctx, { name: "New", timeMachineGB });
+      await refuses(ctx, change, "invalid", "timeMachineGB");
+    }
+    const readOnly = addShare(ctx, { name: "New", timeMachineGB: "500", readOnly: true });
+    await refuses(ctx, readOnly, "invalid", "readOnly");
+
+    const onData = addShare(ctx, { name: "New", path: "data", timeMachineGB: "500" });
+    assert.match(await refuses(ctx, onData, "conflict", "path"), /^the folder must not .*'Data'/);
+    const inMac = addShare(ctx, { name: "New", path: "backup/mac/inside" });
+    assert.match(await refuses(ctx, inMac, "conflict", "path"), /^the folder must not .*'Mac'/);
+  });
+});
+
+test("editShare changes the limit with a note and disconnects nobody", async () => {
+  await withContext(withMac, async (ctx) => {
+    const notices = await editShare(ctx, { name: "mac", timeMachineGB: "600" });
+    assert.deepEqual(notices, [{ level: "note", code: "limit-after-reconnect", share: "Mac" }]);
+    assert.deepEqual(ctx.commands(), ["apply"]);
+    assert.equal(share(await ctx.store.load(), "Mac")?.timeMachineGB, 600);
+  });
+});
+
+test("editShare gives no note for the same limit or only a comment", async () => {
+  await withContext(withMac, async (ctx) => {
+    assert.deepEqual(await editShare(ctx, { name: "Mac", timeMachineGB: "500" }), []);
+    assert.deepEqual(await editShare(ctx, { name: "Mac", comment: "Backups" }), []);
+    assert.deepEqual(ctx.commands(), ["apply", "apply"]);
+    assert.equal(share(await ctx.store.load(), "Mac")?.timeMachineGB, 500);
+  });
+});
+
+test("editShare refuses a limit for an ordinary share and read-only for Time Machine", async () => {
+  await withContext(withMac, async (ctx) => {
+    const ordinary = editShare(ctx, { name: "Data", timeMachineGB: "500" });
+    assert.match(
+      await refuses(ctx, ordinary, "invalid", "timeMachineGB"),
+      /^'Data' is not a Time Machine share/,
+    );
+    const bad = editShare(ctx, { name: "Mac", timeMachineGB: "0" });
+    await refuses(ctx, bad, "invalid", "timeMachineGB");
+    await refuses(ctx, editShare(ctx, { name: "Mac", readOnly: true }), "invalid", "readOnly");
+  });
+});
+
 test("deleteShare removes the share, applies first and then disconnects", async () => {
   await withContext(initial, async (ctx) => {
     assert.deepEqual(await deleteShare(ctx, { name: "data" }), []);

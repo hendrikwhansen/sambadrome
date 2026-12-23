@@ -55,7 +55,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 | Area | Feature |
 |---|---|
-| Shares | Create, edit (comment, visible/hidden, read-only), delete. Deleting removes only the definition, never data: that is always done by hand on the server. |
+| Shares | Create, edit (comment, visible/hidden, read-only), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition, never data: that is always done by hand on the server. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
 | Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `sambadrome status`. The dashboard also says whether network discovery is on, and the server's name. |
@@ -145,6 +145,7 @@ flowchart LR
 | Access removed or reduced to read, user disabled or deleted, new password | That user's connections are closed at once. |
 | Share deleted or made read-only | All connections to that share are closed at once. |
 | Access raised to read/write, or a share no longer read-only | Nobody is disconnected. Connected clients get the new access when they reconnect. |
+| New limit on a Time Machine share | Nobody is disconnected. A Mac sees the new limit when it has reconnected. |
 
 Samba keeps the old access on an open connection, so Sambadrome closes it. Clients normally reconnect by themselves.
 
@@ -183,7 +184,7 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 `sambadrome` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it sambadrome sambadrome <command>`.
 
 - `user list|add|passwd|enable|disable|del`
-- `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden` and `--read-only`; `share edit` changes only the comment, visible/hidden and read-only/writable.
+- `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
 - `access grant|revoke`
 - `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run.
 - `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). `reset-admin` and `status` are the only commands of one word, and `docker exec sambadrome reset-admin` works as well.

@@ -20,6 +20,7 @@ export type Notice =
       owner: { uid: number; gid: number };
     }
   | { level: "note"; code: "access-after-reconnect"; share: string }
+  | { level: "note"; code: "limit-after-reconnect"; share: string }
   | { level: "warning"; code: "audit-failed"; reason: string };
 
 /** A text without a full stop, and perhaps a command that the administrator can run on the host. */
@@ -69,6 +70,10 @@ export function describeNotice(notice: Notice): NoticeText {
     case "access-after-reconnect":
       return {
         text: `clients that are already connected to '${notice.share}' can write when they have reconnected`,
+      };
+    case "limit-after-reconnect":
+      return {
+        text: `a Mac that is already connected to '${notice.share}' sees the new limit when it has reconnected`,
       };
     case "audit-failed":
       return { text: `the audit log could not be written: ${notice.reason}` };

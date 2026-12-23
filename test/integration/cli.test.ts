@@ -54,7 +54,7 @@ describe("sambadrome CLI", () => {
     assert.match(ls.stdout, /hello\.txt/);
 
     const shares = await cli("", "share", "list");
-    assert.match(shares.stdout, /data\s+data\s+yes\s+no\s+alice:rw\s+Files/);
+    assert.match(shares.stdout, /data\s+data\s+yes\s+no\s+-\s+alice:rw\s+Files/);
     const users = await cli("", "user", "list");
     assert.match(users.stdout, /alice\s+enabled\s+\S+\s+data:rw/);
   });

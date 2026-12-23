@@ -9,6 +9,7 @@ import {
   shareNameSchema,
   sharePathSchema,
   timeMachineLimitSchema,
+  typedLimitSchema,
   userNameSchema,
 } from "../../../src/config/schema.ts";
 
@@ -155,6 +156,14 @@ test("the limit of a Time Machine share is a whole number of GB from 1 to 1,000,
   }
   for (const limit of [0, -1, 1.5, 1_000_001, "500", null, Number.NaN]) {
     assert.ok(!timeMachineLimitSchema.safeParse(limit).success, String(limit));
+  }
+});
+
+test("a typed limit is text with a whole number of GB from 1 to 1,000,000", () => {
+  for (const text of ["500", " 500 "]) assert.equal(typedLimitSchema.parse(text), 500);
+  assert.equal(typedLimitSchema.parse("1000000"), 1_000_000);
+  for (const text of ["", "0", "05", "1e3", "-1", "1.5", "1000001", "500 GB"]) {
+    assert.ok(!ok(typedLimitSchema, text), text);
   }
 });
 

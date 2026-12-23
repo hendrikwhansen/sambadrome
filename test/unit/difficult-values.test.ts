@@ -12,6 +12,7 @@ import {
   configSchema,
   shareNameSchema,
   sharePathSchema,
+  typedLimitSchema,
   userNameSchema,
 } from "../../src/config/schema.ts";
 import { checkPassword } from "../../src/samba/password.ts";
@@ -173,6 +174,7 @@ describe("difficult values", () => {
       assert.equal(userNameSchema.safeParse(value).success, given.user, "user name");
       assert.equal(shareNameSchema.safeParse(value).success, given.share, "share name");
       assert.equal(sharePathSchema.safeParse(value).success, given.folder, "folder");
+      assert.equal(typedLimitSchema.safeParse(value).success, false, "typed limit");
       const comment = commentSchema.safeParse(value);
       assert.equal(comment.success ? comment.data : false, given.comment, "comment");
       if (given.password) checkPassword(value);

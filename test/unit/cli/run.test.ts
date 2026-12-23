@@ -182,6 +182,51 @@ test("share add defaults the folder to the name", () =>
     assert.equal(share?.readOnly, false);
   }));
 
+const macShare = {
+  name: "Mac",
+  path: "Mac",
+  comment: "",
+  browseable: true,
+  readOnly: false,
+  access: [],
+  timeMachineGB: 500,
+};
+
+test("share add --time-machine creates a Time Machine share", () =>
+  cli(["share", "add", "Mac", "--time-machine", "500"], async ({ code, stderr, ctx }) => {
+    assert.equal(code, 0);
+    assert.deepEqual(stderr, []);
+    const share = (await ctx.store.load()).shares.find((other) => other.name === "Mac");
+    assert.deepEqual(share, macShare);
+  }));
+
+test("share edit --time-machine changes the limit and prints the note", () =>
+  cli(
+    ["share", "edit", "Mac", "--time-machine", "600"],
+    async ({ code, stdout, stderr, ctx }) => {
+      assert.equal(code, 0);
+      assert.deepEqual(stdout, ["Share 'Mac' was changed."]);
+      assert.deepEqual(stderr, [
+        "note: a Mac that is already connected to 'Mac' sees the new limit when it has reconnected",
+      ]);
+      assert.equal((await ctx.store.load()).shares[1]?.timeMachineGB, 600);
+      assert.deepEqual(ctx.commands(), ["apply"]);
+    },
+    undefined,
+    { ...initial, shares: [...initial.shares, macShare] },
+  ));
+
+test("share add --time-machine with --read-only fails and creates nothing", () =>
+  cli(
+    ["share", "add", "Mac", "--time-machine", "500", "--read-only"],
+    async ({ code, stderr, ctx }) => {
+      assert.equal(code, 1);
+      assert.deepEqual(stderr, ["error: a Time Machine share cannot be read-only"]);
+      assert.deepEqual(ctx.commands(), []);
+      assert.deepEqual(await ctx.store.load(), initial);
+    },
+  ));
+
 test("share add with a folder of another owner warns and returns 0", async () => {
   const ctx = await context(initial);
   try {
@@ -315,6 +360,7 @@ const usageErrors: [string, string[]][] = [
   ["--hidden with --visible", ["share", "edit", "Data", "--hidden", "--visible"]],
   ["--read-only with --writable", ["share", "edit", "Data", "--read-only", "--writable"]],
   ["share edit without options", ["share", "edit", "Data"]],
+  ["--time-machine with user add", ["user", "add", "tv", "--time-machine", "500"]],
   ["a password argument", ["user", "add", "tv", "secret123"]],
 ];
 

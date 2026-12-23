@@ -299,8 +299,8 @@ Open items for the owner:
 | 08.1 | done | 7ac16d1 | 1 |
 | 08.2 | done | 8b59707 | 1 |
 | 11.1 | done | 9b2f975 | 1 |
-| 11.2 | in progress | | |
-| 11.3 | pending | | |
+| 11.2 | done | db2aef8 | 1 |
+| 11.3 | in progress | | |
 | 11.4 | pending | | |
 | 11.5 | pending | | |
 | 11.6 | pending | | |
@@ -860,6 +860,9 @@ Open items for the owner:
 [note] Recorded, awaiting commit.
 
 ## Task 11.3
+
+[review 1] No findings. Build, lint, typecheck, unit tests (789 passed, 1 skipped), smoke test and integration tests (273 passed) pass. All acceptance criteria met. Until 11.5, the web UI shows no text for the error on "Read-only" when a Time Machine share is edited there; 11.5 plans it.
+[note] Recorded, awaiting commit.
 
 ## Task 11.4
 
