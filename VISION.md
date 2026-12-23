@@ -535,6 +535,7 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 | v0.5 | A new look for the web UI, and a fix of the form for a new share. | 09 |
 | v0.6 | The image is published with a version tag, and tested on a real Linux server before v1.0. | 08 |
 | v0.7 | Time Machine shares with a size limit, so that Macs can back up to the server (`vfs_fruit`). | 11 |
+| v0.8 | Several storage roots, set in `compose.yaml`, so that shares can be on different disks. Deleting a share's files with the share. | 12, 04 |
 | v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. | 07, 10 |
 | Later | Recycle bin (`vfs_recycle`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. | – |
 
