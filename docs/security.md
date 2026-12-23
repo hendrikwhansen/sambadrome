@@ -40,8 +40,8 @@ Sambadrome is made for a trusted LAN, never for the internet.
 
 **What remains:**
 
-- Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas.
-- Two shares may use the same folder, or one inside the other. Access to one then also reaches those files.
+- Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas. The limit of a Time Machine share is only what Samba tells the Mac. It does not stop a user from writing more.
+- Two shares may use the same folder, or one inside the other. Access to one then also reaches those files. This does not apply to a Time Machine share, which has its folder for itself.
 - They see the names of the other users and of the visible shares, and account details such as when a password was last set. They also see the name, comment and folder of a hidden share whose name they guess. A hidden share is not protected by being hidden, only by its list of users.
 - Users who can write can also store extra information with a file that a list of files does not show (named streams, kept in extended attributes).
 
@@ -155,6 +155,7 @@ The web UI and the command line are stricter than `smbctl`. A direct call can do
 - Write, with `apply`, a share comment that is longer than 128 characters, or a comment or folder with a Unicode character such as a line separator, which the web UI counts as a control character. It stays on its line, and Samba does not read it as a line break.
 - Write, with `apply`, a share folder where a name starts with a space, or ends with one before a `/`, or is longer than 255 bytes, or a path that is longer than 1024 bytes. The folder is still inside `/shares`, unless a link was put there on the host (see above). `share-mkdir` refuses these, and a share whose folder does not exist cannot be used.
 - Write, with `apply`, a list of users of a share that names a system account, such as `root`, or an account that does not exist. System accounts have no SMB password, so nobody can log in as them.
+- Write, with `apply`, a Time Machine share whose folder is also used by another share. That can spoil the backup, but gives no access to anything else.
 
 This is accepted: whoever can call `smbctl` can already give every SMB user access to any folder under `/shares`, so nothing is gained by it.
 

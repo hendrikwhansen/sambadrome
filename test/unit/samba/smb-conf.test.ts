@@ -115,3 +115,34 @@ test("every share has exactly one non-empty valid users line", () => {
   assert.equal(lines.length, 3);
   for (const line of lines) assert.notEqual(line.split("=")[1]?.trim(), "");
 });
+
+test("a Time Machine share ends with the two lines for it, with the limit in bytes", () => {
+  const access: Share["access"] = [{ user: "alice", level: "rw" }];
+  const text = renderSmbConf(configWith(share({ name: "Mac", access, timeMachineGB: 500 })));
+  const expected = `${renderSmbConf(emptyConfig())}
+[Mac]
+   path = /shares/mac
+   browseable = yes
+   read only = yes
+   valid users = alice
+   write list = alice
+   fruit:time machine = yes
+   fruit:time machine max size = 500000000000
+`;
+  assert.equal(text, expected);
+});
+
+test("the smallest and the largest limit are written in full", () => {
+  for (const [timeMachineGB, bytes] of [
+    [1, "1000000000"],
+    [1_000_000, "1000000000000000"],
+  ] as const) {
+    const text = renderSmbConf(configWith(share({ name: "Mac", timeMachineGB })));
+    assert.ok(text.endsWith(`   fruit:time machine max size = ${bytes}\n`), text);
+  }
+});
+
+test("an ordinary share has no setting for Macs", () => {
+  const text = renderSmbConf(configWith(share({ name: "Data" })));
+  assert.ok(!text.slice(text.indexOf("[Data]")).includes("fruit"));
+});

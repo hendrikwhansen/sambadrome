@@ -116,7 +116,10 @@ END
 check_candidate() {
   global_section "$2" | awk '
     function bad(why) { print "line " FNR ": " why > "/dev/stderr"; failed = 1; exit 1 }
-    function end_share() { if (share && (!path || !users)) bad("share without path or valid users") }
+    function end_share() {
+      if (share && (!path || !users)) bad("share without path or valid users")
+      if (share && machine != limit) bad("Time Machine without a limit, or a limit without Time Machine")
+    }
     function names(list, count, parts, i) {
       count = split(list, parts, " ")
       if (count == 0) return 0
@@ -133,7 +136,7 @@ check_candidate() {
       if (!names(name) || name ~ / / || tolower(name) ~ /^(global|homes|printers)$/) bad("invalid share name")
       if (tolower(name) in seen) bad("share defined twice")
       seen[tolower(name)] = 1
-      share = 1; path = 0; users = 0
+      share = 1; path = 0; users = 0; machine = 0; limit = 0
       next
     }
     !share { bad("setting outside a share") }
@@ -149,6 +152,13 @@ check_candidate() {
     /^   read only = yes$/ { next }
     /^   valid users = / { if (users++ || !names(substr($0, 18))) bad("invalid user list"); next }
     /^   write list = / { if (!names(substr($0, 17))) bad("invalid user list"); next }
+    /^   fruit:time machine = yes$/ { if (machine++) bad("setting used twice"); next }
+    /^   fruit:time machine max size = [1-9][0-9]*000000000$/ {
+      # In bytes: whole GB, from 1 to 1,000,000. Samba ignores a limit it cannot read, without an error.
+      value = substr($0, 34)
+      if (limit++ || (length(value) > 15 && value != "1000000000000000")) bad("invalid limit")
+      next
+    }
     { bad("setting not allowed") }
     END { if (!failed) { if (FNR < globals) bad("incomplete"); end_share() } }
   ' - "$1"

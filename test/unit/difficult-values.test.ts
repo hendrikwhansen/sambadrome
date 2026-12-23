@@ -188,6 +188,8 @@ describe("difficult values", () => {
       assert.equal(share({ name: value }), given.share, "share name in config.json");
       assert.equal(share({ path: value }), given.folder, "folder in config.json");
       assert.equal(share({ comment: value }), given.comment !== false, "comment in config.json");
+      // With the folder of the other share, it would be refused for the folder.
+      assert.equal(share({ path: "new", timeMachineGB: value }), false, "limit in config.json");
       const user = config((c) => c.users.push({ ...alice, name: value }));
       assert.equal(user, given.user, "user name in config.json");
       const access = config((c) => c.shares[0]?.access.push({ user: value, level: "r" }));

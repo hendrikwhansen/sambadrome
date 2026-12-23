@@ -298,8 +298,8 @@ Open items for the owner:
 | 07.12 | done | ffeddb8 | 1 |
 | 08.1 | done | 7ac16d1 | 1 |
 | 08.2 | done | 8b59707 | 1 |
-| 11.1 | in progress | | |
-| 11.2 | pending | | |
+| 11.1 | done | 9b2f975 | 1 |
+| 11.2 | in progress | | |
 | 11.3 | pending | | |
 | 11.4 | pending | | |
 | 11.5 | pending | | |
@@ -855,6 +855,9 @@ Open items for the owner:
 [note] Recorded, awaiting commit.
 
 ## Task 11.2
+
+[note] This changes what `smbctl` (root) accepts in a share: `fruit:time machine = yes` with `fruit:time machine max size = <whole GB in bytes, 1 to 1,000,000>`, only together. Call that out in the commit message.
+[note] Recorded, awaiting commit.
 
 ## Task 11.3
 

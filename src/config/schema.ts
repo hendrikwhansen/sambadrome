@@ -92,6 +92,14 @@ export const commentSchema = z
   )
   .refine((text) => !/[%"\\]/.test(text), 'must not contain any of % " \\');
 
+const LIMIT_RULE = "must be a whole number of GB from 1 to 1000000";
+
+/** The limit of a Time Machine share in GB (1000³ bytes). The upper end only stops typing mistakes. */
+export const timeMachineLimitSchema = z
+  .int(LIMIT_RULE)
+  .min(1, LIMIT_RULE)
+  .max(1_000_000, LIMIT_RULE);
+
 export const accessLevelSchema = z.enum(["r", "rw"], "must be r or rw");
 
 const accessEntrySchema = z.strictObject({ user: userNameSchema, level: accessLevelSchema });
@@ -103,6 +111,8 @@ const shareSchema = z.strictObject({
   browseable: z.boolean(),
   readOnly: z.boolean(),
   access: z.array(accessEntrySchema),
+  /** Only in a Time Machine share: its limit. An older Sambadrome refuses a file with it. */
+  timeMachineGB: timeMachineLimitSchema.optional(),
 });
 
 const userSchema = z.strictObject({
@@ -115,6 +125,25 @@ export type AccessLevel = z.infer<typeof accessLevelSchema>;
 export type AccessEntry = z.infer<typeof accessEntrySchema>;
 export type Share = z.infer<typeof shareSchema>;
 export type User = z.infer<typeof userSchema>;
+
+/** Samba reads several spaces in a row as one. */
+const sambaPath = (path: string): string => `${path.replace(/ +/g, " ")}/`;
+
+/**
+ * Why a share cannot have its folder because of another share, or undefined. A Time Machine share
+ * has its folder for itself: others could change the backup, and other files are not counted.
+ */
+export function folderProblem(share: Share, others: readonly Share[]): string | undefined {
+  const path = sambaPath(share.path);
+  const other = others.find((candidate) => {
+    if (share.timeMachineGB === undefined && candidate.timeMachineGB === undefined) return false;
+    const taken = sambaPath(candidate.path);
+    return path.startsWith(taken) || taken.startsWith(path);
+  });
+  if (other === undefined) return undefined;
+  const { name } = other.timeMachineGB === undefined ? share : other;
+  return `must not be the folder of the share '${other.name}' (/shares/${other.path}), or inside or above it, because '${name}' is a Time Machine share`;
+}
 
 export const configSchema = z
   .strictObject({
@@ -149,6 +178,18 @@ export const configSchema = z
     );
     const userNames = new Set(config.users.map((user) => user.name));
     for (const [shareIndex, share] of config.shares.entries()) {
+      if (share.timeMachineGB !== undefined && share.readOnly) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["shares", shareIndex, "readOnly"],
+          message: "a Time Machine share cannot be read-only",
+        });
+      }
+      // Against the shares before it, so that each pair is reported once.
+      const problem = folderProblem(share, config.shares.slice(0, shareIndex));
+      if (problem !== undefined) {
+        ctx.addIssue({ code: "custom", path: ["shares", shareIndex, "path"], message: problem });
+      }
       const path = (index: number) => ["shares", shareIndex, "access", index, "user"];
       checkUnique(
         share.access.map((entry) => entry.user),

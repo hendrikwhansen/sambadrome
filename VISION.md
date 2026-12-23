@@ -219,7 +219,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ```
 
 - `revision` goes up by at least one every time the web UI or the CLI changes the file. Every form in the web UI sends the revision it was loaded from, and the change is refused if the file has another one, so that nobody overwrites a change made in another tab or with the CLI. A change that is rolled back also gets a new revision. A file without `revision` counts as revision 0.
-- `path` is relative to `/shares` and may have several levels. Absolute paths, `.` and `..`, control characters and `% " \ : * ? < > |` are rejected. Two shares may use the same folder.
+- `path` is relative to `/shares` and may have several levels. Absolute paths, `.` and `..`, control characters and `% " \ : * ? < > |` are rejected. Two shares may use the same folder, unless one of them is a Time Machine share.
+- `timeMachineGB` is only in a Time Machine share: its limit in whole GB (1000³ bytes, as macOS shows them), from 1 to 1,000,000. Such a share is never read-only, and its folder is not the folder of another share, or inside or above one. A version of Sambadrome from before 0.7 refuses a file with this field.
 - Share names and user names are unique without regard to case, because SMB treats them that way.
 - Unknown fields, users in `access` that do not exist, and a higher `version` make the file invalid. The container then stops with an error and leaves the file as it is.
 - **Passwords are never stored in `config.json`.** They exist only as hashes in Samba's `passdb.tdb`.
@@ -258,6 +259,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 - The last four lines of `[global]` are for Macs (`vfs_fruit`), and they are there for every share, also without a Time Machine share: a Mac negotiates them on the first share it opens, for all of them, and they decide how a file's extra information is stored. Clients can store such information with a file (named streams, for example a Mac's tags or where a file was downloaded from), and it is kept in extended attributes. `fruit:veto_appledouble = no` keeps the `._` files that a Mac makes on other servers visible and usable.
 - `force user`/`force group` point to an internal user `shareowner` with `PUID`/`PGID` from the environment. That is why all files on the host are owned by the same user.
 - Access is controlled with `valid users` (everyone with access) and `write list` (those with `rw`). If a share is `readOnly`, `write list` is left out. A share without any access gets `valid users = shareowner`, which denies everyone: an empty list would let every user in, and `shareowner` has no SMB password.
+- A Time Machine share also gets `fruit:time machine = yes` and `fruit:time machine max size = <bytes>`. Samba reports that size to the Mac, and counts only the backups in the folder.
 
 ## Tech stack
 

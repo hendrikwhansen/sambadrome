@@ -14,6 +14,10 @@ after(() => stack.destroy());
 const share = (...lines: string[]): string =>
   `\n[docs]\n   path = /shares/docs\n   read only = yes\n   valid users = alice\n${lines.map((l) => `${l}\n`).join("")}`;
 
+const on = "   fruit:time machine = yes";
+const max = "   fruit:time machine max size = ";
+const limit = `${max}500000000000`;
+
 async function smbConf(): Promise<string> {
   const result = await stack.samba("cat", "/etc/samba/smb.conf");
   assert.equal(result.code, 0, result.stderr);
@@ -26,6 +30,36 @@ describe("smbctl apply", () => {
     const result = await stack.smbctl(candidate, "apply");
     assert.equal(result.code, 0, result.stderr);
     assert.equal(await smbConf(), candidate);
+  });
+
+  it("accepts a Time Machine share as Sambadrome writes it", async () => {
+    // 500 GB last, so that its file is the one that testparm reads.
+    let candidate = "";
+    for (const timeMachineGB of [1, 1_000_000, 500]) {
+      candidate = renderSmbConf({
+        ...emptyConfig(),
+        shares: [
+          {
+            name: "Mac",
+            path: "mac",
+            comment: "",
+            browseable: true,
+            readOnly: false,
+            access: [{ user: "alice", level: "rw" }],
+            timeMachineGB,
+          },
+        ],
+      });
+      const result = await stack.smbctl(candidate, "apply");
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(await smbConf(), candidate);
+    }
+    const read = await stack.samba("testparm", "-s", "/etc/samba/smb.conf");
+    assert.equal(read.code, 0, read.stderr);
+    const section = read.stdout.slice(read.stdout.indexOf("[Mac]"));
+    assert.match(section, /^\tfruit:time machine = yes$/m);
+    assert.match(section, /^\tfruit:time machine max size = 500000000000$/m);
+    assert.doesNotMatch(read.stderr, /fruit/i);
   });
 
   describe("refuses", () => {
@@ -69,6 +103,38 @@ describe("smbctl apply", () => {
         /control characters/,
       ],
       ["a candidate over 1 MiB", () => base + "\n".repeat(1024 * 1024), /too large/],
+      ...[
+        "",
+        "rubbish",
+        "1.5T",
+        "500",
+        "500G",
+        "0500000000000",
+        "0",
+        "-1000000000",
+        "1000001000000000",
+        "10000000000000000",
+        "500000000000 1",
+        "500000000000 ",
+        "500000000000\n   root preexec = id",
+      ].map((value): [string, () => string] => [
+        `the Time Machine limit ${JSON.stringify(value)}`,
+        () => withShare(share(on, `${max}${value}`)),
+      ]),
+      ["Time Machine without a limit", () => withShare(share(on)), /without a limit/],
+      ["a limit without Time Machine", () => withShare(share(limit)), /without a limit/],
+      [
+        "Time Machine without a limit before another share",
+        () => withShare(`${share(on)}${share().replace("[docs]", "[other]")}`),
+        /without a limit/,
+      ],
+      ["Time Machine twice", () => withShare(share(on, limit, on, limit)), /used twice/],
+      ["two limits", () => withShare(share(on, limit, limit)), /invalid limit/],
+      [
+        "fruit:time machine = no with a limit",
+        () => withShare(share("   fruit:time machine = no", limit)),
+        /not allowed/,
+      ],
     ];
     for (const [name, make, reason] of cases) {
       it(name, async () => {

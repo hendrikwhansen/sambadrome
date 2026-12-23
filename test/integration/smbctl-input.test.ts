@@ -32,7 +32,7 @@ async function runCases(cases: readonly Case[]): Promise<Outcome[]> {
   return JSON.parse(result.stdout);
 }
 
-type Field = "share" | "folder" | "comment" | "users";
+type Field = "share" | "folder" | "comment" | "users" | "limit";
 
 /**
  * Values that Node refuses and "smbctl apply" lets through. None of them can end the line or lead
@@ -57,6 +57,11 @@ const LOOSER: Readonly<Record<string, readonly Field[]>> = {
 
 function candidate(field: Field, value: string): string {
   const values = { share: "New", folder: "new", comment: "Files", users: "alice", [field]: value };
+  // No difficult value is a limit, so with these two lines every value is refused.
+  const timeMachine =
+    field === "limit"
+      ? `   fruit:time machine = yes\n   fruit:time machine max size = ${value}\n`
+      : "";
   return `${base}
 [${values.share}]
    path = /shares/${values.folder}
@@ -64,7 +69,7 @@ function candidate(field: Field, value: string): string {
    browseable = yes
    read only = yes
    valid users = ${values.users}
-`;
+${timeMachine}`;
 }
 
 it("apply installs exactly the given lines, or refuses them and changes nothing", async () => {
@@ -74,8 +79,9 @@ it("apply installs exactly the given lines, or refuses them and changes nothing"
       folder: given.folder,
       comment: given.comment !== false,
       users: given.user,
+      limit: false,
     };
-    return (["share", "folder", "comment", "users"] as const).map((field) => ({
+    return (["share", "folder", "comment", "users", "limit"] as const).map((field) => ({
       label: `${given.what} as ${field}`,
       passes: accepted[field] || (LOOSER[given.what]?.includes(field) ?? false),
       text: candidate(field, given.value),

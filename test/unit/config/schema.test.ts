@@ -8,6 +8,7 @@ import {
   formatIssues,
   shareNameSchema,
   sharePathSchema,
+  timeMachineLimitSchema,
   userNameSchema,
 } from "../../../src/config/schema.ts";
 
@@ -146,4 +147,89 @@ test("formatIssues names the field and separates problems", () => {
   );
   assert.ok(!two.success);
   assert.ok(formatIssues(two.error).includes("; "));
+});
+
+test("the limit of a Time Machine share is a whole number of GB from 1 to 1,000,000", () => {
+  for (const limit of [1, 500, 1_000_000]) {
+    assert.ok(timeMachineLimitSchema.safeParse(limit).success, String(limit));
+  }
+  for (const limit of [0, -1, 1.5, 1_000_001, "500", null, Number.NaN]) {
+    assert.ok(!timeMachineLimitSchema.safeParse(limit).success, String(limit));
+  }
+});
+
+type ConfigShare = Config["shares"][0];
+
+/** An ordinary share, or a Time Machine share when a limit is given. */
+const aShare = (name: string, path: string, timeMachineGB?: number): ConfigShare => ({
+  name,
+  path,
+  comment: "",
+  browseable: true,
+  readOnly: false,
+  access: [],
+  ...(timeMachineGB === undefined ? {} : { timeMachineGB }),
+});
+
+const withShares = (...shares: ConfigShare[]) =>
+  configSchema.safeParse({ ...emptyConfig(), shares });
+
+test("a Time Machine share is valid, but not when it is read-only", () => {
+  const share = aShare("Mac", "mac", 500);
+  assert.deepEqual(withShares(share).data?.shares, [share]);
+  const result = withShares(aShare("Data", "data"), { ...share, readOnly: true });
+  assert.ok(!result.success);
+  assert.match(formatIssues(result.error), /^shares\[1\]\.readOnly: /);
+});
+
+test("the folder of a Time Machine share is not used by another share", () => {
+  const refused: [string, string][] = [
+    ["mac", "mac"],
+    ["mac/a", "mac"],
+    ["a", "a/mac"],
+    ["my mac", "my  mac"],
+    ["my  mac/a", "my mac"],
+  ];
+  const accepted: [string, string][] = [
+    ["mac", "mac2"],
+    ["mac", "Mac"],
+    ["a/mac", "a/data"],
+  ];
+  const limits: [number | undefined, number | undefined][] = [
+    [500, undefined],
+    [undefined, 500],
+    [500, 500],
+  ];
+  for (const [first, second] of limits) {
+    for (const [a, b] of [...refused, ...accepted]) {
+      const ok = accepted.some(([x, y]) => x === a && y === b);
+      for (const [one, two] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const result = withShares(aShare("One", one, first), aShare("Two", two, second));
+        assert.equal(result.success, ok, `${one} (${first}) and ${two} (${second})`);
+      }
+    }
+  }
+  assert.ok(withShares(aShare("One", "data"), aShare("Two", "data")).success);
+});
+
+test("an overlap names both shares, once for each pair", () => {
+  const message = (result: ReturnType<typeof withShares>) =>
+    result.error === undefined ? "" : formatIssues(result.error);
+  assert.equal(
+    message(withShares(aShare("Data", "a"), aShare("Mac", "a/mac", 500))),
+    "shares[1].path: must not be the folder of the share 'Data' (/shares/a), or inside or above it, because 'Mac' is a Time Machine share",
+  );
+  assert.equal(
+    message(withShares(aShare("Mac", "a/mac", 500), aShare("Data", "a"))),
+    "shares[1].path: must not be the folder of the share 'Mac' (/shares/a/mac), or inside or above it, because 'Mac' is a Time Machine share",
+  );
+  const three = withShares(aShare("A", "x", 1), aShare("B", "x", 1), aShare("C", "y", 1));
+  assert.equal(three.error?.issues.length, 1);
+});
+
+test("a configuration without a limit gets no new field", () => {
+  assert.deepEqual(configSchema.parse(valid()), valid());
 });
