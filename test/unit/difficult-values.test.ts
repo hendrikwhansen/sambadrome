@@ -80,7 +80,7 @@ function attempts(given: DifficultValue): Attempt[] {
     argv: ["share", "add", `--path=${folder}`, `--comment=${text}`, "--", name],
     check: (calls: readonly Call[]) => {
       const made = calls.find((call) => call.command === "share-mkdir");
-      assert.deepEqual(made?.args, ["share-mkdir", folder]);
+      assert.deepEqual(made?.args, ["share-mkdir", "shares", folder]);
       applied(expected("Files", { name, folder, comment: stored }))(calls);
     },
   });

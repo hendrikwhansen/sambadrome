@@ -14,7 +14,7 @@ const smbConf = (names: readonly string[]): string =>
     )
     .join("\n")}`;
 
-const mkdir = (folder: string) => stack.smbctl("", "share-mkdir", folder);
+const mkdir = (folder: string) => stack.smbctl("", "share-mkdir", "shares", folder);
 const sh = (script: string) => stack.samba("sh", "-c", script);
 /** Every file and folder in /shares, and the names in the folders a bad path could lead to. */
 const listing = async (): Promise<string> => {

@@ -12,7 +12,8 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
 
 SMB_CONF=/etc/samba/smb.conf
-SHARES=/shares
+# The names of the storages, one on each line. Written by init-samba, and only root can change it.
+STORAGES=/run/sambadrome-storage/names
 SMB_GID=64001 # the group smbusers: every account smbctl has created
 MAX_CANDIDATE=1048576
 # The address smbd must stay on. Written by init-samba, and only root can change it. It does not
@@ -39,6 +40,18 @@ check_name() {
     '' | [!A-Za-z0-9]* | *[!A-Za-z0-9_-]*) fail "invalid name" 2 ;;
   esac
   [ "${#1}" -le 32 ] || fail "invalid name" 2
+}
+
+# Prints the folder of a storage: a place where the folders of shares may be. The caller only gives
+# the name, and it must be one that init-samba has found.
+storage_folder() {
+  check_name "$1"
+  [ -r "$STORAGES" ] || fail "could not read $STORAGES"
+  grep -qxF -e "$1" "$STORAGES" || fail "there is no storage '$1'" 2
+  case "$1" in
+    shares) echo /shares ;;
+    *) echo "/storage/$1" ;;
+  esac
 }
 
 # Prints "none", "smb" (created by smbctl) or "other" for an account name.
@@ -141,7 +154,7 @@ check_candidate() {
       next
     }
     !share { bad("setting outside a share") }
-    /^   path = \/shares\/[^\/]/ {
+    /^   path = \/(shares|storage\/[A-Za-z0-9][A-Za-z0-9_-]*)\/[^\/]/ {
       value = substr($0, 11)
       # Samba drops spaces at the end of a line, so ".. " would be read as "..".
       if (path++ || value ~ /[%"\\:*?<>|]/ || value ~ / $|\/$|\/\/|\/\.\.?(\/|$)/) bad("invalid path")
@@ -165,15 +178,29 @@ check_candidate() {
   ' - "$1"
 }
 
-# True when a folder, or its closest existing parent, is really inside /shares.
-inside_shares() {
+# Refuses the folder of a share in smb.conf unless it is in a storage. The folder itself, or its
+# closest existing parent, must really be inside that same storage.
+check_in_storage() {
+  case "$1" in
+    /shares/*) name=shares ;;
+    /storage/*/*) name="${1#/storage/}" && name="${name%%/*}" ;;
+    *) fail "the folder $1 is not in a storage" 2 ;;
+  esac
+  base="$(storage_folder "$name")" || exit
+  [ -d "$base" ] || fail "the folder $base does not exist"
+  is_inside "$1" "$base" || fail "the folder $1 leads out of $base" 2
+}
+
+# True when the folder $1, or its closest existing parent, is really inside the folder $2, which exists.
+is_inside() {
+  case "$1" in "$2"/*) ;; *) return 1 ;; esac
   existing="$1"
   while [ -n "$existing" ] && [ ! -e "$existing" ] && [ ! -L "$existing" ]; do
     existing="${existing%/*}"
   done
   real="$(realpath "$existing" 2>/dev/null)" || return 1
   case "$real/" in
-    "$SHARES"/*) return 0 ;;
+    "$2"/*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -267,9 +294,7 @@ apply() {
   lan="$(lan_address)" || exit 1
   folders="$(check_candidate "$tmp" "$lan" 2>"$tmp.err")" || fail "smb.conf was refused: $(cat "$tmp.err")" 2
   printf '%s\n' "$folders" | while IFS= read -r folder; do
-    [ -n "$folder" ] || continue
-    [ -d "$SHARES" ] || fail "the folder $SHARES does not exist"
-    inside_shares "$folder" || fail "the folder $folder leads out of $SHARES" 2
+    [ -z "$folder" ] || check_in_storage "$folder"
   done
   report="$(testparm -s "$tmp" 2>&1 >/dev/null)" || fail "testparm rejected smb.conf: $report"
   chmod 0644 "$tmp"
@@ -450,20 +475,38 @@ check_folder() {
   done
 }
 
-# Creates a folder under /shares unless it exists. An existing folder is never changed. Prints
+# Writes a path the way /proc/self/mountinfo does. check_folder refuses the other characters that it
+# writes in another way.
+as_in_mountinfo() {
+  printf '%s' "$1" | sed 's/ /\\040/g'
+}
+
+# True when something is mounted at the folder $1 of a storage, or between it and the folder $2 in
+# it. Files anywhere else are in the container itself, and are lost when it is deleted.
+is_on_mount() {
+  BASE="$(as_in_mountinfo "$1")" FOLDER="$(as_in_mountinfo "$2")" awk '
+    { point = $5 "/" }
+    index(point, ENVIRON["BASE"] "/") == 1 && index(ENVIRON["FOLDER"] "/", point) == 1 { found = 1 }
+    END { exit !found }
+  ' /proc/self/mountinfo
+}
+
+# Creates a folder in a storage unless it exists. An existing folder is never changed. Prints
 # "created|exists <uid>:<gid> <mode> ok|no-access". The last word says whether shareowner can use it.
 #
 # SMB users may write in the parent folders and could swap one for a link. Each step is therefore
 # taken from inside the parent, after checking where that really is.
 share_mkdir() {
-  check_folder "$1"
-  cd "$SHARES"
-  here="$SHARES"
+  base="$(storage_folder "$1")" || exit
+  check_folder "$2"
+  is_on_mount "$base" "$base/$2" || fail "nothing is mounted at $base or at the folder $base/$2" 2
+  cd "$base"
+  here="$base"
   result=exists
   set -f
   IFS=/
   # shellcheck disable=SC2086 # split on / on purpose
-  set -- $1
+  set -- $2
   unset IFS
   for part in "$@"; do
     [ ! -L "./$part" ] || fail "$here/$part is a symbolic link" 2
@@ -494,15 +537,15 @@ share_mkdir() {
 # The start of the name of a folder that is being deleted. Six letters and digits follow.
 DELETING=.sambadrome-deleting-
 
-# Goes into a folder under /shares one step at a time, as share_mkdir does, and refuses a link and
-# anything that is not a folder. Returns 1 when the folder does not exist.
+# Goes into the folder $2 of the storage folder $1 one step at a time, as share_mkdir does, and
+# refuses a link and anything that is not a folder. Returns 1 when the folder does not exist.
 enter_folder() {
-  cd "$SHARES" || fail "could not open $SHARES" # set -e does not work in a function used with ||
-  here="$SHARES"
+  cd "$1" || fail "could not open $1" # set -e does not work in a function used with ||
+  here="$1"
   set -f
   IFS=/
   # shellcheck disable=SC2086 # split on / on purpose
-  set -- $1
+  set -- $2
   unset IFS
   for part in "$@"; do
     [ ! -L "./$part" ] || fail "$here/$part is a symbolic link" 2
@@ -518,7 +561,7 @@ enter_folder() {
 # device number, so the list of mounts is read. It writes a space in a name as \040, and a name with
 # a line break or a backslash cannot be mistaken for another line.
 has_mount() {
-  WANTED="$(printf '%s' "$1" | sed 's/ /\\040/g')" awk '
+  WANTED="$(as_in_mountinfo "$1")" awk '
     $5 "" == ENVIRON["WANTED"] "" || index($5, ENVIRON["WANTED"] "/") == 1 { found = 1 }
     END { exit !found }
   ' /proc/self/mountinfo
@@ -527,7 +570,7 @@ has_mount() {
 # True when the folder $2 is the folder $1 or above it, whatever name it is reached by.
 is_within() {
   inner="$1"
-  while [ -n "$inner" ] && [ "$inner" != "$SHARES" ]; do
+  while [ -n "$inner" ]; do
     [ ! "$inner" -ef "$2" ] || return 0
     inner="${inner%/*}"
   done
@@ -549,23 +592,24 @@ check_unused() {
   done
 }
 
-# What both steps demand of a folder before they touch it.
+# What both steps demand of a folder before they touch it. $1 is its full path.
 check_deletable() {
   # Samba reads several spaces in a row as one, so it may have served another folder.
-  case "$1" in *"  "*) fail "the folder $SHARES/$1 has several spaces in a row" 2 ;; esac
+  case "$1" in *"  "*) fail "the folder $1 has several spaces in a row" 2 ;; esac
   # 1 is "no mount". An error of awk also refuses.
   mounted=0
-  has_mount "$SHARES/$1" || mounted=$?
-  [ "$mounted" = 1 ] || fail "$SHARES/$1 is a mount point, or has one below it" 2
-  check_unused "$SHARES/$1"
+  has_mount "$1" || mounted=$?
+  [ "$mounted" = 1 ] || fail "$1 is a mount point, or has one below it" 2
+  check_unused "$1"
 }
 
-# Renames a folder within its parent folder and prints its new path, relative to /shares. Prints
+# Renames a folder within its parent folder and prints its new path, relative to the storage. Prints
 # nothing when there is no such folder.
 share_setaside() {
-  check_folder "$1"
-  enter_folder "$1" || return 0
-  check_deletable "$1"
+  base="$(storage_folder "$1")" || exit
+  check_folder "$2"
+  enter_folder "$base" "$2" || return 0
+  check_deletable "$base/$2"
   parent="${here%/*}"
   cd ..
   [ "$(pwd -P)" = "$parent" ] || fail "$parent changed while it was being checked"
@@ -573,8 +617,8 @@ share_setaside() {
   [ ! -e "./$new" ] && [ ! -L "./$new" ] || fail "could not set aside $here"
   # -T: never into a folder that has appeared with the new name.
   mv -n -T "./${here##*/}" "./$new" && [ ! -e "./${here##*/}" ] || fail "could not set aside $here"
-  case "$1" in
-    */*) printf '%s/%s\n' "${1%/*}" "$new" ;;
+  case "$2" in
+    */*) printf '%s/%s\n' "${2%/*}" "$new" ;;
     *) printf '%s\n' "$new" ;;
   esac
 }
@@ -582,15 +626,16 @@ share_setaside() {
 # Deletes a folder that share_setaside has renamed. The content is deleted as shareowner, so this
 # gives nobody more than write access over SMB does. Root only removes the empty folder itself.
 share_purge() {
-  check_folder "$1"
-  name="${1##*/}"
+  base="$(storage_folder "$1")" || exit
+  check_folder "$2"
+  name="${2##*/}"
   case "$name" in
     "$DELETING"??????) ;;
     *) fail "not a folder that was set aside" 2 ;;
   esac
   case "${name#"$DELETING"}" in *[!A-Za-z0-9]*) fail "not a folder that was set aside" 2 ;; esac
-  enter_folder "$1" || return 0
-  check_deletable "$1"
+  enter_folder "$base" "$2" || return 0
+  check_deletable "$base/$2"
   tries=0
   # A client that is being disconnected may still write for a moment, so it is tried again.
   while :; do
@@ -640,10 +685,10 @@ case "$command" in
   user-disable) arguments $# 1 "<name>"; user_disable "$1" ;;
   user-disconnect) arguments $# 1 "<name>"; user_disconnect "$1" ;;
   user-del) arguments $# 1 "<name>"; user_del "$1" ;;
-  share-mkdir) arguments $# 1 "<folder under /shares>"; share_mkdir "$1" ;;
+  share-mkdir) arguments $# 2 "<storage> <folder in it>"; share_mkdir "$1" "$2" ;;
   share-disconnect) arguments $# 1 "<name>"; share_disconnect "$1" ;;
-  share-setaside) arguments $# 1 "<folder under /shares>"; share_setaside "$1" ;;
-  share-purge) arguments $# 1 "<folder that was set aside>"; share_purge "$1" ;;
+  share-setaside) arguments $# 2 "<storage> <folder in it>"; share_setaside "$1" "$2" ;;
+  share-purge) arguments $# 2 "<storage> <folder that was set aside>"; share_purge "$1" "$2" ;;
   status) arguments $# 0; print_status ;;
   *) fail "unknown command" 2 ;;
 esac

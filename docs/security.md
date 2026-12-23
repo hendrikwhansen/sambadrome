@@ -105,9 +105,9 @@ The web UI and the command line run as the user `webui`, without root. s6-overla
 
 | Script or service | What it does | Who can start it |
 |---|---|---|
-| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders under `/shares`, deletes the folder of a deleted share (see below), disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
+| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders in a storage (`/shares`, or a folder mounted directly below `/storage`), deletes the folder of a deleted share (see below), disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
 | Service `smbctl` | Listens on a Unix socket and starts `smbctl` as root for the user ID 64000. It starts no other program. | The container, at start. |
-| `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. It also finds the storages in the container's mounts and writes their names to `/run/sambadrome-storage/names`, where only root can change them. | The container, at start. |
+| `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. It also finds the storages in the container's mounts and writes their names to `/run/sambadrome-storage/names`, where only root can change them. `smbctl` accepts folders in those storages only. | The container, at start. |
 | `stage2-hook` | Adds the discovery services that `DISCOVERY` asks for. | The container, at start. |
 | `healthcheck` | Asks `smbd` and the web UI whether they answer. | Docker, every 30 seconds. |
 | Service `smbd` | Runs Samba, which serves each client as `shareowner`. | The container, at start. |
@@ -120,22 +120,24 @@ The environment variables of these scripts come from whoever starts the containe
 
 ### Deleting the folder of a share
 
-Folders directly under `/shares` can only be renamed and removed by root, so `smbctl` has two subcommands for `share del --delete-files`:
+Folders directly in a storage can only be renamed and removed by root, so `smbctl` has two subcommands for `share del --delete-files`. Their first argument is the name of a storage, never a path, and the folder is relative to that storage:
 
-- `share-setaside <folder>` renames the folder, **as root**, within the same parent folder, to `.sambadrome-deleting-` and six random letters and digits. Nothing in it changes. The exception: if the file system refuses the rename as one across devices, which takes an unusual setup such as a folder that comes from an image layer, BusyBox `mv` copies the folder and deletes the original instead, all as root.
-- `share-purge <folder>` accepts only a folder with such a name. It deletes the content **as `shareowner`** (`PUID`/`PGID`), so it deletes nothing that an SMB user with write access to the folder could not delete. Links are removed, never followed. Only the empty folder itself is removed by root, with `rmdir`. What `shareowner` cannot delete stays.
+- `share-setaside <storage> <folder>` renames the folder, **as root**, within the same parent folder, to `.sambadrome-deleting-` and six random letters and digits. Nothing in it changes. The exception: if the file system refuses the rename as one across devices, which takes an unusual setup such as a folder that comes from an image layer, BusyBox `mv` copies the folder and deletes the original instead, all as root.
+- `share-purge <storage> <folder>` accepts only a folder with such a name. It deletes the content **as `shareowner`** (`PUID`/`PGID`), so it deletes nothing that an SMB user with write access to the folder could not delete. Links are removed, never followed. Only the empty folder itself is removed by root, with `rmdir`. What `shareowner` cannot delete stays.
 
-Both refuse, and change nothing, when the text of the path is invalid, when a part of it is a link or not a folder, when it has several spaces in a row, when the folder or one below it is a mount point (read from `/proc/self/mountinfo`, so also a bind mount of the same disk), and when a share in the installed `smb.conf` uses the folder, one inside it or one above it.
+Both refuse, and change nothing, when the storage is not in the file that `init-samba` wrote, when the text of the path is invalid, when a part of it is a link or not a folder, when it has several spaces in a row, when the folder or one below it is a mount point (read from `/proc/self/mountinfo`, so also a bind mount of the same disk), and when a share in the installed `smb.conf` uses the folder, one inside it or one above it, also a share in another storage that reaches it through a link.
+
+The third subcommand that takes a folder, `share-mkdir <storage> <folder>`, refuses the same storages, and creates a folder only when it is on a mount: something must be mounted at the folder of the storage, or between it and the new folder. Files anywhere else are in the container itself, and are lost when it is deleted.
 
 ## Accepted risks
 
 ### A web process that has been taken over
 
-Sambadrome assumes that someone may find a way to take over the web process. That must not give them root in the container, accounts that Sambadrome did not create, folders outside `/shares` or settings in `smb.conf` that Sambadrome does not write. What it does give them is listed here.
+Sambadrome assumes that someone may find a way to take over the web process. That must not give them root in the container, accounts that Sambadrome did not create, folders outside the storages or settings in `smb.conf` that Sambadrome does not write. What it does give them is listed here.
 
-**It can use everything `smbctl` offers.** It can create users, give them access to every share, change passwords, delete users, disconnect clients, and create and delete folders under `/shares`. This is accepted: it is what the web UI does.
+**It can use everything `smbctl` offers.** It can create users, give them access to every share, change passwords, delete users, disconnect clients, and create and delete folders in the storages. It can only name a storage that is in the file that `init-samba` wrote and that only root can change, so it cannot add one. This is accepted: it is what the web UI does.
 
-**It can delete the files in the shares.** It can install an `smb.conf` without a share, and then set aside and delete that share's folder, or any other folder under `/shares` that is not a mount point and has none below it. The content that it can delete this way is what `shareowner` can write, which it could also delete over SMB, by giving itself a user with access. Root does two things for it that SMB write access does not: it renames a folder, also one that belongs to another account (the content stays, under the new name), and it removes a folder that is empty, whoever owns it. This is accepted: deleting a share with its files is something the administrator asks for in the web UI or on the command line. Keep a backup of what must not be lost.
+**It can delete the files in the shares.** It can install an `smb.conf` without a share, and then set aside and delete that share's folder, or any other folder in a storage that is not a mount point and has none below it. The content that it can delete this way is what `shareowner` can write, which it could also delete over SMB, by giving itself a user with access. Root does two things for it that SMB write access does not: it renames a folder, also one that belongs to another account (the content stays, under the new name), and it removes a folder that is empty, whoever owns it. This is accepted: deleting a share with its files is something the administrator asks for in the web UI or on the command line. Keep a backup of what must not be lost.
 
 **It reaches the files and the configuration without `smbctl`.**
 
@@ -155,7 +157,7 @@ Samba's modules `vfs_fruit` and `vfs_streams_xattr` handle the files of all shar
 
 ### A link that is put into a share folder on the host
 
-Samba only gets a share whose folder is really inside `/shares`. This is checked when the configuration is applied: at every start and every change. If someone on the host later replaces a share folder, or a folder above it, with a link, Samba follows it. SMB users cannot do this: Samba refuses them to create links, also with the SMB3 unix extensions. It takes write access to the folder on the host, and is accepted because whoever has that can change the files anyway.
+Samba only gets a share whose folder is really inside the storage that its path is in: a link from one storage to another is refused. This is checked when the configuration is applied: at every start and every change. If someone on the host later replaces a share folder, or a folder above it, with a link, Samba follows it. SMB users cannot do this: Samba refuses them to create links, also with the SMB3 unix extensions. It takes write access to the folder on the host, and is accepted because whoever has that can change the files anyway.
 
 ### Two direct calls to smbctl at the same time
 
@@ -167,11 +169,11 @@ The web UI and the command line are stricter than `smbctl`. A direct call can do
 
 - Set a password that is longer than 127 characters (`smbctl` allows 254 bytes) or is not valid UTF-8. That only makes a password that is hard or impossible to type.
 - Write, with `apply`, a share comment that is longer than 128 characters, or a comment or folder with a Unicode character such as a line separator, which the web UI counts as a control character. It stays on its line, and Samba does not read it as a line break.
-- Write, with `apply`, a share folder where a name starts with a space, or ends with one before a `/`, or is longer than 255 bytes, or a path that is longer than 1024 bytes. The folder is still inside `/shares`, unless a link was put there on the host (see above). `share-mkdir` refuses these, and a share whose folder does not exist cannot be used.
+- Write, with `apply`, a share folder where a name starts with a space, or ends with one before a `/`, or is longer than 255 bytes, or a path that is longer than 1024 bytes. The folder is still inside its storage, unless a link was put there on the host (see above). `share-mkdir` refuses these, and a share whose folder does not exist cannot be used.
 - Write, with `apply`, a list of users of a share that names a system account, such as `root`, or an account that does not exist. System accounts have no SMB password, so nobody can log in as them.
 - Write, with `apply`, a Time Machine share whose folder is also used by another share. That can spoil the backup, but gives no access to anything else.
 
-This is accepted: whoever can call `smbctl` can already give every SMB user access to any folder under `/shares`, so nothing is gained by it.
+This is accepted: whoever can call `smbctl` can already give every SMB user access to any folder in a storage, so nothing is gained by it.
 
 ### PUID and PGID that belong to another account
 
@@ -185,4 +187,4 @@ A container that is stopped while the files of a share are deleted can leave a f
 
 ### Folder names with several spaces in a row
 
-Samba reads several spaces in a row in `smb.conf` as one. A share for the folder `My  Files` (two spaces) therefore shows the folder `My Files` (one space), and the two can hold different things. Someone who creates such a share can give its users access to other files than intended. The folder is still inside `/shares`, unless a link was put there on the host (see above). Until this is changed, do not use folder names with two spaces in a row.
+Samba reads several spaces in a row in `smb.conf` as one. A share for the folder `My  Files` (two spaces) therefore shows the folder `My Files` (one space), and the two can hold different things. Someone who creates such a share can give its users access to other files than intended. The folder is still inside its storage, unless a link was put there on the host (see above). Until this is changed, do not use folder names with two spaces in a row.

@@ -650,7 +650,12 @@ describe("deleting a share", () => {
       assert.equal(deleted.status, 303);
       assert.deepEqual(
         web.service.calls.map((call) => call.args.join(" ")),
-        ["apply", "share-disconnect Data", "share-setaside files/data", `share-purge ${SET_ASIDE}`],
+        [
+          "apply",
+          "share-disconnect Data",
+          "share-setaside shares files/data",
+          `share-purge shares ${SET_ASIDE}`,
+        ],
       );
       const { body } = await browser.get("/shares");
       assert.match(body, /Share &#39;Data&#39; was deleted, and so were its files\./);

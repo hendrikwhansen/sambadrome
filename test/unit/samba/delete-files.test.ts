@@ -59,8 +59,8 @@ test("deleteShare with deleteFiles applies, disconnects, sets aside and then del
       [
         ["apply"],
         ["share-disconnect", "Data"],
-        ["share-setaside", "data"],
-        ["share-purge", SET_ASIDE],
+        ["share-setaside", "shares", "data"],
+        ["share-purge", "shares", SET_ASIDE],
       ],
     );
     assert.deepEqual(
@@ -106,10 +106,10 @@ test("deleteShare without deleteFiles leaves the folder alone, also one that oth
 test("deleteShare does not hold the lock while the files are deleted", async () => {
   await withContext(initial, async (ctx) => {
     const purge = ctx.smbctl.sharePurge.bind(ctx.smbctl);
-    ctx.smbctl.sharePurge = async (setAside) => {
+    ctx.smbctl.sharePurge = async (storage, setAside) => {
       // Waits for the lock, and fails after 10 seconds if the deletion holds it.
       await editShare(ctx, { name: "Media", comment: "meanwhile" });
-      await purge(setAside);
+      await purge(storage, setAside);
     };
     assert.deepEqual(await remove(ctx), []);
     assert.equal((await ctx.store.load()).shares[0]?.comment, "meanwhile");

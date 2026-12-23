@@ -267,7 +267,7 @@ describe("share del", () => {
 
 describe("smbctl share-setaside and share-purge", () => {
   const PREFIX = ".sambadrome-deleting-";
-  const call = (command: string, folder: string) => stack.smbctl("", command, folder);
+  const call = (command: string, folder: string) => stack.smbctl("", command, "shares", folder);
 
   before(async () => {
     // Only root can create folders directly in /shares.

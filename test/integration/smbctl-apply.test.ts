@@ -185,11 +185,20 @@ describe("smbctl apply", () => {
     }
   });
 
-  it("fails at once when /shares does not exist", async () => {
-    const script = "test ! -e /shares && timeout 20 /usr/local/bin/smbctl apply";
+  it("refuses a share when no storage is mounted", async () => {
+    const script =
+      "test ! -e /shares && mkdir -p /run/sambadrome-storage && : > /run/sambadrome-storage/names && timeout 20 /usr/local/bin/smbctl apply";
+    const result = await runInImage(script, base + share());
+    assert.equal(result.code, 2, result.stderr);
+    assert.match(result.stderr, /^smbctl: there is no storage 'shares'$/m);
+  });
+
+  it("fails when the file with the storages is missing", async () => {
+    const script =
+      "test ! -e /run/sambadrome-storage/names && timeout 20 /usr/local/bin/smbctl apply";
     const result = await runInImage(script, base + share());
     assert.equal(result.code, 1, result.stderr);
-    assert.match(result.stderr, /^smbctl: the folder \/shares does not exist$/m);
+    assert.match(result.stderr, /^smbctl: could not read \/run\/sambadrome-storage\/names$/m);
   });
 
   it("writes Avahi's file for the visible Time Machine shares, also with discovery off", async () => {

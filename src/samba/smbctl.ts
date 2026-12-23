@@ -106,8 +106,9 @@ export class Smbctl {
     return this.#disconnect(["user-del", name]);
   }
 
-  async shareMkdir(path: string): Promise<FolderState> {
-    const { stdout } = await this.#smbctl(["share-mkdir", path]);
+  /** Creates the folder of a share in a storage, or reports the one that exists. */
+  async shareMkdir(storage: string, path: string): Promise<FolderState> {
+    const { stdout } = await this.#smbctl(["share-mkdir", storage, path]);
     const match = /^(created|exists) (\d+):(\d+) ([0-7]+) (ok|no-access)$/.exec(stdout.trim());
     if (match === null) throw new SmbctlError(`unexpected answer from share-mkdir: ${stdout}`);
     const [, result, uid, gid, mode = "", access] = match;
@@ -126,11 +127,11 @@ export class Smbctl {
   }
 
   /**
-   * Renames a folder under /shares within its parent folder, so that sharePurge can delete it. A new
+   * Renames a folder of a storage within its parent folder, so that sharePurge can delete it. A new
    * share can use the old name at once. Returns the new path, or undefined when there is no folder.
    */
-  async shareSetAside(path: string): Promise<string | undefined> {
-    const { stdout } = await this.#smbctl(["share-setaside", path]);
+  async shareSetAside(storage: string, path: string): Promise<string | undefined> {
+    const { stdout } = await this.#smbctl(["share-setaside", storage, path]);
     const setAside = stdout.replace(/\n$/, "");
     if (setAside === "") return undefined;
     if (!/(^|\/)\.sambadrome-deleting-[A-Za-z0-9]{6}$/.test(setAside)) {
@@ -140,8 +141,8 @@ export class Smbctl {
   }
 
   /** Deletes a folder that was set aside, with everything in it. May take long. */
-  async sharePurge(setAside: string): Promise<void> {
-    await this.#smbctl(["share-purge", setAside]);
+  async sharePurge(storage: string, setAside: string): Promise<void> {
+    await this.#smbctl(["share-purge", storage, setAside]);
   }
 
   /** The answer of smbstatus as JSON, or undefined when smbd is not running. */

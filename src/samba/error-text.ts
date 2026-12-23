@@ -41,14 +41,24 @@ const RULES: readonly (readonly [RegExp, (match: RegExpExecArray) => string])[] 
       `Samba (smbpasswd) did not accept the new password for '${m[1]}'. Samba's reason is in the details. Try another password`,
   ],
   [
-    /^the folder \/shares does not exist$/m,
-    () =>
-      "the folder /shares does not exist in the container. Mount the folder for the shares at /shares in compose.yaml",
+    /^the folder (\/shares|\/storage\/[^/]+) does not exist$/m,
+    (m) =>
+      `the folder ${m[1]} does not exist in the container. Mount the folder for the shares at ${m[1]} in compose.yaml`,
   ],
   [
-    /^could not create (\/shares\/.+)$/m,
+    /^could not create ((\/shares|\/storage\/[^/]+)\/.+)$/m,
     (m) =>
-      `the folder ${m[1]} could not be created. Check that root in the container can write to the folder mounted at /shares. A network drive may not allow it`,
+      `the folder ${m[1]} could not be created. Check that root in the container can write to the folder mounted at ${m[2]}. A network drive may not allow it`,
+  ],
+  [
+    /^there is no storage '(.+)'$/m,
+    (m) =>
+      `there is no storage '${m[1]}' in the container. Mount its folder in compose.yaml and run 'docker compose up -d'`,
+  ],
+  [
+    /^nothing is mounted at (\/shares|\/storage\/[^/ ]+) or at the folder (.+)$/m,
+    (m) =>
+      `the folder ${m[2]} is not on a disk, because only folders below ${m[1]} are mounted. Its files would be lost with the container. Choose a folder in one of those that are mounted`,
   ],
 ];
 

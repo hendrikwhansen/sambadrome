@@ -82,7 +82,7 @@ test("addShare with only a name uses defaults and creates the folder before appl
     const notices = await addShare(ctx, { name: "Photos" });
     assert.deepEqual(notices, []);
     assert.deepEqual(ctx.commands(), ["share-mkdir", "apply"]);
-    assert.deepEqual(ctx.calls[0]?.args, ["share-mkdir", "Photos"]);
+    assert.deepEqual(ctx.calls[0]?.args, ["share-mkdir", "shares", "Photos"]);
     const config = await ctx.store.load();
     assert.deepEqual(share(config, "Photos"), {
       name: "Photos",

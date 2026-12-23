@@ -106,21 +106,28 @@ it("apply installs exactly the given lines, or refuses them and changes nothing"
 /** A program argument cannot hold a NUL byte. */
 const ARGUMENTS = DIFFICULT_VALUES.filter(({ value }) => !value.includes("\0"));
 
-it("user-add takes only names, and share-mkdir only folders inside /shares", async () => {
+it("user-add takes only names, and share-mkdir only storages and folders inside them", async () => {
   const cases = ARGUMENTS.flatMap(({ value }): Case[] => [
     { args: ["user-add", value], stdin: "secret-pw-1\n" },
     { args: ["user-del", value], stdin: "" },
-    { args: ["share-mkdir", value], stdin: "" },
+    { args: ["share-mkdir", "shares", value], stdin: "" },
+    { args: ["share-mkdir", value, "x"], stdin: "" },
   ]);
   const outcomes = await runCases(cases);
   const start = outcomes.at(-1)?.accounts; // every user that was added is deleted again
   for (const [index, given] of ARGUMENTS.entries()) {
-    const [added, deleted, made] = outcomes.slice(3 * index) as [Outcome, Outcome, Outcome];
+    const [added, deleted, made, stored] = outcomes.slice(4 * index) as [
+      Outcome,
+      Outcome,
+      Outcome,
+      Outcome,
+    ];
     assert.equal(added.code, given.user ? 0 : 2, `user-add ${given.what}: ${added.stderr}`);
     assert.equal(added.accounts === start, !given.user, `user-add ${given.what}`);
     assert.equal(deleted.code, given.user ? 0 : 2, `user-del ${given.what}: ${deleted.stderr}`);
     assert.equal(deleted.accounts, start, `user-del ${given.what}`);
     assert.equal(made.code, given.folder ? 0 : 2, `share-mkdir ${given.what}: ${made.stderr}`);
+    assert.equal(stored.code, 2, `share-mkdir in ${given.what}: ${stored.stderr}`);
   }
   const escaped = await stack.samba("sh", "-c", "ls -d /tmp/injected /a /etc/a /etc/etc");
   assert.equal(escaped.stdout, "");

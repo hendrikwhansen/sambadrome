@@ -211,6 +211,12 @@ test("init-samba writes the LAN address where smbctl reads it", () => {
   assert.ok(read("rootfs/usr/local/bin/smbctl").includes(path));
 });
 
+test("smbctl reads the storages where init-samba writes them", () => {
+  const path = "/run/sambadrome-storage/names";
+  assert.ok(read("rootfs/usr/local/bin/smbctl").includes(path));
+  assert.ok(read("rootfs/etc/s6-overlay/scripts/init-samba").includes(path));
+});
+
 test("init-samba writes the storages, and does not create /shares", () => {
   const init = read("rootfs/etc/s6-overlay/scripts/init-samba");
   assert.ok(init.includes("/run/sambadrome-storage/names"));

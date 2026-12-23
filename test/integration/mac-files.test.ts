@@ -46,7 +46,7 @@ before(async () => {
   await stack.up();
   const user = await stack.smbctl("secret123\n", "user-add", "alice");
   assert.equal(user.code, 0, user.stderr);
-  const folder = await stack.smbctl("", "share-mkdir", "docs");
+  const folder = await stack.smbctl("", "share-mkdir", "shares", "docs");
   assert.equal(folder.code, 0, folder.stderr);
   const photo = appleDouble(fork).toString("base64");
   await sh(`cd /shares/docs

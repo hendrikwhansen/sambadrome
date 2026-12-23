@@ -76,6 +76,34 @@ test("rule 10: a folder could not be created", () => {
   );
 });
 
+test("rule 9: the folder of another storage is missing", () => {
+  assert.equal(
+    plainError("the folder /storage/media does not exist"),
+    "the folder /storage/media does not exist in the container. Mount the folder for the shares at /storage/media in compose.yaml",
+  );
+});
+
+test("rule 10: a folder in another storage could not be created", () => {
+  assert.equal(
+    plainError("could not create /storage/media/a/b"),
+    "the folder /storage/media/a/b could not be created. Check that root in the container can write to the folder mounted at /storage/media. A network drive may not allow it",
+  );
+});
+
+test("rule 11: there is no such storage", () => {
+  assert.equal(
+    plainError("there is no storage 'media'"),
+    "there is no storage 'media' in the container. Mount its folder in compose.yaml and run 'docker compose up -d'",
+  );
+});
+
+test("rule 12: nothing is mounted where the folder would be", () => {
+  assert.equal(
+    plainError("nothing is mounted at /shares or at the folder /shares/disk 22/x"),
+    "the folder /shares/disk 22/x is not on a disk, because only folders below /shares are mounted. Its files would be lost with the container. Choose a folder in one of those that are mounted",
+  );
+});
+
 test("unknown texts give undefined", () => {
   assert.equal(plainError("'alice' has no Samba password. Set one first"), undefined);
   assert.equal(plainError("something else"), undefined);

@@ -4,6 +4,7 @@ import {
   type AccessLevel,
   accessLevelSchema,
   commentSchema,
+  DEFAULT_STORAGE,
   folderProblem,
   foldersOverlap,
   type Share,
@@ -71,7 +72,7 @@ export async function addShare(
     if (problem !== undefined) {
       throw new ServiceError("conflict", `the folder ${problem}`, { field: "path" });
     }
-    const folder = await ctx.smbctl.shareMkdir(share.path);
+    const folder = await ctx.smbctl.shareMkdir(DEFAULT_STORAGE, share.path);
     const next = structuredClone(config);
     next.shares.push(share);
     const notices = await saveAndApply(ctx, config, next);
@@ -230,7 +231,7 @@ export async function deleteShare(
         return { notices: [...notices, kept("a client could not be disconnected")] };
       }
       try {
-        return { notices, setAside: await ctx.smbctl.shareSetAside(path) };
+        return { notices, setAside: await ctx.smbctl.shareSetAside(DEFAULT_STORAGE, path) };
       } catch (error) {
         return { notices: [...notices, kept(reasonOf(error))] };
       }
@@ -240,7 +241,7 @@ export async function deleteShare(
   await input.beforePurge?.();
   // Outside the lock: a large folder takes long, and others only wait a few seconds for the lock.
   try {
-    await ctx.smbctl.sharePurge(setAside);
+    await ctx.smbctl.sharePurge(DEFAULT_STORAGE, setAside);
   } catch (error) {
     notices.push({ level: "warning", code: "files-left", path: setAside, reason: reasonOf(error) });
   }

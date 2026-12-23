@@ -351,8 +351,8 @@ Open items for the owner:
 | 04.10 | done | bdeec6d | 2 |
 | 04.11 | done | 151aab9 | 1 |
 | 04.12 | done | fba548e | 1 |
-| 12.1 | in progress | | |
-| 12.2 | pending | | |
+| 12.1 | done | 5d0132e | 1 |
+| 12.2 | in progress | | |
 | 12.3 | pending | | |
 | 12.4 | pending | | |
 | 12.5 | pending | | |
@@ -1008,4 +1008,9 @@ Open items for the owner:
 ## Task 12.1
 
 [open low] F1: a mount below /storage that cannot be read (such as EIO or ESTALE) is left out with the warning that it "is not a folder", which is the wrong reason (src/startup-storage.ts, src/storage.ts)
+[note] Recorded, awaiting commit.
+
+## Task 12.2
+
+[note] `smbctl` (runs as root) was changed: `share-mkdir`, `share-setaside` and `share-purge` take the name of a storage before the folder, and they and `apply` accept folders in every storage named in `/run/sambadrome-storage/names` (only root can write it), where before only `/shares`. A link from one storage to another is refused, and `share-mkdir` refuses a folder that is not on a mount. The commit message must call this out.
 [note] Recorded, awaiting commit.
