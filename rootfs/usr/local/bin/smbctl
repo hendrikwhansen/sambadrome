@@ -208,6 +208,14 @@ END
   printf '  </service>\n</service-group>\n'
 }
 
+# Avahi compares the file's time in whole seconds, and misses a change that leaves it the same. The
+# new file $1 therefore gets a later time than the one it replaces, also when the clock was set back.
+set_later_time() {
+  [ -e "$TIME_MACHINE_SERVICE" ] || return 0
+  old_time="$(stat -c %Y "$TIME_MACHINE_SERVICE")" && new_time="$(stat -c %Y "$1")" || return 1
+  [ "$new_time" -gt "$old_time" ] || touch -d "@$((old_time + 1))" "$1"
+}
+
 # Writes Avahi's file for the visible Time Machine shares, or removes it when there are none.
 write_announcement() {
   names="$(visible_time_machines)" || return 1
@@ -224,7 +232,7 @@ write_announcement() {
   # An unchanged file is left alone, so that Avahi does not announce the shares again.
   if cmp -s "$new" "$TIME_MACHINE_SERVICE"; then
     rm -f "$new"
-  elif ! mv "$new" "$TIME_MACHINE_SERVICE"; then
+  elif ! { set_later_time "$new" && mv "$new" "$TIME_MACHINE_SERVICE"; }; then
     rm -f "$new"
     return 1
   fi

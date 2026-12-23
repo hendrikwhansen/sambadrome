@@ -24,7 +24,7 @@ Open items for the owner:
 
 - **Check with a real Mac:** nothing has been tried with one. The list is in the epic, and `ghcr.io/hendrikwhansen/sambadrome:0.7.0` can be used for it. A version from before 0.7 does not start as long as `config.json` has a Time Machine share.
 - **CLAUDE.md:** the text is in `tasks/11-overview.md` under "For the owner". The epic's item about the guide and the documents waits for it.
-- **Two changes within the same second (11.9 F1, open low):** Avahi only announces the first, so a share that is hidden or deleted that fast can still be announced by name, until a later change or a restart. `docs/security.md` does not say so.
+- **Two changes within the same second (11.9 F1):** closed in 11.10, after v0.7.0. The fix is in `edge` and in the next version; v0.7.0 does not have it. See "Task 11.10" for what remains when the file is removed and made again.
 - **What runs as root was changed** in 11.1, 11.2, 11.6 and 11.9 (`smbctl`). The commit messages call it out.
 - **A local container was removed by accident (11.7):** `sambadrome` on the development machine, after a user `alice` was added to it. Its three named volumes are still there. See "Task 11.7".
 
@@ -329,6 +329,7 @@ Open items for the owner:
 | 11.7 | done | 5c84470 | 1 |
 | 11.8 | done | fa058a5 | 1 |
 | 11.9 | done | c6f98ea | 1 |
+| 11.10 | in progress | | |
 
 ## Orchestration
 
@@ -363,6 +364,7 @@ Open items for the owner:
 
 - [note] Epic 11 run: the first push also pushes ceded07 (the plan for epic 11), which was not on origin before the run.
 - [note] The owner asked for the open low findings of epic 11 to be fixed. The orchestrator wrote them up as task 11.9, as was done with 07.12. It runs before 11.8, which is paused.
+- [note] After v0.7.0 the owner asked for F1 of 11.9 to be fixed. The orchestrator wrote it up as task 11.10.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -930,5 +932,14 @@ Open items for the owner:
 [note] Two exotic differences from Samba are left in `bandSize`, outside this finding: Samba stops reading at a NUL byte, and it also reads a number of more than 15 digits.
 [assumption] The warning for an announcement that was removed now starts "Time Machine shares are not announced with mDNS"; the tests of the two failures use stand-ins for `mktemp`, `mv` and `rm` earlier in the PATH of `smbctl`, inside the test container.
 [note] Found while testing, not one of the three findings and not fixed: Avahi compares the time of `timemachine.service` in whole seconds, so of two changes to the file within the same second it only announces the first, until a later change or a restart. Seen in the image with two `share add` right after each other, and confirmed by writing the file twice with the same time. A share hidden or deleted that fast can still be announced by name.
-[open low] F1: "An old announcement can stay" does not say that Avahi misses the second of two changes within the same second, so a share hidden or deleted that fast can still be announced (docs/security.md)
+[closed in 11.10] F1: "An old announcement can stay" does not say that Avahi misses the second of two changes within the same second, so a share hidden or deleted that fast can still be announced (docs/security.md)
+[note] Recorded, awaiting commit.
+
+## Task 11.10
+
+[note] `smbctl` (runs as root) was changed: `announce` gives a new `timemachine.service` a later time, in whole seconds, than the file it replaces, with `touch`, before moving it into place. No new process runs as root, and no input becomes part of a path or a command. The commit message must call this out.
+[note] Removal and a new file within the same second (step 3), tried in the image: Avahi saw the new file every time while it was running, also with no pause at all. It missed it only when it was held back with SIGSTOP from before the removal until after the new file. There is no old file to take the time from, and remembering it would take another file, so it is described in docs/security.md instead.
+[open low] F1: no test covers a failure to set the time of Avahi's file; it works when tried by hand (test/integration/discovery.test.ts)
+[open low] F2: the comment in `addBoth` still says that Avahi would miss a change within the same second, which is no longer true (test/integration/discovery.test.ts)
+[open low] F3: after many changes in a short time Avahi holds back the announcement, and no Time Machine share is announced until then: 14 changes in about 1 second took 12 seconds, and 20 more in about 2 seconds took 130 seconds. No old name is shown, and no change to the code is needed (tasks/owner-notes.md)
 [note] Recorded, awaiting commit.

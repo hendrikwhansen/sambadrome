@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { LanStack, waitFor } from "./harness.ts";
+import { LanStack, SMBCTL_SOCKET, waitFor } from "./harness.ts";
 
 // These always run.
 const SERVICES = ["s6-linux-init-shutdownd", "s6rc-fdholder", "s6rc-oneshot-runner", "smbctl"];
@@ -240,6 +240,75 @@ describe("DISCOVERY=all", () => {
       assert.equal(await exists(), false);
       await waitFor("no disks", async () => (await adisk()).length === 0);
       await announced([]);
+    });
+
+    /**
+     * Applies two versions of smb.conf within one second, after one that is announced. Returns when
+     * Avahi's file was written each time, in whole seconds.
+     */
+    async function applyWithinOneSecond(
+      announcedFirst: string,
+      then: string,
+      last: string,
+    ): Promise<string[]> {
+      const script = `apply() { printf %s "$1" | s6-sudo -e ${SMBCTL_SOCKET} apply; }
+apply "$1"
+second=$(date +%s)
+while [ "$(date +%s)" = "$second" ]; do sleep 0.01; done
+apply "$2"
+stat -c %Z ${SERVICE}
+# Time for Avahi to read the first of the two.
+sleep 0.2
+apply "$3"
+stat -c %Z ${SERVICE}`;
+      const command = ["sh", "-ec", script, "sh", announcedFirst, then, last];
+      const result = await stack.compose(["exec", "-T", "-u", "webui", "samba", ...command]);
+      assert.equal(result.code, 0, result.stderr);
+      return result.stdout.trim().split("\n");
+    }
+
+    it("announces the last of two changes within one second", async () => {
+      for (const name of ["Mac", "Mac2", "Mac3"]) {
+        await sambadrome(stack, "share", "add", name, "--time-machine", "100");
+      }
+      const all = [...both, disk(2, "Mac3")];
+      await announced(all);
+
+      const original = (await stack.samba("cat", "/etc/samba/smb.conf")).stdout;
+      const hide = (smbConf: string, name: string) =>
+        smbConf.replace(new RegExp(`(\\[${name}\\]\n(?: {3}.*\n)*? {3}browseable = )yes`), "$1no");
+      // Mac3 is hidden, and right after that Mac2 is deleted.
+      const hidden = hide(original, "Mac3");
+      const deleted = hidden.replace(/\[Mac2\]\n(?: {3}.*\n)*\n?/, "");
+      assert.notEqual(hidden, original);
+      assert.doesNotMatch(deleted, /Mac2/);
+
+      let times: string[] = [];
+      for (let attempt = 0; attempt < 5; attempt++) {
+        times = await applyWithinOneSecond(original, hidden, deleted);
+        if (times[0] === times[1]) break;
+        await announced([disk(0, "Mac")]);
+      }
+      assert.equal(times[0], times[1], "the two changes were not made within one second");
+      await announced([disk(0, "Mac")]);
+
+      for (const name of ["Mac", "Mac2", "Mac3"]) {
+        await sambadrome(stack, "share", "del", name);
+      }
+      assert.equal(await exists(), false);
+    });
+
+    it("writes a later time than the file it replaces, also when the clock was set back", async () => {
+      await sambadrome(stack, "share", "add", "Mac", "--time-machine", "500");
+      await announced([disk(0, "Mac")]);
+      const ahead = "4000000000";
+      assert.equal((await stack.samba("touch", "-d", `@${ahead}`, SERVICE)).code, 0);
+      await sambadrome(stack, "share", "add", "Mac2", "--time-machine", "100");
+      const time = (await stack.samba("stat", "-c", "%Y", SERVICE)).stdout.trim();
+      assert.equal(time, String(Number(ahead) + 1));
+      await announced(both);
+      await sambadrome(stack, "share", "del", "Mac2");
+      await sambadrome(stack, "share", "del", "Mac");
     });
 
     /** Puts a program before the real one in smbctl's PATH, which fails on Avahi's file. */
