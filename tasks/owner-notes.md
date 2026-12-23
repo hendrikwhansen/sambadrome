@@ -6,18 +6,20 @@ Scope (current run): 11.* in tasks/, in support of the epic docs/epics/11-time-m
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
-## Summary (delete a share's files, 04.10 and 04.11)
+## Summary (delete a share's files, 04.10 to 04.12)
 
-The owner asked for this before v1.0. Both tasks are done and pushed to `main`. They are not in a released version yet: v0.7.1 does not have them.
+The owner asked for this before v1.0. All three tasks are done and pushed to `main`. They are not in a released version yet: v0.7.1 does not have them.
 
 - 04.10 `share del <name> --delete-files`: done, bdeec6d
 - 04.11 Delete the files in the web UI: done, 151aab9
+- 04.12 Delete the files by default in the web UI, not on the command line: done, fba548e
 
 Open items for the owner:
 
 - **What runs as root was changed** in 04.10: `smbctl` got `share-setaside` and `share-purge`. The files are deleted as `shareowner`, and root renames the folder and removes it when it is empty.
 - **Open low finding, 04.10 F3:** `mv` copies and deletes as root if the file system refuses the rename across devices. It takes an unusual setup and is described in docs/security.md.
 - **Open low finding, 04.11 F1:** when the audit log cannot be written, the web UI shows the same warning twice, and no test covers it.
+- **Open low finding, 04.12 F2:** no test checks the advice to uncheck the box before a share is deleted and created again.
 - **Large folders:** the page in the web UI answers when the files are gone, so the browser waits. The deletion goes on if the browser gives up.
 
 ## Summary (epic 11)
@@ -348,7 +350,7 @@ Open items for the owner:
 | 11.10 | done | d69d17a | 1 |
 | 04.10 | done | bdeec6d | 2 |
 | 04.11 | done | 151aab9 | 1 |
-| 04.12 | in progress | | |
+| 04.12 | done | fba548e | 1 |
 
 ## Orchestration
 
@@ -988,6 +990,6 @@ Open items for the owner:
 [note] The owner asked for the files to be deleted by default. The orchestrator limited this to the web UI, where the name must be typed: `share del` asks no question, and existing scripts rely on it keeping the files.
 [assumption] The button reads "Delete the share and its files" while the box is checked, with CSS only; a browser without :has() shows "Delete the share". The page text is fixed and names the box, so it holds in both states.
 [note] "After an error the box is as it was sent": a page that showed no box sends none, so if the box appears on the error page it is unchecked, which keeps the files.
-[open low] F1: the paragraph on the confirmation page still opens with "or which folder is kept", which does not fit the new default (VISION.md)
+[note] F1 is closed: VISION.md no longer says that the confirmation page tells "which folder is kept". The orchestrator fixed the sentence.
 [open low] F2: no test checks the advice to uncheck the box before a share is deleted and created again (src/views/share-edit.eta)
 [note] Recorded, awaiting commit.
