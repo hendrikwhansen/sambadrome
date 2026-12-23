@@ -10,6 +10,9 @@
 <div><dt>Comment</dt><dd><%= it.share.comment || "None" %></dd></div>
 <div><dt>In the list of shares</dt><dd><%= it.share.browseable ? "Visible" : "Hidden" %></dd></div>
 <div><dt>Writing</dt><dd><%= it.share.readOnly ? "Nobody, the share is read-only" : "Allowed" %></dd></div>
+<% if (it.share.timeMachineGB !== undefined) { %>
+<div><dt>Time Machine</dt><dd>Backups up to <%= it.share.timeMachineGB %> GB</dd></div>
+<% } %>
 </dl>
 </section>
 <%~ include("./share-access", it) %>

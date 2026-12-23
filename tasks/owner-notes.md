@@ -301,8 +301,8 @@ Open items for the owner:
 | 11.1 | done | 9b2f975 | 1 |
 | 11.2 | done | db2aef8 | 1 |
 | 11.3 | done | 93c36f4 | 1 |
-| 11.4 | in progress | | |
-| 11.5 | pending | | |
+| 11.4 | done | 3f5b47f | 1 |
+| 11.5 | in progress | | |
 | 11.6 | pending | | |
 | 11.7 | pending | | |
 | 11.8 | pending | | |
@@ -872,6 +872,9 @@ Open items for the owner:
 [note] Recorded, awaiting commit.
 
 ## Task 11.5
+
+- [assumption] The edit page also shows the limit field when the limit was refused, so that a limit sent for an ordinary share by a hand-made request has a visible error. The plan shows it for Time Machine shares only.
+- [note] Recorded, awaiting commit.
 
 ## Task 11.6
 

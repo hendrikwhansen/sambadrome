@@ -1,22 +1,26 @@
 <%
 /*
  * One form field as a row of a form: name, label, type, and optionally value, autocomplete,
- * placeholder, hint, command (shown in code after the hint), error, readonly, optional and prefix,
- * a fixed text in front of what is typed.
+ * placeholder, hint, command (shown in code after the hint), error, readonly, optional, inputmode,
+ * row (one more class for the row), and prefix or suffix, a fixed text in front of or after what is
+ * typed. A field has a prefix or a suffix, not both.
  */
-const described = [it.prefix && `${it.name}-prefix`, it.error && `${it.name}-error`, it.hint && `${it.name}-hint`].filter(Boolean).join(" ");
+const described = [it.prefix && `${it.name}-prefix`, it.suffix && `${it.name}-suffix`, it.error && `${it.name}-error`, it.hint && `${it.name}-hint`].filter(Boolean).join(" ");
 %>
-<div class="row<%= it.error ? " invalid" : "" %>">
+<div class="row<%= it.row ? ` ${it.row}` : "" %><%= it.error ? " invalid" : "" %>">
 <label for="<%= it.name %>"><%= it.label %></label>
 <div>
 <% if (it.prefix) { %><div class="prefix"><span id="<%= it.name %>-prefix"><%= it.prefix %></span><% } %>
+<% if (it.suffix) { %><div class="prefix suffix"><% } %>
 <input id="<%= it.name %>" name="<%= it.name %>" type="<%= it.type %>" value="<%= it.value ?? "" %>"
 <% if (it.placeholder) { %> placeholder="<%= it.placeholder %>"<% } %>
+<% if (it.inputmode) { %> inputmode="<%= it.inputmode %>"<% } %>
 <% if (it.autocomplete) { %> autocomplete="<%= it.autocomplete %>"<% } %>
 <% if (described) { %> aria-describedby="<%= described %>"<% } %>
 <% if (it.error) { %> aria-invalid="true"<% } %>
 <% if (it.readonly) { %> readonly<% } else if (!it.optional) { %> required<% } %>>
-<% if (it.prefix) { %></div><% } %>
+<% if (it.suffix) { %><span id="<%= it.name %>-suffix"><%= it.suffix %></span><% } %>
+<% if (it.prefix || it.suffix) { %></div><% } %>
 <% if (it.error) { %><small class="err" id="<%= it.name %>-error"><%= it.error %></small><% } %>
 <% if (it.hint) { %><small class="hint" id="<%= it.name %>-hint"><%= it.hint %><% if (it.command) { %> <code><%= it.command %></code><% } %></small><% } %>
 </div>

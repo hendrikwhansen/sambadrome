@@ -164,6 +164,7 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 - The pages follow the approved design in `docs/design/mockups.html`: a bar at the top, a menu on the left (a row of four on a phone, without a menu button), light and dark mode from the browser, and tables that become lists on a phone.
 - `/users` and `/shares` are lists with a button to create a new one. Each user and each share has a page of its own with its details and actions.
 - Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. Everything works without JavaScript.
+- Time Machine is chosen with a checkbox on the form for a new share, which then shows the field for the size limit, without JavaScript. The limit can be changed on the page for editing the share.
 - Access is changed on the page of the share, one user at a time, with a pair of buttons, Read and Read/write, and each click takes effect at once. htmx replaces only that part of the page.
 - An error that belongs to a field is shown next to it. Known errors from `smbctl`, `s6-sudo`, `testparm` and `smbpasswd` are shown at the top of the page as a plain message that says what to do, with Samba's original text under "Details". Unknown errors are shown as they are. What was typed is kept, except passwords.
 

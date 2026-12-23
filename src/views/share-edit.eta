@@ -3,6 +3,13 @@
 <form method="post" action="/shares/<%= it.share.name %>/edit" class="panel">
 <%~ include("./change", it) %>
 <%~ include("./share-fields", it) %>
+<% if (it.share.timeMachineGB !== undefined || it.errors?.timeMachineGB) { %>
+<%~ include("./time-machine-limit", it) %>
+<% } %>
+<% if (it.share.timeMachineGB !== undefined) { %>
+<p class="text muted">A new limit disconnects nobody: a Mac sees it when it has reconnected. A lower limit does not free space at once. The Mac deletes its oldest backups the next time it needs room.</p>
+<% } else { %>
 <p class="text muted">When a share becomes read-only, all connections to it are closed at once. When it becomes writable again, connected clients can write after they have reconnected.</p>
+<% } %>
 <footer><a href="/shares/<%= it.share.name %>" class="btn">Cancel</a><button type="submit" class="btn primary">Save</button></footer>
 </form>

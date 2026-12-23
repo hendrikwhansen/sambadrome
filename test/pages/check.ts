@@ -95,6 +95,18 @@ class Visitor {
     return this.#navigate(url, { script: false });
   }
 
+  /** Whether the element on the page that is open can be seen. */
+  visible(selector: string): Promise<boolean> {
+    return this.#chrome.evaluate(
+      `document.querySelector(${JSON.stringify(selector)}).checkVisibility()`,
+    );
+  }
+
+  /** Clicks the element on the page that is open, also on one without JavaScript. */
+  async click(selector: string): Promise<void> {
+    await this.#chrome.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  }
+
   /** Fills in a form on a page without JavaScript. Returns the text of the messages that follow. */
   async form(
     page: string,
@@ -296,6 +308,12 @@ async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   await visitor.page(`/shares/${LONG_SHARE}`, "share-long");
   await visitor.page("/shares/Backup", "share-nobody");
   await visitor.page("/shares/Data/edit", "share-edit");
+  // A backup that Samba does not count, so that the page's warning is judged too.
+  const bands = join(web.service.sharesDir, "mac", "Mac.backupbundle", "bands");
+  await mkdir(bands, { recursive: true });
+  await writeFile(join(bands, "0"), "");
+  await visitor.page("/shares/Mac", "share-time-machine");
+  await visitor.page("/shares/Mac/edit", "share-edit-time-machine");
   await visitor.page(`/shares/${LONG_SHARE}/delete`, "share-delete");
   await visitor.page("/users", "users");
   await visitor.page("/users/_new", "user-new");
@@ -354,6 +372,24 @@ async function changes(visitor: Visitor, web: TestWeb): Promise<void> {
   text = await visitor.form("/shares/New/delete", "/shares/New/delete", {}, { url: "/shares" });
   expect("a deleted share", text, "Share 'New' was deleted.");
 
+  await visitor.open("/shares/_new");
+  const limit = "#timeMachineGB";
+  if (await visitor.visible(limit)) problems.push("the limit shows before Time Machine is checked");
+  await visitor.click("#timeMachine");
+  if (!(await visitor.visible(limit))) problems.push("the limit does not show for Time Machine");
+  const timeMachine = { name: "Time", timeMachine: "on", timeMachineGB: "500" };
+  text = await visitor.submit("/shares", timeMachine, { url: "/shares/Time" });
+  expect("a Time Machine share", text, "Share 'Time' was created.");
+  expect("its limit", JSON.stringify(await lastShare(web)), '"timeMachineGB":500');
+  text = await visitor.form(
+    "/shares/Time/edit",
+    "/shares/Time/edit",
+    { timeMachineGB: "250" },
+    { url: "/shares/Time" },
+  );
+  expect("a new limit", text, "Share 'Time' was changed.");
+  expect("the stored limit", JSON.stringify(await lastShare(web)), '"timeMachineGB":250');
+
   const password = "alice-first-pw1";
   text = await visitor.form(
     "/users/_new",
@@ -396,6 +432,16 @@ async function trouble(visitor: Visitor, web: TestWeb): Promise<void> {
   const refused = { name: "New", path: "../new" };
   await visitor.form("/shares/_new", "/shares", refused, { status: 422, url: "/shares" });
   await visitor.judge("share-new-refused");
+  // The limit is checked before "Read-only", so each error needs a form of its own.
+  const backup = { name: "Time", timeMachine: "on", readOnly: "on" };
+  for (const [timeMachineGB, name] of [
+    ["0", "share-new-time-machine"],
+    ["500", "share-new-time-machine-read-only"],
+  ] as const) {
+    const fields = { ...backup, timeMachineGB };
+    await visitor.form("/shares/_new", "/shares", fields, { status: 422, url: "/shares" });
+    await visitor.judge(name);
+  }
   const bad = { comment: "100 %" };
   await visitor.form("/shares/Data/edit", "/shares/Data/edit", bad, {
     status: 422,

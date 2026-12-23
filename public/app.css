@@ -433,6 +433,11 @@ body.app {
 .app .prefix input:focus-visible {
   outline: 0;
 }
+/* A unit after the field, such as GB. */
+.app .suffix span {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
 .app .invalid :is(input, .prefix) {
   border-color: var(--bad);
 }
@@ -483,6 +488,13 @@ body.app {
 }
 .row .check .hint {
   grid-column: 2;
+}
+.row .check .err {
+  grid-column: 2;
+}
+/* The limit is only there for a Time Machine share. A browser without :has() always shows it. */
+form:has(#timeMachine:not(:checked)) .limit {
+  display: none;
 }
 .inline {
   display: flex;

@@ -41,6 +41,15 @@ export const NORMAL: Config = {
       readOnly: true,
       access: [{ user: LONG_USER, level: "r" }],
     },
+    {
+      name: "Mac",
+      path: "mac",
+      comment: "",
+      browseable: true,
+      readOnly: false,
+      timeMachineGB: 500,
+      access: [{ user: "alice", level: "rw" }],
+    },
     { name: "Backup", path: "backup", comment: "", browseable: false, readOnly: false, access: [] },
   ],
   users: [

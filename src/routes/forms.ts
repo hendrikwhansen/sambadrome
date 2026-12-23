@@ -2,10 +2,15 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { checkAdminPassword } from "../auth/password-hash.ts";
 import { ServiceError } from "../errors.ts";
 
+/** The text of a field, or undefined when it was not sent. */
+export function sentValue(request: FastifyRequest, name: string): string | undefined {
+  const body = (request.body ?? {}) as Record<string, string>;
+  return Object.hasOwn(body, name) ? body[name] : undefined;
+}
+
 /** The text typed into a form field. Empty when the field was not sent. */
 export function formValue(request: FastifyRequest, name: string): string {
-  const body = (request.body ?? {}) as Record<string, string>;
-  return Object.hasOwn(body, name) ? (body[name] ?? "") : "";
+  return sentValue(request, name) ?? "";
 }
 
 /** Turns the message of an error into a sentence. */

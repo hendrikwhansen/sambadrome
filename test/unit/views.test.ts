@@ -275,6 +275,23 @@ describe("the form field", () => {
     assert.match(body, /&lt;b&gt;bad&lt;\/b&gt; &quot;x&quot;/);
   });
 
+  it("shows a suffix after the input, and describes the input with it", async () => {
+    const body = await field({
+      name: "size",
+      type: "text",
+      label: "Size",
+      suffix: "GB",
+      inputmode: "numeric",
+      hint: "A hint",
+    });
+    assert.match(
+      body,
+      /<div class="prefix suffix">\s*<input id="size"[^>]*>\s*<span id="size-suffix">GB<\/span>\s*<\/div>/,
+    );
+    assert.match(body, /aria-describedby="size-suffix size-hint"/);
+    assert.match(body, /inputmode="numeric"/);
+  });
+
   it("shows a command after the hint", async () => {
     const body = await field({
       name: "token",

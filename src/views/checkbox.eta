@@ -1,2 +1,9 @@
-<% /* A checkbox: name, label, hint and checked. It is only sent when it is checked. */ %>
-<div class="check"><input type="checkbox" id="<%= it.name %>" name="<%= it.name %>" aria-describedby="<%= it.name %>-hint"<% if (it.checked) { %> checked<% } %>><label for="<%= it.name %>"><%= it.label %></label><small class="hint" id="<%= it.name %>-hint"><%= it.hint %></small></div>
+<%
+/*
+ * A checkbox: name, label, hint, checked and optionally error. It is only sent when it is checked.
+ * include() also passes on the data of the page, which has an "error" of its own, so every include
+ * sets error, also to undefined.
+ */
+const described = [it.error && `${it.name}-error`, `${it.name}-hint`].filter(Boolean).join(" ");
+%>
+<div class="check"><input type="checkbox" id="<%= it.name %>" name="<%= it.name %>" aria-describedby="<%= described %>"<% if (it.error) { %> aria-invalid="true"<% } %><% if (it.checked) { %> checked<% } %>><label for="<%= it.name %>"><%= it.label %></label><% if (it.error) { %><small class="err" id="<%= it.name %>-error"><%= it.error %></small><% } %><small class="hint" id="<%= it.name %>-hint"><%= it.hint %></small></div>

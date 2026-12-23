@@ -117,6 +117,8 @@ body { margin: 0; display: flex; flex-direction: column; background: #7d8187; }
 .app .prefix input:focus-visible { outline: 0; }
 .app .invalid :is(input, .prefix) { border-color: var(--bad); }
 .app .invalid .prefix input { border: 0; }
+/* A unit after the field, such as GB. */
+.app .suffix span { border-right: 0; border-left: 1px solid var(--line); }
 .err { color: var(--bad); font-size: 13px; }
 .app input[type="checkbox"] { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
 
@@ -129,6 +131,9 @@ body { margin: 0; display: flex; flex-direction: column; background: #7d8187; }
 .row .check + .check { margin-top: 8px; }
 .row .check label { font-weight: 500; }
 .row .check .hint { grid-column: 2; }
+.row .check .err { grid-column: 2; }
+/* The limit is only there for a Time Machine share. A browser without :has() always shows it. */
+form:has(#timeMachine:not(:checked)) .limit { display: none; }
 .inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 14px 16px; border-top: 1px solid var(--line); }
 .inline > div { flex: 1 1 160px; display: grid; gap: 4px; }
 .inline label { font-size: 13px; color: var(--muted); }
@@ -242,7 +247,7 @@ ${bad || none ? "" : `<section class="panel"><header><h2>Connections</h2></heade
 ${head("Shares", none ? "" : go("create", `${icon("plus")}New share`, "btn primary"))}
 ${none ? empty("folder", "No shares yet", "A share is a folder that clients can open on the network.", go("create", `${icon("plus")}New share`, "btn primary"))
 : `<section class="panel">${table(["Name", "Folder", "Access", ""], [
-["Data", "/shares/data", "alice, tv", ""], ["Films", "/shares/media/films", "tv", tag("Read-only")], ["Photos", "/shares/Photos", "alice, bob", ""], ["Backup", "/shares/backup", tag("Nobody has access", "warn"), tag("Hidden")],
+["Data", "/shares/data", "alice, tv", ""], ["Films", "/shares/media/films", "tv", tag("Read-only")], ["Photos", "/shares/Photos", "alice, bob", ""], ["Backup", "/shares/backup", tag("Nobody has access", "warn"), `<span class="tags">${tag("Time Machine, 500 GB")}${tag("Hidden")}</span>`],
 ].map(([a, b, c, d]) => tr(go("share", a), td(b, "mono muted"), td(c), td(d, "end"))))}</section>`}`,
 
   share: (bad) => `
@@ -268,6 +273,9 @@ ${bad ? `<p class="err">The folder must not contain . or ..</p>` : ""}<p class="
 <div class="row"><span class="label">Options</span><div>
 <div class="check"><input type="checkbox" id="h"><label for="h">Hidden</label><p class="hint">Not in the list of shares, but clients can still connect by name.</p></div>
 <div class="check"><input type="checkbox" id="r"><label for="r">Read-only</label><p class="hint">Nobody can write, not even those with read/write access.</p></div></div></div>
+<div class="row"><span class="label">Backup</span><div>
+<div class="check"><input type="checkbox" id="timeMachine"><label for="timeMachine">Time Machine</label><p class="hint">For backups from a Mac, and nothing else: other files do not count towards the limit. The folder cannot be used by another share. This cannot be changed later.</p></div></div></div>
+<div class="row limit"><label for="timeMachineGB">Size limit</label><div><div class="prefix suffix"><input id="timeMachineGB" inputmode="numeric" autocomplete="off"><span class="mono">GB</span></div><p class="hint">The most that the backups may use, in whole GB as macOS shows them. About twice the data on the Mac is a good start. The Mac deletes its oldest backups to stay below it.</p></div></div>
 <footer>${go("shares", "Cancel", "btn")}<button type="button" class="btn primary">Create share</button></footer></form>`,
 
   users: (bad, none) => `

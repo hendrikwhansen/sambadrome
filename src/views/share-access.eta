@@ -12,7 +12,7 @@ const action = `/shares/${it.share.name}/access`;
 <section id="access" class="panel" hx-target="#access" hx-select="#access" hx-swap="outerHTML" hx-select-oob="#messages:innerHTML" hx-sync="this:drop">
 <header><h2>Access</h2><% if (it.access.length > 0) { %><p class="hint">Every change takes effect at once. A user whose access is removed or reduced to read is disconnected and can connect again with the access that is left.</p><% } %></header>
 <% if (it.access.length === 0) { %>
-<p class="text">Nobody has access to this share yet.</p>
+<p class="text">Nobody has access to this share yet.<% if (it.share.timeMachineGB !== undefined) { %> A Mac needs read/write access to back up.<% } %></p>
 <% } else { %>
 <% if (it.share.readOnly) { %>
 <div class="text"><p><span class="tag">Read-only</span> The share is read-only, so nobody can write to it now.</p></div>
@@ -56,7 +56,7 @@ const action = `/shares/${it.share.name}/access`;
 <div><label for="level">Access</label>
 <select id="level" name="level"<% if (it.errors?.level) { %> aria-invalid="true" aria-describedby="level-error"<% } %>>
 <option value="r">Read</option>
-<option value="rw">Read/write</option>
+<option value="rw"<% if (it.share.timeMachineGB !== undefined) { %> selected<% } %>>Read/write</option>
 </select>
 <% if (it.errors?.level) { %><small class="err" id="level-error"><%= it.errors.level %></small><% } %></div>
 <button type="submit" id="give" class="btn primary">Give access</button>

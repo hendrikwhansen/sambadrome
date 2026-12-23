@@ -4,7 +4,7 @@ import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../
 import { notCounted } from "../samba/time-machine.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { makeChange } from "./changes.ts";
-import { formValue } from "./forms.ts";
+import { formValue, sentValue } from "./forms.ts";
 
 interface NameParams {
   Params: { name: string };
@@ -48,6 +48,9 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const name = formValue(request, "name");
     const path = formValue(request, "path");
     const { comment, hidden, readOnly } = shareFields(request);
+    const timeMachine = formValue(request, "timeMachine") !== "";
+    // Without the check mark the field cannot be seen, so what is in it is ignored.
+    const timeMachineGB = formValue(request, "timeMachineGB");
     return makeChange(request, reply, service, {
       audit: { action: "share.add", target: name },
       run: (revision) =>
@@ -58,6 +61,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
           comment,
           browseable: !hidden,
           readOnly,
+          timeMachineGB: timeMachine ? timeMachineGB : undefined,
           revision,
         }),
       done: `Share '${name}' was created.`,
@@ -65,7 +69,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
       form: {
         url: "/shares/_new",
         view: "share-new",
-        data: () => ({ name, path, comment, hidden, readOnly }),
+        data: () => ({ name, path, comment, hidden, readOnly, timeMachine, timeMachineGB }),
       },
     });
   });
@@ -114,8 +118,8 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
   app.get<NameParams>("/shares/:name/edit", async (request, reply) => {
     const config = await service.store.load();
     const share = getShare(config, request.params.name);
-    const { comment, browseable, readOnly } = share;
-    const fields = { comment, hidden: !browseable, readOnly };
+    const { comment, browseable, readOnly, timeMachineGB } = share;
+    const fields = { comment, hidden: !browseable, readOnly, timeMachineGB };
     return reply.page("share-edit", { share, ...fields, revision: config.revision });
   });
 
@@ -123,16 +127,28 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const { name } = request.params;
     const fields = shareFields(request);
     const { comment, hidden, readOnly } = fields;
+    // Only a Time Machine share has the field. Sent empty, it is an error on the field.
+    const timeMachineGB = sentValue(request, "timeMachineGB");
     return makeChange(request, reply, service, {
       audit: { action: "share.edit", target: name },
       run: (revision) =>
-        editShare(service, { name, comment, browseable: !hidden, readOnly, revision }),
+        editShare(service, {
+          name,
+          comment,
+          browseable: !hidden,
+          readOnly,
+          timeMachineGB,
+          revision,
+        }),
       done: `Share '${name}' was changed.`,
       next: `/shares/${name}`,
       form: {
         url: `/shares/${name}/edit`,
         view: "share-edit",
-        data: (config) => ({ share: getShare(config, name), ...fields }),
+        data: (config) => {
+          const share = getShare(config, name);
+          return { share, ...fields, timeMachineGB: timeMachineGB ?? share.timeMachineGB };
+        },
       },
     });
   });

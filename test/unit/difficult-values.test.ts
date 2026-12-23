@@ -113,6 +113,17 @@ function attempts(given: DifficultValue): Attempt[] {
       argv: ["share", "edit", "Docs", `--comment=${value}`],
       check: applied(expected(comment)),
     },
+    {
+      field: "limit",
+      accepted: false,
+      web: [
+        "/shares/_new",
+        "/shares",
+        { name: "New", path: "x", timeMachine: "on", timeMachineGB: value },
+      ],
+      argv: ["share", "add", "--path=x", `--time-machine=${value}`, "--", "New"],
+      check: () => assert.fail("no difficult value is a limit"),
+    },
     { field: "user name", accepted: given.user, ...addUser(value, "secret-pw-1") },
     { field: "password", accepted: given.password, ...addUser("bob", value) },
     {

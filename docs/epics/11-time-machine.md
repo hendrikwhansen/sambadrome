@@ -113,6 +113,7 @@ All are settled:
 - The settings for Macs on every share always, or only when there is a Time Machine share: settled, always. They decide how a Mac's extra file information is stored, also in ordinary shares. If they came and went with the first and last Time Machine share, a Mac could lose sight of information it had stored. Existing `._` files were tried with `smbclient` and are kept. If the check with a real Mac shows a problem, the owner decides again.
 - Is the limit required: settled, yes. Without one, a backup sooner or later fills the disk for all shares.
 - The unit of the limit: settled, whole GB as macOS shows them (1000³ bytes), written to `smb.conf` in bytes. Samba's own `G` is 1024³ bytes, and the Mac would then show another number than the one that was typed.
+- How Time Machine is chosen on the form for a new share: settled, a checkbox in a row of its own, and the field for the limit appears below it.
 - Can an existing share become a Time Machine share: settled, no, only a new one. Files that are already there would not be counted.
 - Can the folder of a Time Machine share also be in another share: settled, no. Others could then change the backup, and other files would not be counted.
 - One Mac per share, or several: settled, several are allowed, but the guide uses one share and one user for each Mac.

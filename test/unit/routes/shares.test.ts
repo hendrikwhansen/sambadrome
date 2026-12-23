@@ -158,7 +158,7 @@ describe("a new share", () => {
       const shown = formFields(body, "/shares");
       assert.deepEqual(
         { ...shown, _csrf: "" },
-        { _csrf: "", revision: "4", name: "", path: "", comment: "" },
+        { _csrf: "", revision: "4", name: "", path: "", comment: "", timeMachineGB: "" },
       );
       const created = await browser.post("/shares", { ...shown, name: "Photos" });
       assert.equal(created.status, 303);
@@ -249,6 +249,159 @@ describe("a new share", () => {
   });
 });
 
+const mac: Share = { ...media, name: "Mac", path: "mac", readOnly: false, timeMachineGB: 500 };
+const withMac: Config = { ...config, shares: [data, mac] };
+
+/** The text of the error at a field, if there is one. */
+const errorAt = (body: string, field: string) =>
+  new RegExp(`<small class="err" id="${field}-error">(.*?)</small>`).exec(body)?.[1];
+
+describe("a new Time Machine share", () => {
+  it("has a box without a check mark, and a field for the limit that is not required", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/_new");
+      assert.match(body, /<label for="timeMachine">Time Machine<\/label>/);
+      assert.doesNotMatch(body, /name="timeMachine"[^>]* checked>/);
+      const input = /<input id="timeMachineGB"[^>]*>/.exec(body)?.[0] ?? "";
+      assert.match(input, /inputmode="numeric"/);
+      assert.doesNotMatch(input, /required/);
+      assert.match(body, /<span id="timeMachineGB-suffix">GB<\/span>/);
+    });
+  });
+
+  it("is stored with the limit", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/_new");
+      const fields = { name: "Mac", timeMachine: "on", timeMachineGB: "500" };
+      assert.equal((await browser.post("/shares", fields)).status, 303);
+      assert.equal((await share(web, "Mac"))?.timeMachineGB, 500);
+    });
+  });
+
+  it("is an ordinary share when only the limit is filled in", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/_new");
+      const fields = { name: "Plain", timeMachineGB: "500" };
+      assert.equal((await browser.post("/shares", fields)).status, 303);
+      const stored = await share(web, "Plain");
+      assert.ok(stored);
+      assert.ok(!("timeMachineGB" in stored));
+    });
+  });
+
+  const refused: [string, Record<string, string>, number, string][] = [
+    ["an empty limit", { timeMachineGB: "" }, 422, "timeMachineGB"],
+    ["a limit of 0", { timeMachineGB: "0" }, 422, "timeMachineGB"],
+    ["a limit with a decimal point", { timeMachineGB: "1.5" }, 422, "timeMachineGB"],
+    ["Read-only", { readOnly: "on" }, 422, "readOnly"],
+    ["the folder of another share", { path: "files/data" }, 409, "path"],
+  ];
+  for (const [what, fields, status, field] of refused) {
+    it(`is refused with ${what}, next to the field`, async () => {
+      await start(async (browser, { service, store }) => {
+        await browser.get("/shares/_new");
+        const sent: Record<string, string> = {
+          name: "Mac",
+          path: "mac",
+          timeMachine: "on",
+          timeMachineGB: "500",
+          ...fields,
+        };
+        const page = await browser.post("/shares", sent);
+        assert.equal(page.status, status);
+        assert.ok(errorAt(page.body, field), field);
+        assert.equal(page.body.split('aria-invalid="true"').length, 2, "one field is marked");
+        for (const name of ["name", "path", "timeMachineGB"] as const) {
+          assert.ok(page.body.includes(`name="${name}" type="text" value="${sent[name]}"`), name);
+        }
+        assert.match(page.body, /name="timeMachine"[^>]* checked>/);
+        assert.equal(/name="readOnly"[^>]* checked>/.test(page.body), sent.readOnly === "on");
+        assert.deepEqual(service.calls, []);
+        assert.deepEqual(await store.load(), config);
+      });
+    });
+  }
+
+  it("warns when the limit is larger than the free space", async () => {
+    await start(async (browser, { service }) => {
+      // Without the folder there is nothing to measure, and no warning.
+      await mkdir(join(service.sharesDir, "mac"), { recursive: true });
+      service.freeBytes = async () => 0;
+      await browser.get("/shares/_new");
+      const fields = { name: "Mac", path: "mac", timeMachine: "on", timeMachineGB: "500" };
+      const created = await browser.post("/shares", fields);
+      assert.equal(created.status, 303);
+      const { body } = await browser.get(created.location ?? "");
+      assert.match(body, /Warning: .*500 GB/);
+    });
+  });
+});
+
+describe("the limit of a Time Machine share", () => {
+  it("is on the edit page, which has no Read-only", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/Mac/edit");
+      assert.match(body, /name="timeMachineGB" type="text" value="500"/);
+      assert.doesNotMatch(body, /name="readOnly"/);
+      assert.match(body, /A new limit disconnects nobody/);
+      const ordinary = (await browser.get("/shares/Data/edit")).body;
+      assert.match(ordinary, /name="readOnly"/);
+      assert.doesNotMatch(ordinary, /timeMachine/);
+    }, withMac);
+  });
+
+  it("is changed, with a note", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/Mac/edit");
+      const changed = await browser.post("/shares/Mac/edit", { timeMachineGB: "250" });
+      assert.equal(changed.status, 303);
+      assert.equal((await share(web, "Mac"))?.timeMachineGB, 250);
+      const { body } = await browser.get("/shares/Mac");
+      assert.match(body, /Note: .*reconnect/);
+    }, withMac);
+  });
+
+  it("is refused when it is empty, next to the field", async () => {
+    await start(async (browser, { service, store }) => {
+      await browser.get("/shares/Mac/edit");
+      const page = await browser.post("/shares/Mac/edit", { comment: "x", timeMachineGB: "" });
+      assert.equal(page.status, 422);
+      assert.ok(errorAt(page.body, "timeMachineGB"));
+      assert.match(page.body, /name="timeMachineGB" type="text" value=""/);
+      assert.match(page.body, /name="comment" type="text" value="x"/);
+      assert.deepEqual(service.calls, []);
+      assert.deepEqual(await store.load(), withMac);
+    }, withMac);
+  });
+
+  it("cannot be given to an ordinary share, and Read-only not to a Time Machine share", async () => {
+    await start(async (browser, { store }) => {
+      await browser.get("/shares/Data/edit");
+      const limit = await browser.post("/shares/Data/edit", { timeMachineGB: "5" });
+      assert.equal(limit.status, 422);
+      assert.match(errorAt(limit.body, "timeMachineGB") ?? "", /cannot become one/);
+      await browser.get("/shares/Mac/edit");
+      const readOnly = await browser.post("/shares/Mac/edit", { readOnly: "on" });
+      assert.equal(readOnly.status, 422);
+      assert.ok(errorAt(readOnly.body, "readOnly"));
+      assert.deepEqual(await store.load(), withMac);
+    }, withMac);
+  });
+
+  it("is on the list and on the page of the share", async () => {
+    await start(async (browser) => {
+      const list = (await browser.get("/shares")).body;
+      assert.equal(list.split("Time Machine, 500 GB").length, 2);
+      const page = (await browser.get("/shares/Mac")).body;
+      assert.match(page, /<dt>Time Machine<\/dt><dd>Backups up to 500 GB<\/dd>/);
+      assert.match(page, /<option value="rw" selected>/);
+      assert.match(page, /A Mac needs read\/write access to back up\./);
+      const ordinary = (await browser.get("/shares/Data")).body;
+      assert.doesNotMatch(ordinary, /Time Machine|<option value="rw" selected>/);
+    }, withMac);
+  });
+});
+
 describe("the page of a share", () => {
   it("is linked from the list, and shows the details and who has access", async () => {
     await start(async (browser) => {
@@ -294,7 +447,6 @@ describe("the page of a share", () => {
   });
 
   it("warns about a backup that Samba does not count, also after a refused change", async () => {
-    const mac: Share = { ...media, name: "Mac", path: "mac", readOnly: false, timeMachineGB: 500 };
     await start(
       async (browser, { service }) => {
         // Windows does not allow < in a name.
