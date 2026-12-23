@@ -31,7 +31,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 - Active Directory, domain controller, LDAP or Kerberos.
 - A file browser, upload or download in the web UI.
-- Quotas, snapshots and backup of data.
+- Hard quotas, snapshots and backup of the server's data. The limit of a Time Machine share is only what Samba tells the Mac.
 - Managing more than one server.
 - Separate host UIDs per SMB user.
 - Access from the internet. Both SMB and the web UI are for the LAN only.
@@ -55,7 +55,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 | Area | Feature |
 |---|---|
-| Shares | Create, edit (comment, visible/hidden, read-only), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition, never data: that is always done by hand on the server. |
+| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition, never data: that is always done by hand on the server. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
 | Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `sambadrome status`. The dashboard also says whether network discovery is on, and the server's name. |
@@ -390,7 +390,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── docs/
 │   ├── design/                  # the approved design of the web UI
 │   ├── epics/                   # one file per epic
-│   └── security.md              # threat model, what runs as root, and the accepted risks
+│   ├── security.md              # threat model, what runs as root, and the accepted risks
+│   └── time-machine.md          # guide: back up a Mac with Time Machine
 ├── tasks/                       # task files planned from the epics
 ├── CLAUDE.md                    # rules for working on the code
 ├── LICENSE

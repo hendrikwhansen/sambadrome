@@ -4,11 +4,12 @@ A Docker image that runs Samba together with a small web UI for creating and man
 
 ## Status
 
-Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`sambadrome status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. The next step is in the [roadmap](VISION.md#roadmap).
+Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`sambadrome status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. Macs can back up with Time Machine to a share with a size limit, from version 0.7.0 (see [Back up a Mac with Time Machine](docs/time-machine.md)). The next step is in the [roadmap](VISION.md#roadmap).
 
 ## Documentation
 
 - [VISION.md](VISION.md): goals, architecture and data model.
+- [docs/time-machine.md](docs/time-machine.md): back up a Mac with Time Machine.
 - [docs/epics](docs/epics/README.md): the plan, split into epics.
 - [docs/security.md](docs/security.md): what Sambadrome protects and against whom, what it expects of the host and the network, and the risks that remain.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party software in the image.
@@ -87,7 +88,7 @@ Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/D
 `edge` changes with every push to `main`. To stay on one version, replace `edge` with its number in the `image:` line of `compose.yaml`:
 
 ```yaml
-image: ghcr.io/hendrikwhansen/sambadrome:0.6.0
+image: ghcr.io/hendrikwhansen/sambadrome:0.7.0
 ```
 
 Then run `docker compose up -d`. To move to another version, change the number and run the command again. A published version is never overwritten. Versions before 1.0 are for testing.
@@ -100,6 +101,7 @@ The `sambadrome` command does the same as the web UI, for example in scripts:
 docker exec -it sambadrome sambadrome user add alice
 docker exec sambadrome sambadrome share add Data --path data --comment "Shared files"
 docker exec sambadrome sambadrome access grant Data alice rw
+docker exec sambadrome sambadrome share add Mac-alice --time-machine 500   # for backups from a Mac, up to 500 GB
 ```
 
 With `-it`, the command asks for the password twice. In a script, use `-i` and give the password as the first line on stdin, never as an argument:
@@ -276,7 +278,7 @@ Two daemons of the same kind on one host disturb each other, and SMB and the web
 - When the host already runs Avahi, Sambadrome's Avahi logs `*** WARNING: Detected another IPv4 mDNS stack running on this host.` The server may get another name or not be found.
 - When TCP 5357 is taken, `wsdd` logs an error that ends in `Address in use`, keeps running and is not found.
 
-Either stop the host's daemon, or leave that protocol out and let the host announce the server: `DISCOVERY: "wsd"` when the host runs Avahi, and `"mdns"` when it runs a WS-Discovery daemon. For Avahi, put this in `/etc/avahi/services/smb.service` on the host:
+Either stop the host's daemon, or leave that protocol out and let the host announce the server: `DISCOVERY: "wsd"` when the host runs Avahi, and `"mdns"` when it runs a WS-Discovery daemon. With `DISCOVERY: "wsd"` or `"off"`, the Time Machine shares are not announced by the host's Avahi either: on the Mac, connect to the share by its address once (see [Back up a Mac with Time Machine](docs/time-machine.md#on-the-mac)). For Avahi, put this in `/etc/avahi/services/smb.service` on the host:
 
 ```xml
 <?xml version="1.0" standalone="no"?>
@@ -313,6 +315,9 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 - `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the web UI and the command warn, and you fix it yourself with `sudo chown -R <PUID>:<PGID> shares/<folder>`.
 - When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, all connections to it are closed. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Clients normally reconnect by themselves.
 - A share's name and folder cannot be changed. Delete the share and create it again: the files stay, and access must be granted again.
+- Sambadrome uses Samba's settings for Macs on every share, so that a Mac's tags, icons and other extra information are stored with the file, in extended attributes. On ext4 that is limited to about 4 KB for each file, and the Mac may then say that the disk is full, although it is not. XFS and ZFS allow more. The contents of files are not affected. Existing `._` files are kept and stay visible.
+- Extra information is lost when files are copied on the server with a tool that leaves out extended attributes. Use `cp -a` or `rsync -aX`.
+- A `config.json` with a Time Machine share does not work with a version from before 0.7 (see [Back to an older version](docs/time-machine.md#back-to-an-older-version)).
 - `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart sambadrome` after you have edited it by hand. Do not edit `smb.conf`.
 - If `config.json` cannot be used, the container stops and says why in `docker logs sambadrome`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
 - The compose examples take away all of root's privileges except the few that are listed there, each with its reason (see [docs/security.md](docs/security.md#the-containers-privileges)). A `compose.yaml` from before keeps working. To get the same protection, copy `cap_drop`, `cap_add` and `security_opt` from the example and run `docker compose up -d`.

@@ -63,7 +63,7 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
   - What happens when the limit is reached, that it is not a hard limit, and that lowering it does not free space at once.
   - That the folder needs a file system with extended attributes.
   - That a backup over the network should not be the only copy of important files, and how to check that a backup can be restored.
-  - The table "What a change means for connected clients" in VISION.md, and the README and CLAUDE.md. VISION.md and the README say today that shares are never announced.
+  - The table "What a change means for connected clients" in VISION.md, and the README and CLAUDE.md. Before this epic, VISION.md and the README said that shares are never announced.
 - **Tests:**
   - Unit tests for the schema, the `smb.conf` renderer, the forms and the command line. The three copies of `[global]` are still compared.
   - Integration tests that `smbctl apply` refuses other values, such as a limit without a number, with a decimal point or with extra settings on the line.
@@ -84,12 +84,12 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
 
 ## Done when
 
-- [ ] A Time Machine share with a limit can be created and its limit changed, in the web UI and on the command line.
+- [x] A Time Machine share with a limit can be created and its limit changed, in the web UI and on the command line.
 - [ ] `testparm` gives no warning about `fruit`, and ordinary shares work as before from Windows, macOS and Linux.
-- [ ] Samba reports the limit as the size of a Time Machine share, and an invalid limit never reaches `smb.conf`.
-- [ ] `smbctl apply` still refuses every line that Sambadrome does not write itself.
-- [ ] With mDNS on, the visible Time Machine shares are announced and no other shares. With it off, nothing is announced.
-- [ ] A `config.json` from before this epic works unchanged, and so do the files in its shares.
+- [x] Samba reports the limit as the size of a Time Machine share, and an invalid limit never reaches `smb.conf`.
+- [x] `smbctl apply` still refuses every line that Sambadrome does not write itself.
+- [x] With mDNS on, the visible Time Machine shares are announced and no other shares. With it off, nothing is announced.
+- [x] A `config.json` from before this epic works unchanged, and so do the files in its shares.
 - [ ] The guide describes the setup on the Mac, the limit and its risks. VISION.md, `docs/security.md`, the README and CLAUDE.md are up to date.
 - [ ] Tests pass in CI.
 - [ ] `ghcr.io/hendrikwhansen/sambadrome:0.7.0` is published.

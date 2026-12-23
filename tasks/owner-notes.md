@@ -303,8 +303,8 @@ Open items for the owner:
 | 11.3 | done | 93c36f4 | 1 |
 | 11.4 | done | 3f5b47f | 1 |
 | 11.5 | done | 97fe26e | 1 |
-| 11.6 | in progress | | |
-| 11.7 | pending | | |
+| 11.6 | done | b653e2e | 1 |
+| 11.7 | in progress | | |
 | 11.8 | pending | | |
 
 ## Orchestration
@@ -883,5 +883,10 @@ Open items for the owner:
 [note] Recorded, awaiting commit.
 
 ## Task 11.7
+
+- [note] The text for CLAUDE.md in `tasks/11-overview.md` ("For the owner") waits for the owner, and the epic's item about the guide and the documents stays open until then.
+- [note] Accident on the development machine: the worker's check of the guide used the container name `sambadrome`, which a local container already had. A user `alice` was added to it, and the container was then removed (`docker rm -f -v`). The named volumes `sambadrome-config`, `sambadrome-state` and `sambadrome-shares` are still there. To put it right, create the container again on them and run `sambadrome user del alice`.
+- [review 1] No findings. Build, lint, typecheck, unit tests (831 passed, 2 skipped), smoke test and integration tests (285 passed) pass. All acceptance criteria met.
+- [note] Recorded, awaiting commit.
 
 ## Task 11.8
