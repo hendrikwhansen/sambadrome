@@ -54,6 +54,8 @@ export async function context(initial: Config = emptyConfig()): Promise<TestCont
     lock: new FileLock(dir),
     owner: { uid: 1000, gid: 1000 },
     lanAddress: undefined,
+    sharesDir: join(dir, "shares"),
+    freeBytes: async () => 10 ** 15,
     calls,
     dir,
     commands: () => calls.map((call) => call.command),

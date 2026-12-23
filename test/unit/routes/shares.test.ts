@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Config, Share } from "../../../src/config/schema.ts";
 import { deleteShare } from "../../../src/samba/shares.ts";
@@ -290,6 +291,35 @@ describe("the page of a share", () => {
         assert.equal((await browser.get(url)).status, 404, url);
       }
     });
+  });
+
+  it("warns about a backup that Samba does not count, also after a refused change", async () => {
+    const mac: Share = { ...media, name: "Mac", path: "mac", readOnly: false, timeMachineGB: 500 };
+    await start(
+      async (browser, { service }) => {
+        // Windows does not allow < in a name.
+        const windows = process.platform === "win32";
+        const name = windows ? "Mac.backupbundle" : "<b>.backupbundle";
+        const shown = windows ? name : "&lt;b&gt;.backupbundle";
+        const bands = join(service.sharesDir, "mac", name, "bands");
+        await mkdir(bands, { recursive: true });
+        await writeFile(join(bands, "0"), "");
+        const warning = `the limit does not work for the backup <span class="mono">${shown}</span>`;
+        const page = await browser.get("/shares/Mac");
+        assert.equal(page.status, 200);
+        assert.ok(page.body.includes(warning), page.body);
+        const refused = await browser.post("/shares/Mac/access", {
+          user: "alice",
+          level: "r",
+          revision: "3",
+        });
+        assert.equal(refused.status, 409);
+        assert.ok(refused.body.includes(warning), refused.body);
+        const other = await browser.get("/shares/Data");
+        assert.doesNotMatch(other.body, /the limit does not work/);
+      },
+      { ...config, shares: [data, mac] },
+    );
   });
 
   it("is linked from the page of a user with access", async () => {

@@ -23,7 +23,7 @@ export interface Change {
     url: string;
     view: string;
     /** What the page shows, with the text that was typed, but never a password. */
-    data: (config: Config) => object;
+    data: (config: Config) => object | Promise<object>;
   };
 }
 
@@ -80,7 +80,7 @@ export async function makeChange(
     try {
       const config = await service.store.load();
       data = {
-        ...form.data(config),
+        ...(await form.data(config)),
         // The old revision, so that a change made elsewhere is still noticed the next time. A
         // change that was undone has given the configuration a new one, which is not such a change.
         revision: status === 500 ? config.revision : revision,

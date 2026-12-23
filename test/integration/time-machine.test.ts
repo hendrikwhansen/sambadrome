@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { Stack } from "./harness.ts";
+import { Browser, Stack } from "./harness.ts";
 
 const stack = new Stack();
 const login = "alice%secret123";
@@ -107,6 +107,41 @@ describe("a Time Machine share", () => {
       assert.match(result.stderr, reason);
     }
     assert.equal(await config(), unchanged);
+  });
+
+  it("warns about a limit that is larger than the room on the disk", async () => {
+    const big = await mustCli("share", "add", "Big", "--time-machine", "1000000");
+    assert.match(big.stderr, /warning: the limit of 'Big' is 1000000 GB, but the disk only has/);
+    // Not 500 GB: a machine that runs the tests may have less room.
+    const small = await mustCli("share", "add", "Small", "--time-machine", "1");
+    assert.doesNotMatch(small.stderr, /warning:/);
+  });
+
+  it("warns about other files in the folder of a new share", async () => {
+    const made = await stack.client(
+      "sh",
+      "-ec",
+      "mkdir /shares/used && touch /shares/used/a.txt && chown -R 1234:100 /shares/used",
+    );
+    assert.equal(made.code, 0, made.stderr);
+    const added = await mustCli("share", "add", "Used", "--path", "used", "--time-machine", "1");
+    assert.match(added.stderr, /warning: the folder of 'Used' already has other files/);
+  });
+
+  it("names a backup that Samba does not count on the page of the share", async () => {
+    await backup("/shares/Mac/Mac.backupbundle", 1);
+    const [, token = ""] = /setup token: ([0-9a-f]{32})/.exec(await stack.logs()) ?? [];
+    const browser = new Browser(stack);
+    await browser.get("/setup");
+    const password = "admin first pw+1";
+    const done = await browser.post("/setup", { token, password, repeat: password });
+    assert.equal(done.status, 303, "setup");
+    const page = await browser.get("/shares/Mac");
+    assert.equal(page.status, 200);
+    assert.match(
+      page.body,
+      /the limit does not work for the backup <span class="mono">Mac\.backupbundle<\/span>/,
+    );
   });
 
   // Last, because it restarts the container.

@@ -21,6 +21,8 @@ export type Notice =
     }
   | { level: "note"; code: "access-after-reconnect"; share: string }
   | { level: "note"; code: "limit-after-reconnect"; share: string }
+  | { level: "warning"; code: "limit-over-space"; share: string; limitGB: number; roomGB: number }
+  | { level: "warning"; code: "other-files"; share: string }
   | { level: "warning"; code: "audit-failed"; reason: string };
 
 /** A text without a full stop, and perhaps a command that the administrator can run on the host. */
@@ -74,6 +76,14 @@ export function describeNotice(notice: Notice): NoticeText {
     case "limit-after-reconnect":
       return {
         text: `a Mac that is already connected to '${notice.share}' sees the new limit when it has reconnected`,
+      };
+    case "limit-over-space":
+      return {
+        text: `the limit of '${notice.share}' is ${notice.limitGB} GB, but the disk only has room for ${notice.roomGB} GB of backups, counting the free space and the backups that are there already. The Mac is told that there is more room than there is, and the disk can become full. Choose a lower limit or make room on the disk`,
+      };
+    case "other-files":
+      return {
+        text: `the folder of '${notice.share}' already has other files than backups. They do not count towards the limit, so the share can use more space than the limit says`,
       };
     case "audit-failed":
       return { text: `the audit log could not be written: ${notice.reason}` };

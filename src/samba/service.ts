@@ -1,3 +1,4 @@
+import { statfs } from "node:fs/promises";
 import { FileLock } from "../config/lock.ts";
 import { ConfigStore } from "../config/store.ts";
 import { lanAddress } from "../settings.ts";
@@ -14,5 +15,10 @@ export function containerService(
     lock: new FileLock("/run/sambadrome"),
     owner: { uid: Number(env.PUID || 1000), gid: Number(env.PGID || 1000) },
     lanAddress: lanAddress(env),
+    sharesDir: "/shares",
+    freeBytes: async (folder) => {
+      const { bavail, bsize } = await statfs(folder);
+      return bavail * bsize;
+    },
   };
 }

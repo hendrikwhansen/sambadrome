@@ -11,6 +11,7 @@ import {
 } from "../config/schema.ts";
 import { parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
+import { otherFilesWarning, spaceWarning } from "./time-machine.ts";
 import {
   type BasedOn,
   disconnect,
@@ -71,10 +72,13 @@ export async function addShare(
     next.shares.push(share);
     await saveAndApply(ctx, config, next);
     const owned = folder.uid === ctx.owner.uid && folder.gid === ctx.owner.gid;
-    if (owned && folder.usable) return [];
-    return [
-      { level: "warning", code: "folder-not-owned", path: share.path, folder, owner: ctx.owner },
-    ];
+    const notices: Notice[] = [];
+    if (!owned || !folder.usable) {
+      const { path } = share;
+      notices.push({ level: "warning", code: "folder-not-owned", path, folder, owner: ctx.owner });
+    }
+    notices.push(...(await spaceWarning(ctx, share)), ...(await otherFilesWarning(ctx, share)));
+    return notices;
   });
 }
 
@@ -117,7 +121,10 @@ export async function editShare(
       return [{ level: "note", code: "access-after-reconnect", share: share.name }];
     }
     // A Time Machine share is never read-only, so this does not hide one of the above.
-    if (newLimit) return [{ level: "note", code: "limit-after-reconnect", share: share.name }];
+    if (newLimit) {
+      const note: Notice = { level: "note", code: "limit-after-reconnect", share: share.name };
+      return [note, ...(await spaceWarning(ctx, share))];
+    }
     return [];
   });
 }

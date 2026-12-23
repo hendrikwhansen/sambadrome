@@ -13,3 +13,7 @@ test("LAN_IP is the address that smbd listens on", () => {
   assert.equal(containerService({}).lanAddress, undefined);
   assert.equal(containerService({ LAN_IP: "" }).lanAddress, undefined);
 });
+
+test("the shares are in /shares", () => {
+  assert.equal(containerService({}).sharesDir, "/shares");
+});

@@ -300,8 +300,8 @@ Open items for the owner:
 | 08.2 | done | 8b59707 | 1 |
 | 11.1 | done | 9b2f975 | 1 |
 | 11.2 | done | db2aef8 | 1 |
-| 11.3 | in progress | | |
-| 11.4 | pending | | |
+| 11.3 | done | 93c36f4 | 1 |
+| 11.4 | in progress | | |
 | 11.5 | pending | | |
 | 11.6 | pending | | |
 | 11.7 | pending | | |
@@ -865,6 +865,11 @@ Open items for the owner:
 [note] Recorded, awaiting commit.
 
 ## Task 11.4
+
+[review 1] Build, lint, typecheck, unit tests (811 passed, 2 skipped on Windows; the changed files also on Linux), page check, smoke test and integration tests (276 passed) pass. All acceptance criteria met. Two low findings, both in code given by the plan: F1 (free space counted with `bsize` instead of `frsize`) and F2 (an unusual `Info.plist` is not read exactly as Samba does).
+[open low] F1: free space is counted with `bsize` instead of `frsize`, too large on a disk where they differ (src/samba/service.ts)
+[open low] F2: an unusual `Info.plist` is not read exactly as Samba does, so the warning can be missing or wrong (src/samba/time-machine.ts)
+[note] Recorded, awaiting commit.
 
 ## Task 11.5
 

@@ -133,4 +133,18 @@ test("the other notices have a text", () => {
     noticeText({ level: "note", code: "limit-after-reconnect", share: "Mac" }),
     /'Mac' sees the new limit when it has reconnected/,
   );
+  assert.equal(
+    noticeText({
+      level: "warning",
+      code: "limit-over-space",
+      share: "Mac",
+      limitGB: 500,
+      roomGB: 300,
+    }),
+    "the limit of 'Mac' is 500 GB, but the disk only has room for 300 GB of backups, counting the free space and the backups that are there already. The Mac is told that there is more room than there is, and the disk can become full. Choose a lower limit or make room on the disk",
+  );
+  assert.equal(
+    noticeText({ level: "warning", code: "other-files", share: "Mac" }),
+    "the folder of 'Mac' already has other files than backups. They do not count towards the limit, so the share can use more space than the limit says",
+  );
 });

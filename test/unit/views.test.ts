@@ -171,8 +171,15 @@ describe("messages", () => {
     const folder = { created: false, uid: 0, gid: 0, mode: "755", usable: false };
     const owner = { uid: 1000, gid: 1000 };
     const notice: Notice = { level: "warning", code: "folder-not-owned", path, folder, owner };
+    const share = "s".repeat(32);
+    const limitGB = 1_000_000;
     await start(async (browser) => {
-      await change(browser, notice);
+      await change(
+        browser,
+        notice,
+        { level: "warning", code: "limit-over-space", share, limitGB, roomGB: limitGB - 1 },
+        { level: "warning", code: "other-files", share },
+      );
       // Browsers drop a larger cookie, and the administrator would be logged out.
       const { length } = browser.cookie;
       assert.ok(length < 3900, `the cookie has ${length} characters`);

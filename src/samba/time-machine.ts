@@ -1,0 +1,131 @@
+import { constants } from "node:fs";
+import { lstat, open, opendir } from "node:fs/promises";
+import { join } from "node:path";
+import type { Share } from "../config/schema.ts";
+import type { Notice } from "./notices.ts";
+import type { ServiceContext } from "./transaction.ts";
+
+/** GB as macOS shows them. */
+const BYTES_PER_GB = 1_000_000_000;
+
+/** A Mac's Info.plist has less than 1 KB. */
+const MAX_PLIST = 64 * 1024;
+
+/** The folder of a backup, in any spelling. Samba counts only names that end in "sparsebundle". */
+const BACKUP = /\.(sparsebundle|backupbundle)$/i;
+
+const isMissing = (error: unknown): boolean =>
+  ["ENOENT", "ENOTDIR", "ELOOP"].includes((error as NodeJS.ErrnoException).code ?? "");
+
+/** The size of one band, read the way Samba does: the number is on the line after the key. */
+async function bandSize(bundle: string): Promise<number | undefined> {
+  // SMB users write here: a link is not followed, and a pipe does not make this wait.
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = constants;
+  let file: Awaited<ReturnType<typeof open>>;
+  try {
+    file = await open(join(bundle, "Info.plist"), O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  } catch (error) {
+    if (isMissing(error)) return undefined;
+    throw error;
+  }
+  try {
+    if (!(await file.stat()).isFile()) return undefined;
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(MAX_PLIST), 0, MAX_PLIST, 0);
+    const text = buffer.toString("utf8", 0, bytesRead);
+    const pattern = /<key>band-size<\/key>[^\n]*\n[ \t]*<integer>(\d{1,15})<\/integer>(?:\n|$)/;
+    const found = pattern.exec(text);
+    return found === null ? undefined : Number(found[1]);
+  } finally {
+    await file.close();
+  }
+}
+
+/** The number of band files in a backup. Stops counting at "most". */
+async function countBands(bundle: string, most = Number.POSITIVE_INFINITY): Promise<number> {
+  const folder = join(bundle, "bands");
+  try {
+    if (!(await lstat(folder)).isDirectory()) return 0;
+    let count = 0;
+    for await (const _ of await opendir(folder)) {
+      count++;
+      if (count >= most) break;
+    }
+    return count;
+  } catch (error) {
+    if (isMissing(error)) return 0;
+    throw error;
+  }
+}
+
+/** The names of the folders directly in a folder that match, sorted. */
+async function foldersIn(folder: string, matches: (name: string) => boolean): Promise<string[]> {
+  const names: string[] = [];
+  for await (const entry of await opendir(folder)) {
+    if (entry.isDirectory() && matches(entry.name)) names.push(entry.name);
+  }
+  return names.sort();
+}
+
+/** What the backups in a folder use, in bytes, counted as Samba does for the limit. */
+export async function usedByBackups(folder: string): Promise<number> {
+  let used = 0;
+  for (const name of await foldersIn(folder, (name) => name.endsWith("sparsebundle"))) {
+    const bundle = join(folder, name);
+    const size = await bandSize(bundle);
+    if (size !== undefined) used += size * (await countBands(bundle));
+  }
+  return used;
+}
+
+/** Whether a folder has something else than backups. A Mac leaves names with a dot first itself. */
+export async function hasOtherFiles(folder: string): Promise<boolean> {
+  for await (const entry of await opendir(folder)) {
+    if (entry.name.startsWith(".") || entry.name === "lost+found") continue;
+    if (!(entry.isDirectory() && BACKUP.test(entry.name))) return true;
+  }
+  return false;
+}
+
+/** The first backup, by name, that has band files and that Samba does not count for the limit. */
+export async function uncountedBackup(folder: string): Promise<string | undefined> {
+  for (const name of await foldersIn(folder, (name) => BACKUP.test(name))) {
+    const bundle = join(folder, name);
+    try {
+      if ((await countBands(bundle, 1)) === 0) continue; // a Mac may be creating it right now
+      if (!name.endsWith("sparsebundle") || (await bandSize(bundle)) === undefined) return name;
+    } catch {
+      // This process may not read it, but smbd perhaps can.
+    }
+  }
+  return undefined;
+}
+
+// The functions below never fail: what cannot be read gives no warning, and no change is refused.
+
+/** Warns when the limit of a Time Machine share is larger than the room there is for backups. */
+export async function spaceWarning(ctx: ServiceContext, share: Share): Promise<Notice[]> {
+  const limitGB = share.timeMachineGB;
+  if (limitGB === undefined) return [];
+  const folder = join(ctx.sharesDir, share.path);
+  try {
+    const room = (await ctx.freeBytes(folder)) + (await usedByBackups(folder));
+    if (limitGB * BYTES_PER_GB <= room) return [];
+    const roomGB = Math.floor(room / BYTES_PER_GB);
+    return [{ level: "warning", code: "limit-over-space", share: share.name, limitGB, roomGB }];
+  } catch {
+    return [];
+  }
+}
+
+/** Warns when the folder of a Time Machine share has files that the limit does not count. */
+export async function otherFilesWarning(ctx: ServiceContext, share: Share): Promise<Notice[]> {
+  if (share.timeMachineGB === undefined) return [];
+  const other = await hasOtherFiles(join(ctx.sharesDir, share.path)).catch(() => false);
+  return other ? [{ level: "warning", code: "other-files", share: share.name }] : [];
+}
+
+/** The backup in a Time Machine share that the limit does not work for, if there is one. */
+export async function notCounted(ctx: ServiceContext, share: Share): Promise<string | undefined> {
+  if (share.timeMachineGB === undefined) return undefined;
+  return uncountedBackup(join(ctx.sharesDir, share.path)).catch(() => undefined);
+}

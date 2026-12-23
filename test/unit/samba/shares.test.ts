@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Config } from "../../../src/config/schema.ts";
 import { ServiceError } from "../../../src/errors.ts";
@@ -294,6 +296,31 @@ const withMac: Config = {
   ],
 };
 
+/** The folder of a share. The fake share-mkdir creates nothing. */
+async function shareFolder(ctx: TestContext, path: string): Promise<string> {
+  const folder = join(ctx.sharesDir, path);
+  await mkdir(folder, { recursive: true });
+  return folder;
+}
+
+/** A backup as Samba counts it, with band files of 100 GB each. */
+async function backup(folder: string, bands: number): Promise<void> {
+  const bundle = join(folder, "Mac.sparsebundle");
+  await mkdir(join(bundle, "bands"), { recursive: true });
+  for (let i = 0; i < bands; i++) await writeFile(join(bundle, "bands", String(i)), "");
+  const info = "<key>band-size</key>\n<integer>100000000000</integer>\n";
+  await writeFile(join(bundle, "Info.plist"), info);
+}
+
+const free300 = async () => 300 * 1_000_000_000;
+const overSpace = (share: string, limitGB: number, roomGB: number) => ({
+  level: "warning",
+  code: "limit-over-space",
+  share,
+  limitGB,
+  roomGB,
+});
+
 /** Refused: nothing was called and nothing was stored. */
 async function refuses(
   ctx: TestContext,
@@ -309,6 +336,7 @@ async function refuses(
 
 test("addShare with a limit stores and applies a Time Machine share", async () => {
   await withContext(initial, async (ctx) => {
+    await shareFolder(ctx, "Mac");
     assert.deepEqual(await addShare(ctx, { name: "Mac", timeMachineGB: " 500 " }), []);
     assert.deepEqual(ctx.commands(), ["share-mkdir", "apply"]);
     assert.equal(share(await ctx.store.load(), "Mac")?.timeMachineGB, 500);
@@ -318,6 +346,7 @@ test("addShare with a limit stores and applies a Time Machine share", async () =
 
 test("addShare without a limit adds no field for it", async () => {
   await withContext(initial, async (ctx) => {
+    await shareFolder(ctx, "Photos");
     await addShare(ctx, { name: "Photos", timeMachineGB: undefined });
     assert.ok(!("timeMachineGB" in (share(await ctx.store.load(), "Photos") ?? {})));
   });
@@ -341,6 +370,7 @@ test("addShare refuses a bad limit, read-only and an overlapping folder", async 
 
 test("editShare changes the limit with a note and disconnects nobody", async () => {
   await withContext(withMac, async (ctx) => {
+    await shareFolder(ctx, "backup/mac");
     const notices = await editShare(ctx, { name: "mac", timeMachineGB: "600" });
     assert.deepEqual(notices, [{ level: "note", code: "limit-after-reconnect", share: "Mac" }]);
     assert.deepEqual(ctx.commands(), ["apply"]);
@@ -350,6 +380,7 @@ test("editShare changes the limit with a note and disconnects nobody", async () 
 
 test("editShare gives no note for the same limit or only a comment", async () => {
   await withContext(withMac, async (ctx) => {
+    await shareFolder(ctx, "backup/mac");
     assert.deepEqual(await editShare(ctx, { name: "Mac", timeMachineGB: "500" }), []);
     assert.deepEqual(await editShare(ctx, { name: "Mac", comment: "Backups" }), []);
     assert.deepEqual(ctx.commands(), ["apply", "apply"]);
@@ -367,6 +398,80 @@ test("editShare refuses a limit for an ordinary share and read-only for Time Mac
     const bad = editShare(ctx, { name: "Mac", timeMachineGB: "0" });
     await refuses(ctx, bad, "invalid", "timeMachineGB");
     await refuses(ctx, editShare(ctx, { name: "Mac", readOnly: true }), "invalid", "readOnly");
+  });
+});
+
+test("a new limit is compared with the free space and the share's backups", async () => {
+  await withContext(withMac, async (ctx) => {
+    await backup(await shareFolder(ctx, "backup/mac"), 4);
+    ctx.freeBytes = free300;
+    const note = { level: "note", code: "limit-after-reconnect", share: "Mac" };
+    for (const timeMachineGB of ["600", "700"]) {
+      assert.deepEqual(await editShare(ctx, { name: "Mac", timeMachineGB }), [note]);
+    }
+    assert.deepEqual(await editShare(ctx, { name: "Mac", timeMachineGB: "701" }), [
+      note,
+      overSpace("Mac", 701, 700),
+    ]);
+  });
+});
+
+test("a new Time Machine share warns about a limit over the free space", async () => {
+  for (const [limit, expected] of [
+    ["300", []],
+    ["301", [overSpace("New", 301, 300)]],
+  ] as const) {
+    await withContext(initial, async (ctx) => {
+      await shareFolder(ctx, "New");
+      ctx.freeBytes = free300;
+      assert.deepEqual(await addShare(ctx, { name: "New", timeMachineGB: limit }), expected);
+    });
+  }
+});
+
+test("a new Time Machine share warns about other files, after the owner of the folder", async () => {
+  await withContext(initial, async (ctx) => {
+    await writeFile(join(await shareFolder(ctx, "New"), "a.txt"), "");
+    ctx.freeBytes = free300;
+    ctx.output("share-mkdir", "exists 0:0 755 ok\n");
+    const notices = await addShare(ctx, { name: "New", timeMachineGB: "301" });
+    assert.deepEqual(
+      notices.map((notice) => notice.code),
+      ["folder-not-owned", "limit-over-space", "other-files"],
+    );
+    assert.ok(share(await ctx.store.load(), "New"));
+  });
+});
+
+test("a new Time Machine share on a folder with only backups gives no warning", async () => {
+  await withContext(initial, async (ctx) => {
+    await backup(await shareFolder(ctx, "New"), 1);
+    assert.deepEqual(await addShare(ctx, { name: "New", timeMachineGB: "500" }), []);
+  });
+});
+
+test("a change without a new limit looks at nothing", async () => {
+  await withContext(withMac, async (ctx) => {
+    await writeFile(join(await shareFolder(ctx, "backup/mac"), "a.txt"), "");
+    ctx.freeBytes = async () => 0;
+    assert.deepEqual(await editShare(ctx, { name: "Mac", comment: "Backups" }), []);
+  });
+});
+
+test("a disk that cannot be read gives no warning, and the change is made", async () => {
+  await withContext(withMac, async (ctx) => {
+    await shareFolder(ctx, "backup/mac");
+    await shareFolder(ctx, "New");
+    ctx.freeBytes = async () => {
+      throw new Error("statfs failed");
+    };
+    assert.deepEqual(await editShare(ctx, { name: "Mac", timeMachineGB: "900" }), [
+      { level: "note", code: "limit-after-reconnect", share: "Mac" },
+    ]);
+    assert.deepEqual(await addShare(ctx, { name: "New", timeMachineGB: "900" }), []);
+    const config = await ctx.store.load();
+    assert.equal(share(config, "Mac")?.timeMachineGB, 900);
+    assert.equal(share(config, "New")?.timeMachineGB, 900);
   });
 });
 

@@ -16,6 +16,10 @@ export interface ServiceContext {
   owner: { uid: number; gid: number };
   /** The only address smbd listens on. Undefined without LAN_IP: then it listens on all of them. */
   lanAddress: string | undefined;
+  /** The folder that the shares are in. */
+  sharesDir: string;
+  /** The space on the disk of a folder that programs without root can still use. */
+  freeBytes: (folder: string) => Promise<number>;
 }
 
 /** The revision a change is based on. Left out, the change is made whatever the revision is. */

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { AccessLevel, Config } from "../config/schema.ts";
 import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../samba/shares.ts";
+import { notCounted } from "../samba/time-machine.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { makeChange } from "./changes.ts";
 import { formValue } from "./forms.ts";
@@ -10,7 +11,7 @@ interface NameParams {
 }
 
 /** What the pages of a share show. Throws "not-found" when the share does not exist. */
-function shareData(config: Config, name: string) {
+async function shareData(service: ServiceContext, config: Config, name: string) {
   const share = getShare(config, name);
   const access = share.access.map((entry) => ({
     ...entry,
@@ -19,7 +20,7 @@ function shareData(config: Config, name: string) {
   const others = config.users
     .map((user) => user.name)
     .filter((user) => !share.access.some((entry) => entry.user === user));
-  return { share, access, others };
+  return { share, access, others, uncounted: await notCounted(service, share) };
 }
 
 /** The fields of share-fields.eta. A checkbox is only sent when it is checked. */
@@ -71,7 +72,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
 
   app.get<NameParams>("/shares/:name", async (request, reply) => {
     const config = await service.store.load();
-    const data = shareData(config, request.params.name);
+    const data = await shareData(service, config, request.params.name);
     return reply.page("share", { ...data, revision: config.revision });
   });
 
@@ -81,7 +82,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     form: {
       url: `/shares/${name}`,
       view: "share",
-      data: (config: Config) => shareData(config, name),
+      data: (config: Config) => shareData(service, config, name),
     },
   });
 

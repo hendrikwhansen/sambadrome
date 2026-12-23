@@ -28,6 +28,7 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
 - **The limit is only what Samba reports to the client.** Writing still works when the limit is passed.
 - **A limit larger than the disk is reported as it is.** With `10T` on a disk of 1 TB, the client was told that more than 10 TB was free.
 - Used space is the number of band files times the band size, added up for all Macs' backups in the share. Other files in the share are not counted.
+- **Samba only counts backups in folders whose name ends in `sparsebundle`.** The same made-up backup in a folder that ends in `.backupbundle`, the name that macOS Catalina used, counted as 0 (Samba bug 14409). So does one without a readable `band-size` in its `Info.plist`.
 - A changed limit only applies to new connections. A client that is already connected keeps seeing the old one.
 - **`fruit` hides `._` files unless it is told not to.** A Mac puts such files next to others on a server without `fruit`. With the default settings, they were no longer in the list, and no client could open or create a file whose name starts with `._` (the manual says that this also breaks `rsync` for some files). They were still on the disk, unchanged. With `fruit:veto_appledouble = no`, every client saw, opened and created them as before. In both cases, the resource fork in an existing `._` file was offered to clients as part of the file it belongs to. A Mac may also convert such files, which `smbclient` cannot show.
 - **On ext4, a file's extra information can be at most about 4 KB.** 3,000 bytes were stored, and 5,000 bytes were refused as a full disk. The files themselves and resource forks are not limited.
@@ -52,7 +53,9 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
   - Its folder cannot be the folder of another share, or be inside or above one. This is also checked when another share is created later, and when `config.json` is read.
   - It is meant for backups only, because other files are not counted. The form says so.
   - A changed limit disconnects nobody. A note says that it applies when the Mac has reconnected.
-  - A warning when the limit is larger than the space that is free on the disk, because the Mac is then told that there is more room than there is.
+  - A warning when the limit is larger than the space that is free on the disk and what the share's backups already use, because the Mac is then told that there is more room than there is.
+  - A warning when a new share's folder has other files than backups, because they do not count towards the limit.
+  - A warning on the page of the share when Samba does not count a backup, because the limit then does not work for it.
 - **Web UI:** a choice and a field for the limit on the form for a new share, the limit on the page for editing a share, and both on the list of shares and the page of the share. It follows the approved design and works without JavaScript, on a phone and in dark mode.
 - **Command line:** options for `share add` and `share edit`, and the same information in `share list`.
 - **Documentation:**
@@ -96,6 +99,7 @@ Checked by hand with a real Mac on a supported version of macOS:
 - [ ] The Mac accepts the share as a Time Machine disk, shows the limit as its size, and completes a first, encrypted backup.
 - [ ] With discovery on, the share appears in the Mac's Time Machine settings by itself. Without discovery, it can be chosen after connecting to it by its address.
 - [ ] After the Mac has been off the network and comes back, it makes the next backup by itself, without anyone opening the share.
+- [ ] The backup that the Mac makes is a folder whose name ends in `.sparsebundle`, and the page of the share shows no warning about it.
 - [ ] A file and a whole folder can be restored from the backup.
 - [ ] With a small limit, Time Machine deletes the oldest backups when it is reached and goes on.
 - [ ] When the container is restarted during a backup, the next backup succeeds.
@@ -119,6 +123,9 @@ All are settled:
 - Before or after v1.0: settled, before, as v0.7. Epic 10 comes after this epic.
 - The other settings for Macs: settled, `fruit:metadata = stream` and `fruit:nfs_aces = no`, and none that delete or empty `._` files.
 - The limit of about 4 KB on ext4: settled, the settings stay on for all shares, and the README explains it.
+- A backup that Samba does not count, such as a `.backupbundle`: settled, the page of the share warns about it. Samba only counts `.sparsebundle` folders.
+- The warning about free space and the backups that are there already: settled, they count. It comes only when the limit is larger than the free space and what the backups use, counted as Samba does.
+- A new Time Machine share on a folder with other files: settled, it is created, with a warning that they do not count towards the limit. A folder with only earlier backups gives no warning.
 
 ## References
 
