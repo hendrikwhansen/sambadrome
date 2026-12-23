@@ -102,6 +102,8 @@ export const AUDIT: NewAuditEntry[] = [
     result: "ok",
   },
   { actor: "cli", source: "cli", action: "user.add", target: "bob", result: "ok" },
+  { ...web, action: "share.del", target: LONG_SHARE, files: "partly", result: "ok" },
+  { ...web, action: "share.del", target: LONG_SHARE, files: "deleting", result: "ok" },
   { ...web, action: "login", target: "admin", result: "failed", error: "wrong password" },
   {
     ...web,

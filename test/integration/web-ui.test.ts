@@ -213,6 +213,45 @@ describe("the web UI", () => {
     client.close();
   });
 
+  it("deletes a share and keeps its files, and another with its files", async () => {
+    await first.get("/login");
+    await first.post("/login", { password: passwords.changed });
+    for (const name of ["Kept", "Gone"]) {
+      await cli("", "share", "add", name);
+      await cli("", "access", "grant", name, "alice", "rw");
+      const written = await stack.smb(name, `alice%${passwords.alice}`, "put /etc/hostname a.txt");
+      assert.equal(written.code, 0, written.stderr);
+    }
+    const exists = async (path: string) => (await stack.samba("test", "-e", path)).code === 0;
+
+    await first.get("/shares/Kept/delete");
+    const kept = await first.post("/shares/Kept/delete");
+    assert.equal(kept.status, 303, kept.body);
+    assert.match((await first.get("/shares")).body, /was deleted\. Its files are kept\./);
+    assert.ok(await exists("/shares/Kept/a.txt"));
+
+    const page = await first.get("/shares/Gone/delete");
+    assert.match(page.body, /The folder holds 1 file, /);
+    const wrong = await first.post("/shares/Gone/delete", {
+      deleteFiles: "on",
+      confirmName: "gone",
+    });
+    assert.equal(wrong.status, 422);
+    assert.ok(await exists("/shares/Gone/a.txt"));
+    const gone = await first.post("/shares/Gone/delete", {
+      deleteFiles: "on",
+      confirmName: "Gone",
+    });
+    assert.equal(gone.status, 303, gone.body);
+    assert.match((await first.get("/shares")).body, /was deleted, and so were its files\./);
+    assert.equal(await exists("/shares/Gone"), false);
+    const left = await stack.samba("find", "/shares", "-name", ".sambadrome-deleting-*");
+    assert.equal(left.stdout, "");
+    const audit = await first.get("/audit?action=share.del&target=Gone");
+    assert.match(audit.body, /share\.del, files deleted/);
+    assert.match(audit.body, /share\.del, file deletion started/);
+  });
+
   it("logs out", async () => {
     await first.get("/");
     const page = await first.post("/logout");

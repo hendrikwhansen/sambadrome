@@ -97,6 +97,20 @@ The share can always be added by its address: connect to it in Finder first, as 
 
 With discovery on, check also that the host's firewall lets UDP 5353 in.
 
+## Removing a Mac's backup from the server
+
+First turn the disk off on the Mac: under **System Settings** > **General** > **Time Machine**, Control-click the disk and remove it.
+
+Then open the share in the web UI, choose **Delete**, check **Also delete the folder and all files in it**, type the name of the share, and choose **Delete the share**. This removes the share and every backup in it, and it **cannot be undone**. With several Macs on one share, it removes all their backups.
+
+On the command line it is:
+
+```sh
+docker exec sambadrome sambadrome share del Mac-alice --delete-files
+```
+
+See [The command line](../README.md#the-command-line) for when it refuses.
+
 ## Back to an older version
 
 A version of Sambadrome from before 0.7 stops at startup as long as `config.json` has a Time Machine share. Delete those shares before you go back:
@@ -105,10 +119,4 @@ A version of Sambadrome from before 0.7 stops at startup as long as `config.json
 docker exec sambadrome sambadrome share del Mac-alice
 ```
 
-The files of the backups stay in the folder. A version that has `--delete-files` can delete them together with the share, which cannot be undone:
-
-```sh
-docker exec sambadrome sambadrome share del Mac-alice --delete-files
-```
-
-See [The command line](../README.md#the-command-line) for when it refuses.
+The files of the backups stay in the folder. To delete them too, see [Removing a Mac's backup from the server](#removing-a-macs-backup-from-the-server).

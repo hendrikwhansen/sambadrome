@@ -496,6 +496,10 @@ body.app {
 form:has(#timeMachine:not(:checked)) .limit {
   display: none;
 }
+/* The same for the name that confirms that a share's files are to be deleted. */
+form:has(#deleteFiles:not(:checked)) .confirm {
+  display: none;
+}
 .inline {
   display: flex;
   flex-wrap: wrap;

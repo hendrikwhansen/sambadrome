@@ -137,41 +137,51 @@ export async function editShare(
 
 /**
  * Why the files of a share cannot be deleted, as far as it can be known before anything changes.
- * smbctl checks the same again, and more.
+ * smbctl checks the same again, and more. "others" are the other shares.
  */
-async function checkDeletable(ctx: ServiceContext, share: Share, others: readonly Share[]) {
+export async function deletionProblem(
+  ctx: ServiceContext,
+  share: Share,
+  others: readonly Share[],
+): Promise<string | undefined> {
   const folder = `/shares/${share.path}`;
-  const refuse = (why: string) =>
-    new ServiceError(
-      "conflict",
-      `${why}, so the files of '${share.name}' cannot be deleted. Nothing was changed. The share can be deleted without its files`,
-    );
   const other = others.find((candidate) => foldersOverlap(share.path, candidate.path));
   if (other !== undefined) {
-    throw refuse(
-      `the share '${other.name}' uses /shares/${other.path}, which is the folder ${folder}, or inside or above it`,
-    );
+    return `the share '${other.name}' uses /shares/${other.path}, which is the folder ${folder}, or inside or above it`;
   }
   if (share.path.includes("  ")) {
-    throw refuse(`the folder ${folder} has several spaces in a row, which Samba reads as one`);
+    return `the folder ${folder} has several spaces in a row, which Samba reads as one`;
   }
   const real = join(ctx.sharesDir, share.path);
   const mounts = await ctx.mountPoints().catch(() => []);
   if (mounts.some((point) => point === real || point.startsWith(`${real}${sep}`))) {
-    throw refuse(`${folder} is a mount point, or has one below it`);
+    return `${folder} is a mount point, or has one below it`;
   }
   let current = ctx.sharesDir;
   for (const part of share.path.split("/")) {
     current = join(current, part);
     // A folder that does not exist, or that cannot be looked at here, is left to smbctl.
     const found = await lstat(current).catch(() => undefined);
-    if (found === undefined) return;
-    if (!found.isDirectory()) throw refuse(`a part of ${folder} is a link or not a folder`);
+    if (found === undefined) return undefined;
+    if (!found.isDirectory()) return `a part of ${folder} is a link or not a folder`;
   }
+  return undefined;
+}
+
+export type FilesOutcome = "deleted" | "kept" | "partly";
+
+/** What the CLI and the web UI say about a share that was deleted. */
+export function deletedMessage(name: string, files: FilesOutcome): string {
+  const said = {
+    deleted: `Share '${name}' was deleted, and so were its files.`,
+    kept: `Share '${name}' was deleted. Its files are kept.`,
+    partly: `Share '${name}' was deleted, but not all of its files.`,
+  };
+  return said[files];
 }
 
 /** What happened to the files of a share that was deleted with its files. */
-export function filesOutcome(notices: readonly Notice[]): "deleted" | "kept" | "partly" {
+export function filesOutcome(notices: readonly Notice[]): FilesOutcome {
   if (notices.some((notice) => notice.code === "files-left")) return "partly";
   return notices.some((notice) => notice.code === "files-kept") ? "kept" : "deleted";
 }
@@ -196,7 +206,15 @@ export async function deleteShare(
       const { name, path } = share;
       const next = structuredClone(config);
       next.shares = next.shares.filter((other) => other.name !== name);
-      if (input.deleteFiles) await checkDeletable(ctx, share, next.shares);
+      if (input.deleteFiles) {
+        const why = await deletionProblem(ctx, share, next.shares);
+        if (why !== undefined) {
+          throw new ServiceError(
+            "conflict",
+            `${why}, so the files of '${share.name}' cannot be deleted. Nothing was changed. The share can be deleted without its files`,
+          );
+        }
+      }
       const applied = await saveAndApply(ctx, config, next);
       const failed = await disconnect("share", name, () => ctx.smbctl.shareDisconnect(name));
       const notices = [...applied, ...failed];

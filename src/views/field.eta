@@ -1,7 +1,7 @@
 <%
 /*
  * One form field as a row of a form: name, label, type, and optionally value, autocomplete,
- * placeholder, hint, command (shown in code after the hint), error, readonly, optional, inputmode,
+ * placeholder, hint, autocapitalize, command (shown in code after the hint), error, readonly, optional, inputmode,
  * row (one more class for the row), and prefix or suffix, a fixed text in front of or after what is
  * typed. A field has a prefix or a suffix, not both.
  */
@@ -16,6 +16,7 @@ const described = [it.prefix && `${it.name}-prefix`, it.suffix && `${it.name}-su
 <% if (it.placeholder) { %> placeholder="<%= it.placeholder %>"<% } %>
 <% if (it.inputmode) { %> inputmode="<%= it.inputmode %>"<% } %>
 <% if (it.autocomplete) { %> autocomplete="<%= it.autocomplete %>"<% } %>
+<% if (it.autocapitalize) { %> autocapitalize="<%= it.autocapitalize %>"<% } %>
 <% if (described) { %> aria-describedby="<%= described %>"<% } %>
 <% if (it.error) { %> aria-invalid="true"<% } %>
 <% if (it.readonly) { %> readonly<% } else if (!it.optional) { %> required<% } %>>

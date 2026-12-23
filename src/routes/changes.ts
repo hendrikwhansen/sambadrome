@@ -15,8 +15,11 @@ export interface Change {
   made?: (notices: Notice[]) => Partial<AuditWhat>;
   /** Calls the service layer. Must pass the revision on, so that an old form is refused. */
   run: (revision: number) => Promise<Notice[]>;
-  /** Said on the next page and in the log, such as "User 'alice' was created." Never a password. */
-  done: string;
+  /**
+   * Said on the next page and in the log, such as "User 'alice' was created." Never a password. A
+   * function when only the notices of the change tell what to say.
+   */
+  done: string | ((notices: Notice[]) => string);
   /** The page to show when the change was made. */
   next: string;
   /** The page with the form, which is shown again when the change was refused. */
@@ -54,10 +57,11 @@ export async function makeChange(
   const revision = sentRevision(request);
   try {
     const notices = await run(revision);
-    request.session.set("notice", done);
+    const said = typeof done === "function" ? done(notices) : done;
+    request.session.set("notice", said);
     const warning = await auditRequest(request, { ...audit, ...made?.(notices) });
     request.session.set("notices", warning ? [...notices, warning] : notices);
-    request.log.info(done);
+    request.log.info(said);
     return reply.redirect(next, 303);
   } catch (error) {
     const status = statusOf(error);

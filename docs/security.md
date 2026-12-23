@@ -54,7 +54,7 @@ The web process is the part that reads what anyone on the LAN sends to the web U
 
 **What remains:** it can still do much, also without `smbctl`. It can read files in the shares, change the configuration and the audit log, and see passwords that are typed into the web UI. See [A web process that has been taken over](#a-web-process-that-has-been-taken-over) under "Accepted risks". It can also open connections from the network the container is on. With host networking, that is the host's own network, with the services that only listen on the host itself.
 
-The web UI and the command line look into the folder of a Time Machine share, where SMB users write: at the names of the backups and at most 64 KB of each `Info.plist`. Links are not followed, and names are shown as text.
+The web UI and the command line look into the folder of a Time Machine share, where SMB users write: at the names of the backups and at most 64 KB of each `Info.plist`. Links are not followed, and names are shown as text. The page that confirms the deletion of a share also walks its folder to count the files and their size, for about a second at most. It follows no links there either.
 
 ### Someone with access to Docker or the volumes
 

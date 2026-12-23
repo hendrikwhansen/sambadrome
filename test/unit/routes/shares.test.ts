@@ -566,9 +566,20 @@ describe("editing a share", () => {
   });
 });
 
+/** Makes the folder of Data with a file of 5 bytes, as a share that is in use has one. */
+async function dataFolder(web: TestWeb): Promise<string> {
+  const folder = join(web.service.sharesDir, "files", "data");
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "file"), "12345");
+  return folder;
+}
+
+const SET_ASIDE = "files/.sambadrome-deleting-abc123";
+
 describe("deleting a share", () => {
-  it("asks first, and says that the folder is kept", async () => {
-    await start(async (browser, { store }) => {
+  it("asks first, and says that the folder is kept and how much it holds", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
       assert.match(
         (await browser.get("/shares/Data")).body,
         /<a href="\/shares\/Data\/delete" class="btn danger" aria-label="Delete the share">Delete<\/a>/,
@@ -578,10 +589,156 @@ describe("deleting a share", () => {
       assert.match(body, /<h1>Delete share Data\?<\/h1>/);
       assert.match(
         body,
-        /The folder <span class="mono">\/shares\/files\/data<\/span> and the files in it are kept\./,
+        /The folder <span class="mono">\/shares\/files\/data<\/span> and the files in it are kept, unless you check the box below\./,
       );
+      assert.match(body, /The folder holds 1 file, 5 bytes\./);
+      assert.match(body, /<label for="deleteFiles">Also delete the folder and all files in it</);
+      assert.doesNotMatch(body, /id="deleteFiles"[^>]* checked/);
+      assert.match(body, /<label for="confirmName">Type the name of the share to confirm<\/label>/);
+      // Hidden without the box checked, so it must not stop the form from being sent.
+      assert.doesNotMatch(body, /<input id="confirmName"[^>]* required/);
       assert.match(body, /<a href="\/shares\/Data" class="btn">Cancel<\/a>/);
-      assert.deepEqual(await store.load(), config);
+      assert.deepEqual(await web.store.load(), config);
+    });
+  });
+
+  it("offers nothing to delete when the folder does not exist", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/Data/delete");
+      assert.match(body, /does not exist, so there are no files to delete\./);
+      assert.doesNotMatch(body, /deleteFiles|confirmName/);
+    });
+  });
+
+  it("says why in place of the box when another share uses the folder", async () => {
+    const inner: Share = { ...media, name: "Inner", path: "files/data/inner" };
+    await start(
+      async (browser, web) => {
+        await dataFolder(web);
+        const { body } = await browser.get("/shares/Data/delete");
+        assert.match(body, /Sambadrome cannot delete them, because the share &#39;Inner&#39; uses/);
+        assert.doesNotMatch(body, /deleteFiles|confirmName|The folder holds/);
+
+        // A form that has the box all the same is refused, and the share is still there.
+        const refused = await browser.post("/shares/Data/delete", {
+          deleteFiles: "on",
+          confirmName: "Data",
+        });
+        assert.equal(refused.status, 409);
+        assert.match(refused.body, /so the files of &#39;Data&#39; cannot be deleted/);
+        assert.deepEqual(web.service.commands(), []);
+
+        // The share alone can still be deleted.
+        await browser.get("/shares/Data/delete");
+        assert.equal((await browser.post("/shares/Data/delete")).status, 303);
+        assert.deepEqual(web.service.commands(), ["apply", "share-disconnect"]);
+      },
+      { ...config, shares: [data, inner] },
+    );
+  });
+
+  it("deletes the files when the box is checked and the name is right", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
+      web.service.output("share-setaside", `${SET_ASIDE}\n`);
+      await browser.get("/shares/Data/delete");
+      const deleted = await browser.post("/shares/Data/delete", {
+        deleteFiles: "on",
+        confirmName: "Data",
+      });
+      assert.equal(deleted.status, 303);
+      assert.deepEqual(
+        web.service.calls.map((call) => call.args.join(" ")),
+        ["apply", "share-disconnect Data", "share-setaside files/data", `share-purge ${SET_ASIDE}`],
+      );
+      const { body } = await browser.get("/shares");
+      assert.match(body, /Share &#39;Data&#39; was deleted, and so were its files\./);
+      const entries = await web.audit.read();
+      assert.deepEqual(
+        entries.filter((entry) => entry.action === "share.del").map((entry) => entry.files),
+        ["deleted", "deleting"],
+      );
+    });
+  });
+
+  it("deletes nothing when the name is wrong or empty", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
+      await browser.get("/shares/Data/delete");
+      for (const confirmName of ["", "data", "Data ", "Media"]) {
+        const page = await browser.post("/shares/Data/delete", {
+          deleteFiles: "on",
+          confirmName,
+        });
+        assert.equal(page.status, 422, confirmName);
+        assert.match(page.body, /<input type="checkbox" id="deleteFiles"[^>]* checked>/);
+        assert.match(
+          page.body,
+          /<small class="err" id="confirmName-error">Type &#39;Data&#39; exactly/,
+        );
+        assert.ok(page.body.includes(`name="confirmName" type="text" value="${confirmName}"`));
+      }
+      assert.deepEqual(web.service.commands(), []);
+      assert.deepEqual(await web.store.load(), config);
+      assert.deepEqual(
+        (await web.audit.read()).filter((entry) => entry.action === "share.del"),
+        [],
+      );
+    });
+  });
+
+  it("keeps the files when a name is typed without the box", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
+      await browser.get("/shares/Data/delete");
+      const deleted = await browser.post("/shares/Data/delete", { confirmName: "Data" });
+      assert.equal(deleted.status, 303);
+      assert.deepEqual(web.service.commands(), ["apply", "share-disconnect"]);
+      const { body } = await browser.get("/shares");
+      assert.match(body, /Share &#39;Data&#39; was deleted\. Its files are kept\./);
+      assert.equal((await web.audit.read())[0]?.files, "kept");
+    });
+  });
+
+  it("warns when the files were kept or only partly deleted", async () => {
+    for (const [command, message, files] of [
+      [
+        "share-setaside",
+        /Share &#39;Data&#39; was deleted\. Its files are kept\.[\s\S]*Warning: the files in \/shares\/files\/data were kept: busy/,
+        "kept",
+      ],
+      [
+        "share-purge",
+        /was deleted, but not all of its files\.[\s\S]*Warning: not all files were deleted\. What is left is in \/shares\/files\/\.sambadrome-deleting-abc123/,
+        "partly",
+      ],
+    ] as const) {
+      await start(async (browser, web) => {
+        await dataFolder(web);
+        web.service.output("share-setaside", `${SET_ASIDE}\n`);
+        web.service.fail(command, 1, "busy");
+        await browser.get("/shares/Data/delete");
+        const fields = { deleteFiles: "on", confirmName: "Data" };
+        assert.equal((await browser.post("/shares/Data/delete", fields)).status, 303);
+        assert.match((await browser.get("/shares")).body, message);
+        assert.equal((await web.audit.read())[0]?.files, files);
+      });
+    }
+  });
+
+  it("refuses an old page and a wrong CSRF token before any file is touched", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
+      await browser.get("/shares/Data/delete");
+      const fields = { deleteFiles: "on", confirmName: "Data" };
+      const expired = await browser.post("/shares/Data/delete", { ...fields, _csrf: "wrong" });
+      assert.equal(expired.status, 403);
+      await browser.get("/shares/Data/delete");
+      const stale = await browser.post("/shares/Data/delete", { ...fields, revision: "3" });
+      assert.equal(stale.status, 409);
+      assert.match(stale.body, /<a href="\/shares\/Data\/delete">Reload the page<\/a>/);
+      assert.deepEqual(web.service.commands(), []);
+      assert.deepEqual(await web.store.load(), config);
     });
   });
 

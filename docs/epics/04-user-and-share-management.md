@@ -22,7 +22,7 @@ Let the administrator manage everything in the browser: users, shares and who ha
   - List shares with their path, read-only status and number of users.
   - Create a share with name, folder, comment, visible/hidden and read-only.
   - Edit and delete a share. Deleting asks for confirmation and explains that the data folder is kept.
-  - **Deleting the files too** (decided after v0.7.1, to be in v1.0): the administrator can ask for the share's folder to be deleted with the share. It is off by default. On the command line it is `share del --delete-files` (task 04.10), and in the web UI a checkbox on the confirmation page (task 04.11). This replaces the earlier decision that Sambadrome never deletes data in v1.
+  - **Deleting the files too** (decided after v0.7.1, to be in v1.0): the administrator can ask for the share's folder to be deleted with the share. It is off by default. On the command line it is `share del --delete-files` (task 04.10), and in the web UI a checkbox on the confirmation page, which also asks for the name of the share (task 04.11). This replaces the earlier decision that Sambadrome never deletes data in v1.
 - **Access per share:** a list of users, each with `read` or `read/write`. Users are added and removed with htmx, without reloading the whole page.
 - **Using the service layer:** every action goes through the service layer from epic 02, the same one the CLI uses. The web UI never calls `smbctl` directly.
 - **Error handling:**
@@ -52,7 +52,7 @@ Let the administrator manage everything in the browser: users, shares and who ha
 
 - Deleting a share's data: settled, offered before v1.0 and off by default: `share del --delete-files` (task 04.10) and a checkbox on the confirmation page (task 04.11). Without it the data is kept.
 - Pages: settled, a list plus a page for each user and share.
-- Confirming a deletion: settled, a confirmation page that works without JavaScript. The name does not have to be typed.
+- Confirming a deletion: settled, a confirmation page that works without JavaScript. The name does not have to be typed, except to delete a share's files too.
 - Changing access: settled, one user at a time, and each click takes effect at once.
 - Changing a share's name or folder after creation: settled in epic 02, neither can be changed.
 

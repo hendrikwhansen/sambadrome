@@ -314,7 +314,14 @@ async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   await writeFile(join(bands, "0"), "");
   await visitor.page("/shares/Mac", "share-time-machine");
   await visitor.page("/shares/Mac/edit", "share-edit-time-machine");
+  // A folder that does not exist has nothing to offer, so it is made with a file in it.
+  const long = NORMAL.shares.find((share) => share.name === LONG_SHARE)?.path ?? "";
+  await mkdir(join(web.service.sharesDir, long), { recursive: true });
+  await writeFile(join(web.service.sharesDir, long, "file"), "x".repeat(5000));
   await visitor.page(`/shares/${LONG_SHARE}/delete`, "share-delete");
+  // A folder that is a mount point, so the page says why the files stay.
+  web.service.mountPoints = async () => [join(web.service.sharesDir, "media", "films")];
+  await visitor.page("/shares/Films/delete", "share-delete-mount-point");
   await visitor.page("/users", "users");
   await visitor.page("/users/_new", "user-new");
   await visitor.page("/users/alice", "user");
@@ -327,6 +334,28 @@ async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   await visitor.page("/audit?page=2", "audit-last-page");
   await visitor.page("/audit?action=user.add&target=nothing", "audit-no-match");
   await visitor.page("/nothing", "not-found", 404);
+}
+
+/** The box that deletes a share's files, and the name that confirms it, without JavaScript. */
+async function deletingFiles(visitor: Visitor, web: TestWeb): Promise<void> {
+  await visitor.form("/shares/_new", "/shares", { name: "Gone" }, { url: "/shares/Gone" });
+  await mkdir(join(web.service.sharesDir, "Gone"), { recursive: true });
+  web.service.output("share-setaside", ".sambadrome-deleting-abc123\n");
+  const url = "/shares/Gone/delete";
+  await visitor.open(url);
+  const name = "#confirmName";
+  if (await visitor.visible(name)) problems.push("the name shows before the box is checked");
+  await visitor.click("#deleteFiles");
+  if (!(await visitor.visible(name))) problems.push("the name does not show for a checked box");
+  await visitor.judge("share-delete-files");
+  const wrong = { deleteFiles: "on", confirmName: "gone" };
+  await visitor.submit(url, wrong, { status: 422, url });
+  if (!(await visitor.visible(name))) problems.push("the name does not show with its error");
+  await visitor.judge("share-delete-files-refused");
+  const right = { deleteFiles: "on", confirmName: "Gone" };
+  const text = await visitor.submit(url, right, { url: "/shares" });
+  expect("deleted files", text, "Share 'Gone' was deleted, and so were its files.");
+  await visitor.judge("share-delete-files-done");
 }
 
 /** Every form that makes a change, without JavaScript. */
@@ -370,7 +399,8 @@ async function changes(visitor: Visitor, web: TestWeb): Promise<void> {
   expect("an edited share", text, "Share 'New' was changed.");
   expect("its fields", JSON.stringify(await lastShare(web)), '"readOnly":true');
   text = await visitor.form("/shares/New/delete", "/shares/New/delete", {}, { url: "/shares" });
-  expect("a deleted share", text, "Share 'New' was deleted.");
+  expect("a deleted share", text, "Share 'New' was deleted. Its files are kept.");
+  await deletingFiles(visitor, web);
 
   await visitor.open("/shares/_new");
   const limit = "#timeMachineGB";
@@ -525,6 +555,7 @@ async function mockup(chrome: Chrome): Promise<void> {
     "shares",
     "share",
     "create",
+    "delete",
     "users",
     "user",
     "audit",

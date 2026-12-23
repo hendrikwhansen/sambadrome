@@ -14,6 +14,7 @@ import { detailOf, messageOf } from "../errors.ts";
 import type { Notice } from "../samba/notices.ts";
 import {
   addShare,
+  deletedMessage,
   deleteShare,
   editShare,
   filesOutcome,
@@ -229,11 +230,6 @@ const COMMANDS: Record<string, Command> = {
     run: (ctx, [name = ""], options) => {
       const deleteFiles = options["delete-files"] === true;
       const files = (notices: Notice[]) => (deleteFiles ? filesOutcome(notices) : "kept");
-      const said = {
-        deleted: `Share '${name}' was deleted, and so were its files.`,
-        kept: `Share '${name}' was deleted. Its files are kept.`,
-        partly: `Share '${name}' was deleted, but not all of its files.`,
-      };
       const what = { action: "share.del", target: name } as const;
       // Written before the slow deletion: an interrupted command would otherwise leave no line.
       const beforePurge = async () => {
@@ -243,7 +239,7 @@ const COMMANDS: Record<string, Command> = {
       return change(
         ctx,
         deleteShare(ctx.service, { name, deleteFiles, beforePurge }),
-        (notices) => said[files(notices)],
+        (notices) => deletedMessage(name, files(notices)),
         what,
         (notices) => ({ files: files(notices) }),
       );

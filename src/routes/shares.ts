@@ -1,6 +1,20 @@
+import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { auditRequest } from "../audit/record.ts";
 import type { AccessLevel, Config } from "../config/schema.ts";
-import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../samba/shares.ts";
+import { ServiceError } from "../errors.ts";
+import { describeFolderSize, folderSize } from "../samba/folder-size.ts";
+import type { Notice } from "../samba/notices.ts";
+import {
+  addShare,
+  deletedMessage,
+  deleteShare,
+  deletionProblem,
+  editShare,
+  filesOutcome,
+  grantAccess,
+  revokeAccess,
+} from "../samba/shares.ts";
 import { notCounted } from "../samba/time-machine.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { makeChange } from "./changes.ts";
@@ -21,6 +35,19 @@ async function shareData(service: ServiceContext, config: Config, name: string) 
     .map((user) => user.name)
     .filter((user) => !share.access.some((entry) => entry.user === user));
   return { share, access, others, uncounted: await notCounted(service, share) };
+}
+
+/**
+ * What the page that confirms a deletion shows. The files can be deleted when there is no "problem"
+ * and the folder exists. The folder is only counted then.
+ */
+async function deleteData(service: ServiceContext, config: Config, name: string) {
+  const share = getShare(config, name);
+  const others = config.shares.filter((other) => other.name !== share.name);
+  const problem = await deletionProblem(service, share, others);
+  if (problem !== undefined) return { share, problem };
+  const size = await folderSize(join(service.sharesDir, share.path));
+  return { share, holds: describeFolderSize(size), missing: size.state === "missing" };
 }
 
 /** The fields of share-fields.eta. A checkbox is only sent when it is checked. */
@@ -155,22 +182,52 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
 
   app.get<NameParams>("/shares/:name/delete", async (request, reply) => {
     const config = await service.store.load();
-    const share = getShare(config, request.params.name);
-    return reply.page("share-delete", { share, revision: config.revision });
+    const data = await deleteData(service, config, request.params.name);
+    return reply.page("share-delete", { ...data, revision: config.revision });
   });
 
   app.post<NameParams>("/shares/:name/delete", (request, reply) => {
     const { name } = request.params;
+    const deleteFiles = formValue(request, "deleteFiles") !== "";
+    // Only looked at with the box checked: without the check mark the field cannot be seen.
+    const confirmName = formValue(request, "confirmName");
+    const what = { action: "share.del", target: name } as const;
+    const files = (notices: Notice[]) => (deleteFiles ? filesOutcome(notices) : "kept");
+
+    async function run(revision: number): Promise<Notice[]> {
+      if (deleteFiles) {
+        const share = getShare(await service.store.load(), name);
+        if (confirmName !== share.name) {
+          throw new ServiceError(
+            "invalid",
+            `type '${share.name}' exactly as it is written here, or uncheck the box to keep the files. Nothing was deleted`,
+            { field: "confirmName" },
+          );
+        }
+      }
+      let unwritten: Notice | undefined;
+      // Written before the slow deletion: a stopped container would otherwise leave no line.
+      const beforePurge = async () => {
+        unwritten = await auditRequest(request, { ...what, files: "deleting" });
+      };
+      const notices = await deleteShare(service, { name, deleteFiles, beforePurge, revision });
+      return unwritten ? [...notices, unwritten] : notices;
+    }
+
     return makeChange(request, reply, service, {
-      audit: { action: "share.del", target: name },
-      made: () => ({ files: "kept" }),
-      run: (revision) => deleteShare(service, { name, revision }),
-      done: `Share '${name}' was deleted. Its files are kept.`,
+      audit: what,
+      made: (notices) => ({ files: files(notices) }),
+      run,
+      done: (notices) => deletedMessage(name, files(notices)),
       next: "/shares",
       form: {
         url: `/shares/${name}/delete`,
         view: "share-delete",
-        data: (config) => ({ share: getShare(config, name) }),
+        data: async (config) => ({
+          ...(await deleteData(service, config, name)),
+          deleteFiles,
+          confirmName,
+        }),
       },
     });
   });

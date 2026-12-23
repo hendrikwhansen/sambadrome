@@ -332,8 +332,8 @@ Open items for the owner:
 | 11.8 | done | fa058a5 | 1 |
 | 11.9 | done | c6f98ea | 1 |
 | 11.10 | done | d69d17a | 1 |
-| 04.10 | in progress | | |
-| 04.11 | pending | | |
+| 04.10 | done | bdeec6d | 2 |
+| 04.11 | in progress | | |
 
 ## Orchestration
 
@@ -960,3 +960,10 @@ Open items for the owner:
 [note] Recorded, awaiting commit.
 
 ## Task 04.11
+
+[assumption] When the folder of a share does not exist, the confirmation page says so and shows no checkbox. When the files cannot be deleted, the folder is not counted.
+[assumption] The typed name is compared with the name in config.json, not with the one in the address, which may be written in another case. A wrong name is reported before the revision is checked, as nothing is changed either way.
+[assumption] The request that deletes the files answers when they are gone, so a large folder keeps the browser (or a reverse proxy with a short timeout) waiting; the deletion goes on if the browser gives up.
+[assumption] The approved design got a new page, Delete share, with its three states (unchecked, wrong name, files cannot be deleted).
+[open low] F1: when the audit log cannot be written, deleting a share with its files in the web UI shows the same warning twice, and no test covers a failed `deleting` line there (src/routes/shares.ts)
+[note] Recorded, awaiting commit.

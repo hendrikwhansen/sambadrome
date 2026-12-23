@@ -55,7 +55,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 | Area | Feature |
 |---|---|
-| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition and keeps the data, unless the administrator asks for the files to be deleted too: `share del --delete-files` on the command line (in the web UI from task 04.11). It is off by default and cannot be undone. |
+| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition and keeps the data, unless the administrator asks for the files to be deleted too: a checkbox on the page that confirms the deletion, or `share del --delete-files` on the command line. It is off by default and cannot be undone. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
 | Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `sambadrome status`. The dashboard also says whether network discovery is on, and the server's name. |
@@ -165,7 +165,7 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 
 - The pages follow the approved design in `docs/design/mockups.html`: a bar at the top, a menu on the left (a row of four on a phone, without a menu button), light and dark mode from the browser, and tables that become lists on a phone.
 - `/users` and `/shares` are lists with a button to create a new one. Each user and each share has a page of its own with its details and actions.
-- Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. Everything works without JavaScript.
+- Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. For a share it also shows how much the folder holds (counted for about a second, links not followed) and has a checkbox, off by default, to delete the folder and its files too. The name of the share must then be typed. When the files cannot be deleted, the page says why in place of the checkbox. Everything works without JavaScript.
 - Time Machine is chosen with a checkbox on the form for a new share, which then shows the field for the size limit, without JavaScript. The limit can be changed on the page for editing the share.
 - Access is changed on the page of the share, one user at a time, with a pair of buttons, Read and Read/write, and each click takes effect at once. htmx replaces only that part of the page.
 - An error that belongs to a field is shown next to it. Known errors from `smbctl`, `s6-sudo`, `testparm` and `smbpasswd` are shown at the top of the page as a plain message that says what to do, with Samba's original text under "Details". Unknown errors are shown as they are. What was typed is kept, except passwords.
@@ -196,7 +196,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 
 ### Deleting a share's files
 
-The service layer first refuses what it can know: a folder that another share uses (or one inside or above it), a mount point, a link and several spaces in a row. It then removes the share from `config.json`, applies, disconnects the clients and sets the folder aside, all under the lock. The slow deletion runs after the lock is released, so other changes do not wait for it. Before it starts, the audit log gets its first line, because interrupting the command does not stop the deletion but would keep the outcome from being written. The files are kept, with a warning, when a client could not be disconnected or the folder could not be set aside. When the deletion fails or is only partly done, the warning gives the path of what is left. A container that is stopped during a deletion can leave a folder named `.sambadrome-deleting-…`, which can be deleted by hand.
+The command line and the web UI use the same function of the service layer. It first refuses what it can know: a folder that another share uses (or one inside or above it), a mount point, a link and several spaces in a row. It then removes the share from `config.json`, applies, disconnects the clients and sets the folder aside, all under the lock. The slow deletion runs after the lock is released, so other changes do not wait for it. Before it starts, the audit log gets its first line, because interrupting the command does not stop the deletion but would keep the outcome from being written. The files are kept, with a warning, when a client could not be disconnected or the folder could not be set aside. When the deletion fails or is only partly done, the warning gives the path of what is left. A container that is stopped during a deletion can leave a folder named `.sambadrome-deleting-…`, which can be deleted by hand.
 
 ## Data model
 
