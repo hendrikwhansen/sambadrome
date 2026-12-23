@@ -60,6 +60,16 @@ function nameSchema(reserved: readonly string[]) {
 export const shareNameSchema = nameSchema(RESERVED_SHARE_NAMES);
 export const userNameSchema = nameSchema(RESERVED_USER_NAMES);
 
+/** The name of a storage: a place for the folders of shares. No name is reserved for Samba here. */
+export const storageNameSchema = nameSchema([]);
+
+/** The storage at /shares. A share without the field "storage" is in it. */
+export const DEFAULT_STORAGE = "shares";
+
+/** Where a storage is mounted in the container. */
+export const storageFolder = (name: string): string =>
+  name === DEFAULT_STORAGE ? "/shares" : `/storage/${name}`;
+
 function sharePathProblem(path: string): string | undefined {
   if (path === "") return "must not be empty";
   if (!path.isWellFormed() || CONTROL_CHARACTERS.test(path)) {

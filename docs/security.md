@@ -107,7 +107,7 @@ The web UI and the command line run as the user `webui`, without root. s6-overla
 |---|---|---|
 | `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders under `/shares`, deletes the folder of a deleted share (see below), disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
 | Service `smbctl` | Listens on a Unix socket and starts `smbctl` as root for the user ID 64000. It starts no other program. | The container, at start. |
-| `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. | The container, at start. |
+| `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. It also finds the storages in the container's mounts and writes their names to `/run/sambadrome-storage/names`, where only root can change them. | The container, at start. |
 | `stage2-hook` | Adds the discovery services that `DISCOVERY` asks for. | The container, at start. |
 | `healthcheck` | Asks `smbd` and the web UI whether they answer. | Docker, every 30 seconds. |
 | Service `smbd` | Runs Samba, which serves each client as `shareowner`. | The container, at start. |

@@ -2,8 +2,8 @@
 
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
-Scope (current run): 11.* in tasks/, in support of the epic docs/epics/11-time-machine.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
+Scope (current run): 12.* in tasks/, in support of the epic docs/epics/12-storage-roots.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md) and 11.* (docs/epics/11-time-machine.md), all done.
 Branch: main
 
 ## Summary (delete a share's files, 04.10 to 04.12)
@@ -351,6 +351,15 @@ Open items for the owner:
 | 04.10 | done | bdeec6d | 2 |
 | 04.11 | done | 151aab9 | 1 |
 | 04.12 | done | fba548e | 1 |
+| 12.1 | in progress | | |
+| 12.2 | pending | | |
+| 12.3 | pending | | |
+| 12.4 | pending | | |
+| 12.5 | pending | | |
+| 12.6 | pending | | |
+| 12.7 | pending | | |
+| 12.8 | pending | | |
+| 12.9 | pending | | |
 
 ## Orchestration
 
@@ -387,6 +396,8 @@ Open items for the owner:
 - [note] The owner asked for the open low findings of epic 11 to be fixed. The orchestrator wrote them up as task 11.9, as was done with 07.12. It runs before 11.8, which is paused.
 - [note] After v0.7.0 the owner asked for F1 of 11.9 to be fixed. The orchestrator wrote it up as task 11.10.
 - [note] After a test with a real Mac, the owner decided that a share's files can be deleted together with the share, before v1.0. This replaces the decision in epic 04. The orchestrator wrote it up as tasks 04.10 and 04.11.
+
+- [note] Epic 12 run: the first push also pushes 477452b (the plan for epic 12), which was not on origin before the run.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -992,4 +1003,9 @@ Open items for the owner:
 [note] "After an error the box is as it was sent": a page that showed no box sends none, so if the box appears on the error page it is unchecked, which keeps the files.
 [note] F1 is closed: VISION.md no longer says that the confirmation page tells "which folder is kept". The orchestrator fixed the sentence.
 [open low] F2: no test checks the advice to uncheck the box before a share is deleted and created again (src/views/share-edit.eta)
+[note] Recorded, awaiting commit.
+
+## Task 12.1
+
+[open low] F1: a mount below /storage that cannot be read (such as EIO or ESTALE) is left out with the warning that it "is not a folder", which is the wrong reason (src/startup-storage.ts, src/storage.ts)
 [note] Recorded, awaiting commit.

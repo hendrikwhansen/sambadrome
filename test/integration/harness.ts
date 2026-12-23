@@ -42,6 +42,35 @@ export function runInImage(script: string, stdin = ""): Promise<Result> {
   return docker(["run", ...options, image, "-c", script], stdin);
 }
 
+/**
+ * Starts Sambadrome with the given --mount options and waits until it has stopped. Returns the
+ * exit code of the container and its log.
+ */
+export async function startWithMounts(mounts: readonly string[]): Promise<Result> {
+  const image = process.env.SAMBADROME_IMAGE ?? "sambadrome:dev";
+  // The privileges of compose.example.yaml, as in test/smoke-test.sh.
+  const options = ["-d", "--network", "none", "--cap-drop", "ALL"];
+  for (const name of ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"]) {
+    options.push("--cap-add", name);
+  }
+  options.push("--security-opt", "no-new-privileges:true");
+  for (const mount of mounts) options.push("--mount", mount);
+  const started = await docker(["run", ...options, image]);
+  const id = started.stdout.trim();
+  try {
+    if (started.code !== 0) throw new Error(`docker run: ${started.stderr}`);
+    await waitFor("the container to stop", async () => {
+      const state = await docker(["inspect", "-f", "{{.State.Running}}", id]);
+      return state.stdout.trim() === "false";
+    });
+    const code = await docker(["inspect", "-f", "{{.State.ExitCode}}", id]);
+    const log = await docker(["logs", id]);
+    return { code: Number(code.stdout.trim()), stdout: log.stdout, stderr: log.stderr };
+  } finally {
+    if (id !== "") await docker(["rm", "-f", "-v", id]);
+  }
+}
+
 /** Where the s6 service smbctl listens in the container. */
 export const SMBCTL_SOCKET = "/run/sambadrome-smbctl/socket";
 
@@ -55,6 +84,11 @@ export class Stack {
     const project = `sambadrome-test-${randomUUID().slice(0, 8)}`;
     this.#args = ["compose", "-p", project, "-f", join(import.meta.dirname, file)];
     this.#env = { ...process.env, ...env };
+  }
+
+  /** Changes variables of the compose file. up() then creates the containers again. */
+  set(env: Record<string, string>): void {
+    Object.assign(this.#env, env);
   }
 
   compose(args: readonly string[], stdin?: string): Promise<Result> {

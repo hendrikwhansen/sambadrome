@@ -211,6 +211,14 @@ test("init-samba writes the LAN address where smbctl reads it", () => {
   assert.ok(read("rootfs/usr/local/bin/smbctl").includes(path));
 });
 
+test("init-samba writes the storages, and does not create /shares", () => {
+  const init = read("rootfs/etc/s6-overlay/scripts/init-samba");
+  assert.ok(init.includes("/run/sambadrome-storage/names"));
+  const mkdir = init.split("\n").find((line) => line.startsWith("mkdir -p "));
+  assert.ok(mkdir);
+  assert.doesNotMatch(mkdir, /\/shares/);
+});
+
 test("wsdd runs without root, and is not in the services that always start", () => {
   const run = read("rootfs/etc/s6-overlay/discovery/wsdd/run");
   assert.ok(run.startsWith("#!/bin/sh"));

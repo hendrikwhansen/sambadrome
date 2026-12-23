@@ -64,6 +64,11 @@ describe("the documented privileges", () => {
         await read("test/integration/compose.delete.yaml"),
         "samba",
       ],
+      [
+        "test/integration/compose.storage.yaml",
+        await read("test/integration/compose.storage.yaml"),
+        "samba",
+      ],
       ["README.md", composeIn(await read("README.md")), "sambadrome"],
       ["VISION.md", composeIn(await read("VISION.md")), "sambadrome"],
     ];

@@ -172,13 +172,14 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 
 ### At startup
 
-The service `smbctl` starts before `init-samba`, which needs it for steps 3 and 4.
+The service `smbctl` starts before `init-samba`, which needs it for steps 4 and 5.
 
 1. `init-samba` creates `shareowner` with `PUID`/`PGID` (default 1000) and the folders Samba needs, and sets the owner of `/data/config`.
 2. The settings are checked. With `LAN_IP`, the address must exist in the container. `init-samba` writes the checked address, the server name and Avahi's configuration to `/run/sambadrome-network`, where only root can change them.
-3. As `webui`, `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
-4. As `webui`, `smb.conf` is generated from `config.json` and installed with `smbctl apply`.
-5. `smbd` and `webui` start, and `wsdd` and `avahi-daemon` when `DISCOVERY` asks for them.
+3. The storages, the places where files may be stored, are found from the container's mounts: `/shares`, also when only something below it is mounted, and each folder mounted directly below `/storage`, whose name is the folder's. `init-samba` writes their names to `/run/sambadrome-storage/names`, where only root can change them. A name that cannot be used, or two storages that share files on the host, stops the container. With nothing mounted, the container starts without storage, and the log says why.
+4. As `webui`, `smbctl sync-users` recreates the Linux users from `config.json`. Samba passwords are already in `passdb.tdb` on a volume.
+5. As `webui`, `smb.conf` is generated from `config.json` and installed with `smbctl apply`.
+6. `smbd` and `webui` start, and `wsdd` and `avahi-daemon` when `DISCOVERY` asks for them.
 
 If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` or `LAN_IP` is invalid, the container stops with an error in its log.
 

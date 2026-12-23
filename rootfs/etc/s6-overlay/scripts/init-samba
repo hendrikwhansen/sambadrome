@@ -49,7 +49,7 @@ echo "shareowner:x:$PUID:$PGID:Sambadrome files:/nonexistent:/sbin/nologin" >>/e
 echo 'shareowner:!::0:::::' >>/etc/shadow
 
 # An empty folder mounted on /var/lib/samba lacks the folders that Alpine's package creates.
-mkdir -p /var/lib/samba/private /data/config /shares
+mkdir -p /var/lib/samba/private /data/config
 chmod 0755 /var/lib/samba
 chmod 0700 /var/lib/samba/private
 
@@ -111,5 +111,16 @@ END
   esac
   echo "sambadrome: SMB only listens on $address (interface $interface)"
 fi
+
+# The storages: where the folders of shares may be. Only root can write here, so a web process that
+# was taken over cannot make smbctl work anywhere else. The file is empty when nothing is mounted.
+rm -rf /run/sambadrome-storage
+install -d -m 0755 /run/sambadrome-storage
+storages="$(s6-setuidgid webui node /app/src/startup-storage.ts)" || exit 1
+for storage in $storages; do
+  case "$storage" in [!A-Za-z0-9]* | *[!A-Za-z0-9_-]*) fail "unexpected storage '$storage'" ;; esac
+  echo "$storage"
+done >/run/sambadrome-storage/names
+chmod 0644 /run/sambadrome-storage/names
 
 exec s6-setuidgid webui node /app/src/startup.ts
