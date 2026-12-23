@@ -6,6 +6,28 @@ Scope (current run): 11.* in tasks/, in support of the epic docs/epics/11-time-m
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
+## Summary (epic 11)
+
+All eight planned tasks of epic 11 are done and pushed to `main`, and version 0.7.0 is public. The orchestrator added 11.9, because the owner asked for the open low findings to be fixed before the release.
+
+- 11.1 Settings for Macs on every share: done, 9b2f975
+- 11.2 Time Machine shares in config.json and smb.conf: done, db2aef8
+- 11.3 Time Machine shares on the command line: done, 93c36f4
+- 11.4 Warn when the limit cannot do its job: done, 3f5b47f
+- 11.5 Time Machine shares in the web UI: done, 97fe26e
+- 11.6 Announce Time Machine shares: done, b653e2e
+- 11.7 Guide and documents: done, 5c84470
+- 11.9 Open low findings: done, c6f98ea
+- 11.8 Release v0.7.0: done, fa058a5 (the tag is on c6f98ea)
+
+Open items for the owner:
+
+- **Check with a real Mac:** nothing has been tried with one. The list is in the epic, and `ghcr.io/hendrikwhansen/sambadrome:0.7.0` can be used for it. A version from before 0.7 does not start as long as `config.json` has a Time Machine share.
+- **CLAUDE.md:** the text is in `tasks/11-overview.md` under "For the owner". The epic's item about the guide and the documents waits for it.
+- **Two changes within the same second (11.9 F1, open low):** Avahi only announces the first, so a share that is hidden or deleted that fast can still be announced by name, until a later change or a restart. `docs/security.md` does not say so.
+- **What runs as root was changed** in 11.1, 11.2, 11.6 and 11.9 (`smbctl`). The commit messages call it out.
+- **A local container was removed by accident (11.7):** `sambadrome` on the development machine, after a user `alice` was added to it. Its three named volumes are still there. See "Task 11.7".
+
 ## Summary (epic 08)
 
 Both tasks of epic 08 are done and pushed to `main`, and version 0.6.0 is public.
@@ -305,7 +327,7 @@ Open items for the owner:
 | 11.5 | done | 97fe26e | 1 |
 | 11.6 | done | b653e2e | 1 |
 | 11.7 | done | 5c84470 | 1 |
-| 11.8 | in progress | | |
+| 11.8 | done | fa058a5 | 1 |
 | 11.9 | done | c6f98ea | 1 |
 
 ## Orchestration
