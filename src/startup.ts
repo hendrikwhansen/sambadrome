@@ -14,7 +14,8 @@ async function main(): Promise<void> {
   const config = await store.loadOrCreate();
   for (const warning of await smbctl.syncUsers(config.users))
     console.warn(`sambadrome: ${warning}`);
-  await smbctl.apply(renderSmbConf(config, lanAddress));
+  for (const warning of await smbctl.apply(renderSmbConf(config, lanAddress)))
+    console.warn(`sambadrome: ${warning}`);
   for (const share of config.shares) {
     const folder = `/shares/${share.path}`;
     const missing = await stat(folder).then(

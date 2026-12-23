@@ -70,9 +70,8 @@ export async function addShare(
     const folder = await ctx.smbctl.shareMkdir(share.path);
     const next = structuredClone(config);
     next.shares.push(share);
-    await saveAndApply(ctx, config, next);
+    const notices = await saveAndApply(ctx, config, next);
     const owned = folder.uid === ctx.owner.uid && folder.gid === ctx.owner.gid;
-    const notices: Notice[] = [];
     if (!owned || !folder.usable) {
       const { path } = share;
       notices.push({ level: "warning", code: "folder-not-owned", path, folder, owner: ctx.owner });
@@ -113,19 +112,22 @@ export async function editShare(
     share.comment = comment ?? share.comment;
     share.browseable = input.browseable ?? share.browseable;
     share.readOnly = input.readOnly ?? share.readOnly;
-    await saveAndApply(ctx, config, next);
+    const applied = await saveAndApply(ctx, config, next);
     if (share.readOnly && !wasReadOnly) {
-      return disconnect("share", share.name, () => ctx.smbctl.shareDisconnect(share.name));
+      const failed = await disconnect("share", share.name, () =>
+        ctx.smbctl.shareDisconnect(share.name),
+      );
+      return [...applied, ...failed];
     }
     if (wasReadOnly && !share.readOnly && share.access.some((entry) => entry.level === "rw")) {
-      return [{ level: "note", code: "access-after-reconnect", share: share.name }];
+      return [...applied, { level: "note", code: "access-after-reconnect", share: share.name }];
     }
     // A Time Machine share is never read-only, so this does not hide one of the above.
     if (newLimit) {
       const note: Notice = { level: "note", code: "limit-after-reconnect", share: share.name };
-      return [note, ...(await spaceWarning(ctx, share))];
+      return [...applied, note, ...(await spaceWarning(ctx, share))];
     }
-    return [];
+    return applied;
   });
 }
 
@@ -139,8 +141,11 @@ export async function deleteShare(
     const { name } = getShare(config, input.name);
     const next = structuredClone(config);
     next.shares = next.shares.filter((share) => share.name !== name);
-    await saveAndApply(ctx, config, next);
-    return disconnect("share", name, () => ctx.smbctl.shareDisconnect(name));
+    const applied = await saveAndApply(ctx, config, next);
+    return [
+      ...applied,
+      ...(await disconnect("share", name, () => ctx.smbctl.shareDisconnect(name))),
+    ];
   });
 }
 
@@ -158,14 +163,17 @@ export async function grantAccess(
     const before = entry?.level;
     if (entry === undefined) share.access.push({ user: user.name, level });
     else entry.level = level;
-    await saveAndApply(ctx, config, next);
+    const applied = await saveAndApply(ctx, config, next);
     if (before === "rw" && level === "r") {
-      return disconnect("user", user.name, () => ctx.smbctl.userDisconnect(user.name));
+      const failed = await disconnect("user", user.name, () =>
+        ctx.smbctl.userDisconnect(user.name),
+      );
+      return [...applied, ...failed];
     }
     if (before === "r" && level === "rw" && !share.readOnly) {
-      return [{ level: "note", code: "access-after-reconnect", share: share.name }];
+      return [...applied, { level: "note", code: "access-after-reconnect", share: share.name }];
     }
-    return [];
+    return applied;
   });
 }
 
@@ -180,8 +188,9 @@ export async function revokeAccess(
     const user = getUser(next, input.user);
     const hadAccess = share.access.some((entry) => entry.user === user.name);
     share.access = share.access.filter((entry) => entry.user !== user.name);
-    await saveAndApply(ctx, config, next);
-    if (!hadAccess) return [];
-    return disconnect("user", user.name, () => ctx.smbctl.userDisconnect(user.name));
+    const applied = await saveAndApply(ctx, config, next);
+    if (!hadAccess) return applied;
+    const failed = await disconnect("user", user.name, () => ctx.smbctl.userDisconnect(user.name));
+    return [...applied, ...failed];
   });
 }

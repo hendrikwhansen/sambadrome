@@ -33,7 +33,7 @@ test("a changed configuration is saved before apply is called", async () => {
     ctx.smbctl.apply = async (text) => {
       order.push("apply");
       assert.deepEqual(await ctx.store.load(), next);
-      await run(text);
+      return run(text);
     };
     await saveAndApply(ctx, base, next);
     assert.deepEqual(order, ["save", "apply"]);

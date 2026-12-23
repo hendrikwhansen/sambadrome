@@ -69,7 +69,7 @@ Sambadrome is an SMB server first. Other protocols are only added when they serv
 |---|---|---|
 | SMB 2/3 | v1 | The core of the project. Works natively on Windows, macOS and Linux. |
 | WS-Discovery (`wsdd`) | v0.4, opt-in | NetBIOS is disabled, so Windows does not show the server under "Network" without it. |
-| mDNS/Bonjour (Avahi) | v0.4, opt-in | Lets macOS and Linux find the server. From v0.7 it also announces Time Machine shares by name, so that a Mac finds its backup disk. |
+| mDNS/Bonjour (Avahi) | v0.4, opt-in | Lets macOS and Linux find the server. It also announces Time Machine shares by name, so that a Mac finds its backup disk. |
 | SFTP | Maybe later | Secure and handy for Linux, macOS and scripts. Needs an extra port and its own password store, because Samba and SSH cannot share passwords. |
 | WebDAV | Maybe later | Works over HTTP and suits phones and apps without SMB. Most useful together with remote access, which is a non-goal in v1. |
 | NFS | Not planned | Needs the kernel NFS server and a privileged container, or the less common NFS-Ganesha. Breaks the least-privilege principle. |
@@ -87,7 +87,7 @@ Three environment variables control it:
 - `DISCOVERY`: `off` (default), `all`, `wsd` or `mdns`. The protocols can be chosen one by one, because many Linux hosts already run Avahi and two of them disturb each other. It needs `LAN_IP`.
 - `SERVER_NAME`: the name that is announced, 1–63 letters, digits and `-`, not starting or ending with `-`. Left out, the first part of the host name is used.
 
-The container stops at once, with an error in its log, when a value is invalid, when discovery is on without `LAN_IP`, or when `LAN_IP` is not on any interface in the container. The error mentions `network_mode: host`. If the address is not ready yet after a reboot, Docker's `restart: unless-stopped` tries again. Only SMB, the name and the LAN address are announced, never shares or users. (From v0.7, the names of Time Machine shares are announced too, see [epic 11](docs/epics/11-time-machine.md).)
+The container stops at once, with an error in its log, when a value is invalid, when discovery is on without `LAN_IP`, or when `LAN_IP` is not on any interface in the container. The error mentions `network_mode: host`. If the address is not ready yet after a reboot, Docker's `restart: unless-stopped` tries again. Only SMB, the name, the LAN address and, with mDNS, the names of the visible Time Machine shares are announced, never other shares or users.
 
 | Mode | Discovery | How ports are kept on the LAN |
 |---|---|---|
@@ -129,7 +129,7 @@ flowchart LR
   - `user-del <name>` – deletes the Samba password, closes the user's connections and deletes the Linux user.
   - `share-mkdir <path>` – creates the folder of a new share under `/shares`, owned by `shareowner`, or reports the owner and mode of one that exists. It never changes an existing folder.
   - `share-disconnect <name>` – closes all open connections to a share.
-  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that Sambadrome does not write itself and every folder outside `/shares`, demands the LAN address that `init-samba` has checked, if there is one, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place.
+  - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that Sambadrome does not write itself and every folder outside `/shares`, demands the LAN address that `init-samba` has checked, if there is one, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place. It then writes Avahi's file for the visible Time Machine shares, or removes it when there are none. A failure there is only a warning: the new `smb.conf` stays in force.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, removes the Linux users that are no longer in `config.json`, recreates the others, and enables or disables the Samba accounts. If only the case of a name has changed, the user may need a new password, and a warning says so.
   - `status` – first checks that `smbd` runs and answers `smbcontrol smbd ping`, and otherwise exits with code 4 and `smbd is not running`. Then it returns `smbstatus --json`.
 
@@ -344,7 +344,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 ├── .github/workflows/           # ci.yml, and release.yml for version tags
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # no shares; replaced at startup
-│   ├── etc/avahi/services/      # smb.service: the only service Avahi announces
+│   ├── etc/avahi/services/      # smb.service; smbctl apply adds timemachine.service
 │   ├── etc/s6-overlay/s6-rc.d/
 │   │   ├── init-samba/          # startup: sync-users + generate smb.conf
 │   │   ├── smbctl/              # runs smbctl as root for webui, over a Unix socket

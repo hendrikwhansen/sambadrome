@@ -39,23 +39,33 @@ export async function loadForChange(ctx: ServiceContext, { revision }: BasedOn):
   return config;
 }
 
+/** Notices are kept in the session cookie, which must stay small. */
+const MAX_WARNING = 300;
+
 /**
  * Saves and applies a new configuration and gives `next` its new revision. If that fails, the
  * previous one stays in force. An unchanged one is also applied, so that running an interrupted
- * command again repairs it.
+ * command again repairs it. Returns what smbctl warned about.
  */
 export async function saveAndApply(
   ctx: ServiceContext,
   previous: Config,
   next: Config,
-): Promise<void> {
-  const apply = () => ctx.smbctl.apply(renderSmbConf(next, ctx.lanAddress));
+): Promise<Notice[]> {
+  const apply = async (): Promise<Notice[]> => {
+    const warnings = await ctx.smbctl.apply(renderSmbConf(next, ctx.lanAddress));
+    return warnings.map((line) => ({
+      level: "warning",
+      code: "apply-warning",
+      text: line.slice("warning: ".length, "warning: ".length + MAX_WARNING),
+    }));
+  };
   if (isDeepStrictEqual(previous, next)) return apply();
   next.revision = previous.revision + 1;
   await ctx.store.save(next);
   // Not the old number: a page that was opened in between must not be taken for a newer one later.
   const restored = { ...previous, revision: next.revision + 1 };
-  await undoOnError(apply, () => ctx.store.save(restored));
+  return undoOnError(apply, () => ctx.store.save(restored));
 }
 
 /** Runs a step and, if it fails, undoes the steps before it and passes the error on. */

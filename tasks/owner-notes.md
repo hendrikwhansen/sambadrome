@@ -302,8 +302,8 @@ Open items for the owner:
 | 11.2 | done | db2aef8 | 1 |
 | 11.3 | done | 93c36f4 | 1 |
 | 11.4 | done | 3f5b47f | 1 |
-| 11.5 | in progress | | |
-| 11.6 | pending | | |
+| 11.5 | done | 97fe26e | 1 |
+| 11.6 | in progress | | |
 | 11.7 | pending | | |
 | 11.8 | pending | | |
 
@@ -877,6 +877,10 @@ Open items for the owner:
 - [note] Recorded, awaiting commit.
 
 ## Task 11.6
+
+[note] This extends `smbctl` (root): `apply` now also writes and removes `/etc/avahi/services/timemachine.service`. Call that out in the commit message.
+[open low] F1: when Avahi's file cannot be replaced, the old one stays, so a hidden or deleted Time Machine share can still be announced (rootfs/usr/local/bin/smbctl)
+[note] Recorded, awaiting commit.
 
 ## Task 11.7
 

@@ -330,3 +330,15 @@ test("exit code 3 gives a disconnect-failed notice and the change stays", async 
     assert.equal(config.users.find((user) => user.name === "alice")?.enabled, false);
   });
 });
+
+test("deleteUser returns what apply warned about first, not what the undo did", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.warn("apply", "warning: something failed\n");
+    ctx.fail("user-del", 3);
+    assert.deepEqual(await deleteUser(ctx, { name: "tv" }), [
+      { level: "warning", code: "apply-warning", text: "something failed" },
+      { level: "warning", code: "disconnect-failed", target: "user", name: "tv" },
+    ]);
+    assert.deepEqual((await ctx.store.load()).users, [alice]);
+  });
+});

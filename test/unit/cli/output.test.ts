@@ -147,4 +147,8 @@ test("the other notices have a text", () => {
     noticeText({ level: "warning", code: "other-files", share: "Mac" }),
     "the folder of 'Mac' already has other files than backups. They do not count towards the limit, so the share can use more space than the limit says",
   );
+  assert.equal(
+    noticeText({ level: "warning", code: "apply-warning", text: "something from smbctl" }),
+    "something from smbctl",
+  );
 });

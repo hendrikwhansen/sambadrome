@@ -18,6 +18,7 @@ MAX_CANDIDATE=1048576
 # The address smbd must stay on. Written by init-samba, and only root can change it. It does not
 # exist when LAN_IP is not set.
 LAN_ADDRESS=/run/sambadrome-network/lan-address
+TIME_MACHINE_SERVICE=/etc/avahi/services/timemachine.service
 
 fail() {
   echo "smbctl: $1" >&2
@@ -177,6 +178,58 @@ inside_shares() {
   esac
 }
 
+# The Time Machine shares in smb.conf that are not hidden, one name on each line.
+visible_time_machines() {
+  awk '
+    function end_share() { if (machine && !hidden) print name }
+    /^\[.*\]$/ { end_share(); name = substr($0, 2, length($0) - 2); machine = 0; hidden = 0 }
+    /^   browseable = (yes|no)$/ { hidden = ($3 == "no") }
+    /^   fruit:time machine = yes$/ { machine = 1 }
+    END { end_share() }
+  ' "$SMB_CONF"
+}
+
+# Avahi's file for these shares. 0x82 means a Time Machine disk over SMB.
+time_machine_service() {
+  cat <<'END'
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Written by smbctl apply. Changes made here are overwritten. -->
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_adisk._tcp</type>
+    <port>9</port>
+    <txt-record>sys=waMa=0,adVF=0x100</txt-record>
+END
+  # Names only have letters, digits, - and _, so nothing has to be escaped.
+  printf '%s\n' "$1" |
+    awk '{ printf "    <txt-record>dk%d=adVN=%s,adVF=0x82</txt-record>\n", NR - 1, $0 }'
+  printf '  </service>\n</service-group>\n'
+}
+
+# Tells Avahi which Time Machine shares to announce. Avahi reads the folder again by itself.
+announce() {
+  names="$(visible_time_machines)" || return 1
+  if [ -z "$names" ]; then
+    rm -f "$TIME_MACHINE_SERVICE"
+    return
+  fi
+  # Avahi only reads names that end in .service.
+  new="$(mktemp "$TIME_MACHINE_SERVICE.XXXXXX")" || return 1
+  if ! { time_machine_service "$names" >"$new" && chmod 0644 "$new"; }; then
+    rm -f "$new"
+    return 1
+  fi
+  # An unchanged file is left alone, so that Avahi does not announce the shares again.
+  if cmp -s "$new" "$TIME_MACHINE_SERVICE"; then
+    rm -f "$new"
+  elif ! mv "$new" "$TIME_MACHINE_SERVICE"; then
+    rm -f "$new"
+    return 1
+  fi
+}
+
 reload_smbd() {
   smbd_running || return 0
   smbcontrol smbd reload-config >/dev/null 2>&1 || return 1
@@ -205,6 +258,9 @@ apply() {
     mv "$tmp.old" "$SMB_CONF"
     fail "smbd did not reload its configuration"
   fi
+  # smb.conf is in force now, so a failure here is only a warning.
+  reason="$(announce 2>&1)" ||
+    warn "the Time Machine shares could not be announced with mDNS, so a Mac may not find them by itself: $(printf '%s' "$reason" | tr '\n' ' ')"
 }
 
 # --- users ----------------------------------------------------------------

@@ -31,6 +31,13 @@ test("apply runs smbctl through the s6 service with the text on stdin", async ()
   ]);
 });
 
+test("apply returns only the lines of stderr that are warnings", async () => {
+  const { run } = fake("warning: one\nnoise\n\nwarning: two\nsmbctl: warning: no\n");
+  assert.deepEqual(await new Smbctl(run).apply(""), ["warning: one", "warning: two"]);
+  assert.deepEqual(await new Smbctl(fake("noise\n").run).apply(""), []);
+  assert.deepEqual(await new Smbctl(fake().run).apply(""), []);
+});
+
 test("syncUsers sends one line per user and returns the warnings", async () => {
   const { run, calls } = fake("warning: one\n\nwarning: two\n");
   const users = [

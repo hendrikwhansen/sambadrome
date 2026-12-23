@@ -192,6 +192,38 @@ describe("smbctl apply", () => {
     assert.match(result.stderr, /^smbctl: the folder \/shares does not exist$/m);
   });
 
+  it("writes Avahi's file for the visible Time Machine shares, also with discovery off", async () => {
+    const folder = "/etc/avahi/services";
+    const file = `${folder}/timemachine.service`;
+    const machine = (name: string, browseable: boolean) => ({
+      name,
+      path: name,
+      comment: "",
+      browseable,
+      readOnly: false,
+      access: [],
+      timeMachineGB: 500,
+    });
+    const candidate = renderSmbConf({
+      ...emptyConfig(),
+      shares: [machine("Secret", false), machine("Mac", true)],
+    });
+    const result = await stack.smbctl(candidate, "apply");
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    const stat = await stack.samba("stat", "-c", "%a %U", file);
+    assert.equal(stat.stdout.trim(), "644 root", stat.stderr);
+    const written = (await stack.samba("cat", file)).stdout;
+    assert.deepEqual(written.match(/dk\d+=adVN=[^,]*/g), ["dk0=adVN=Mac"]);
+    assert.doesNotMatch(written, /Secret/);
+
+    const refused = await stack.smbctl(candidate.replace("[Mac]", "[No Mac]"), "apply");
+    assert.equal(refused.code, 2, refused.stderr);
+    assert.equal((await stack.samba("cat", file)).stdout, written);
+    const list = (await stack.samba("ls", "-A", folder)).stdout.split("\n").filter(Boolean);
+    assert.deepEqual(list.sort(), ["smb.service", "timemachine.service"]);
+  });
+
   it("leaves no temporary files in /etc/samba", async () => {
     const result = await stack.samba("ls", "/etc/samba");
     assert.deepEqual(result.stdout.split("\n").filter(Boolean).sort(), ["smb.conf"]);

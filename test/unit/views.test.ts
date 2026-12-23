@@ -179,6 +179,7 @@ describe("messages", () => {
         notice,
         { level: "warning", code: "limit-over-space", share, limitGB, roomGB: limitGB - 1 },
         { level: "warning", code: "other-files", share },
+        { level: "warning", code: "apply-warning", text: "w".repeat(300) },
       );
       // Browsers drop a larger cookie, and the administrator would be logged out.
       const { length } = browser.cookie;

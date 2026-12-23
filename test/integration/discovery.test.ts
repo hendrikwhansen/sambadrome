@@ -21,6 +21,14 @@ const WSDD = "^python3 /usr/bin/wsdd";
 const AVAHI = "^avahi-daemon: running";
 const SMBD = "^smbd --foreground";
 
+const SERVICE = "/etc/avahi/services/timemachine.service";
+
+/** Runs the sambadrome command in the container and expects it to succeed. */
+async function sambadrome(stack: LanStack, ...args: string[]): Promise<void> {
+  const result = await stack.samba("sambadrome", ...args);
+  assert.equal(result.code, 0, result.stderr);
+}
+
 describe("DISCOVERY=wsd", () => {
   const stack = new LanStack({ TEST_DISCOVERY: "wsd", TEST_SERVER_NAME: "Test-NAS" });
   const found = () => stack.probe("neighbour", "wsd");
@@ -73,6 +81,11 @@ describe("DISCOVERY=wsd", () => {
     await stack.restart();
     await waitFor("wsdd", async () => (await found()).length > 0);
     assert.deepEqual(await found(), expected);
+  });
+
+  it("does not announce a Time Machine share with mDNS", async () => {
+    await sambadrome(stack, "share", "add", "Mac", "--time-machine", "500");
+    assert.deepEqual(await stack.probe("neighbour", "browse", "_adisk._tcp.local"), []);
   });
 });
 
@@ -137,6 +150,121 @@ describe("DISCOVERY=all", () => {
     });
     await waitFor("avahi to answer", async () => (await browse()).length > 0);
     assert.deepEqual(await browse(), expected());
+  });
+
+  describe("Time Machine shares", () => {
+    const adisk = () => stack.probe("neighbour", "browse", "_adisk._tcp.local");
+    const disks = async () => (await adisk()).filter((line) => line.includes(" TXT dk"));
+    const disk = (number: number, name: string) =>
+      `Test-NAS._adisk._tcp.local TXT dk${number}=adVN=${name},adVF=0x82`;
+    const both = [disk(0, "Mac"), disk(1, "Mac2")];
+
+    /** Waits until exactly these disks are announced, and SMB still is. */
+    async function announced(expectedDisks: string[]): Promise<void> {
+      const wanted = JSON.stringify(expectedDisks);
+      await waitFor(wanted, async () => JSON.stringify(await disks()) === wanted);
+      await waitFor("SMB", async () => (await browse()).length > 0);
+      assert.deepEqual(await browse(), expected());
+    }
+
+    /** The lines with a disk in the file, which is written when a command returns. */
+    async function inFile(): Promise<string[]> {
+      const result = await stack.samba("cat", SERVICE);
+      assert.equal(result.code, 0, result.stderr);
+      return result.stdout.split("\n").filter((line) => line.includes(">dk"));
+    }
+
+    const exists = async () => (await stack.samba("test", "-e", SERVICE)).code === 0;
+
+    it("announces nothing for an ordinary share", async () => {
+      const added = await stack.sambaInput(
+        "a-long-password\n",
+        "sambadrome",
+        "user",
+        "add",
+        "alice",
+      );
+      assert.equal(added.code, 0, added.stderr);
+      await sambadrome(stack, "share", "add", "Plain");
+      await sambadrome(stack, "access", "grant", "Plain", "alice", "rw");
+      assert.equal(await exists(), false);
+      assert.deepEqual(await adisk(), []);
+      await announced([]);
+    });
+
+    it("announces a new Time Machine share, and no other share or user", async () => {
+      await sambadrome(stack, "share", "add", "Mac", "--time-machine", "500");
+      await announced([disk(0, "Mac")]);
+      const answer = await adisk();
+      for (const line of [
+        "Test-NAS._adisk._tcp.local SRV 9 Test-NAS.local",
+        "Test-NAS._adisk._tcp.local TXT sys=waMa=0,adVF=0x100",
+      ]) {
+        assert.ok(answer.includes(line), `${line} in ${answer}`);
+      }
+      assert.doesNotMatch(answer.join("\n"), /Plain|alice/);
+    });
+
+    it("leaves out a hidden share until it is shown", async () => {
+      await sambadrome(stack, "share", "add", "Mac2", "--time-machine", "100", "--hidden");
+      const lines = await inFile();
+      assert.equal(lines.length, 1);
+      assert.match(lines[0] ?? "", />dk0=adVN=Mac,/);
+      assert.doesNotMatch((await stack.samba("cat", SERVICE)).stdout, /Mac2/);
+      await announced([disk(0, "Mac")]);
+
+      await sambadrome(stack, "share", "edit", "Mac2", "--visible");
+      await announced(both);
+
+      await sambadrome(stack, "share", "edit", "Mac2", "--hidden");
+      await announced([disk(0, "Mac")]);
+    });
+
+    it("leaves the file alone when only a limit changes", async () => {
+      const state = async () => (await stack.samba("stat", "-c", "%i %y %z", SERVICE)).stdout;
+      const before = await state();
+      assert.notEqual(before, "");
+      await sambadrome(stack, "share", "edit", "Mac", "--time-machine", "600");
+      assert.equal(await state(), before);
+    });
+
+    it("announces them after a restart, to the LAN only", async () => {
+      await stack.restart();
+      await announced([disk(0, "Mac")]);
+      assert.deepEqual(await stack.probe("stranger", "browse", "_adisk._tcp.local"), []);
+    });
+
+    it("announces nothing when they are deleted", async () => {
+      await sambadrome(stack, "share", "del", "Mac2");
+      await sambadrome(stack, "share", "del", "Mac");
+      assert.equal(await exists(), false);
+      await waitFor("no disks", async () => (await adisk()).length === 0);
+      await announced([]);
+    });
+
+    it("warns when the file cannot be written, and makes the change", async () => {
+      const folder = "/etc/avahi/services";
+      const warning = /warning: the Time Machine shares could not be announced with mDNS/;
+      assert.equal((await stack.samba("mv", folder, `${folder}.away`)).code, 0);
+      try {
+        const added = await stack.samba(
+          "sambadrome",
+          "share",
+          "add",
+          "Mac3",
+          "--time-machine",
+          "100",
+        );
+        assert.equal(added.code, 0, added.stderr);
+        assert.match(added.stderr, warning);
+        assert.match((await stack.samba("cat", "/etc/samba/smb.conf")).stdout, /^\[Mac3\]$/m);
+
+        await stack.restart();
+        assert.match(await stack.logs(), new RegExp(`sambadrome: ${warning.source}`));
+      } finally {
+        await stack.samba("mv", `${folder}.away`, folder);
+      }
+    });
   });
 });
 

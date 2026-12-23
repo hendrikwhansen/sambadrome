@@ -67,6 +67,7 @@ async function wsDiscovery(): Promise<string[]> {
 const PTR = 12;
 const SRV = 33;
 const A = 1;
+const TXT = 16;
 
 /** Reads the name at an offset in a DNS message. Returns it with the offset after it. */
 function readName(message: Buffer, start: number): [string, number] {
@@ -86,7 +87,7 @@ function readName(message: Buffer, start: number): [string, number] {
   }
 }
 
-/** The PTR, SRV and A records of an answer, such as "nas.local A 192.168.1.10". */
+/** The PTR, SRV, A and TXT records of an answer, such as "nas.local A 192.168.1.10". */
 function records(message: Buffer): string[] {
   let at = 12;
   for (let i = 0; i < message.readUInt16BE(4); i++) at = readName(message, at)[1] + 4;
@@ -103,6 +104,13 @@ function records(message: Buffer): string[] {
       found.push(`${name} SRV ${port} ${readName(message, data + 6)[0]}`);
     }
     if (type === A) found.push(`${name} A ${message.subarray(data, data + 4).join(".")}`);
+    if (type === TXT) {
+      // One line for each text of the record.
+      for (let start = data; start < at; start += message.readUInt8(start) + 1) {
+        const text = message.toString("utf8", start + 1, start + 1 + message.readUInt8(start));
+        if (text !== "") found.push(`${name} TXT ${text}`);
+      }
+    }
   }
   return found;
 }

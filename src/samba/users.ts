@@ -106,7 +106,7 @@ export async function deleteUser(
     for (const share of next.shares) {
       share.access = share.access.filter((entry) => entry.user !== name);
     }
-    await saveAndApply(ctx, config, next);
+    const applied = await saveAndApply(ctx, config, next);
     let disconnected: boolean;
     try {
       disconnected = await undoOnError(
@@ -128,6 +128,6 @@ export async function deleteUser(
         { cause: error },
       );
     }
-    return disconnect("user", name, async () => disconnected);
+    return [...applied, ...(await disconnect("user", name, async () => disconnected))];
   });
 }

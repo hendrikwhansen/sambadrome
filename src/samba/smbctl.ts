@@ -67,9 +67,10 @@ export class Smbctl {
     this.#run = run;
   }
 
-  /** Installs a new smb.conf and reloads smbd. */
-  async apply(smbConf: string): Promise<void> {
-    await this.#smbctl(["apply"], smbConf);
+  /** Installs a new smb.conf and reloads smbd. Returns the lines that start with "warning: ". */
+  async apply(smbConf: string): Promise<string[]> {
+    const { stderr } = await this.#smbctl(["apply"], smbConf);
+    return stderr.split("\n").filter((line) => line.startsWith("warning: "));
   }
 
   /** Recreates the Linux users. Returns warnings. */

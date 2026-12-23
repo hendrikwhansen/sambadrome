@@ -25,6 +25,8 @@ export interface TestContext extends ServiceContext {
   succeed(command: string): void;
   /** Sets what a command writes to stdout. */
   output(command: string, stdout: string): void;
+  /** Sets what a command writes to stderr when it succeeds. */
+  warn(command: string, stderr: string): void;
   cleanup(): Promise<void>;
 }
 
@@ -41,12 +43,13 @@ export async function context(initial: Config = emptyConfig()): Promise<TestCont
   const calls: Call[] = [];
   const failures = new Map<string, { exitCode: number; message: string }>();
   const outputs = new Map<string, string>();
+  const errors = new Map<string, string>();
   const run: RunCommand = async (_file, args, stdin) => {
     const command = args[2] ?? "";
     calls.push({ command, args: args.slice(2), stdin });
     const failure = failures.get(command);
     if (failure !== undefined) throw new SmbctlError(failure.message, failure.exitCode);
-    return { stdout: outputs.get(command) ?? "", stderr: "" };
+    return { stdout: outputs.get(command) ?? "", stderr: errors.get(command) ?? "" };
   };
   return {
     store,
@@ -67,6 +70,9 @@ export async function context(initial: Config = emptyConfig()): Promise<TestCont
     },
     output: (command, stdout) => {
       outputs.set(command, stdout);
+    },
+    warn: (command, stderr) => {
+      errors.set(command, stderr);
     },
     cleanup: () => rm(dir, { recursive: true, force: true }),
   };

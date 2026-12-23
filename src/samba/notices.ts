@@ -23,6 +23,7 @@ export type Notice =
   | { level: "note"; code: "limit-after-reconnect"; share: string }
   | { level: "warning"; code: "limit-over-space"; share: string; limitGB: number; roomGB: number }
   | { level: "warning"; code: "other-files"; share: string }
+  | { level: "warning"; code: "apply-warning"; text: string }
   | { level: "warning"; code: "audit-failed"; reason: string };
 
 /** A text without a full stop, and perhaps a command that the administrator can run on the host. */
@@ -85,6 +86,8 @@ export function describeNotice(notice: Notice): NoticeText {
       return {
         text: `the folder of '${notice.share}' already has other files than backups. They do not count towards the limit, so the share can use more space than the limit says`,
       };
+    case "apply-warning":
+      return { text: notice.text };
     case "audit-failed":
       return { text: `the audit log could not be written: ${notice.reason}` };
   }

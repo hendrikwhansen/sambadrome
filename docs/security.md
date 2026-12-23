@@ -20,9 +20,9 @@ Sambadrome is made for a trusted LAN, never for the internet.
 | Port | What | What it tells |
 |---|---|---|
 | UDP 3702 and TCP 5357 | WS-Discovery (`wsd`, `all`) | That there is a server, its name and its LAN address. |
-| UDP 5353 | mDNS (`mdns`, `all`) | That the server has SMB, its name and its LAN address. Avahi's socket for this port is on every address of the host, but it only sends and answers on the LAN interface. |
+| UDP 5353 | mDNS (`mdns`, `all`) | That the server has SMB, its name and its LAN address, and the names of the visible Time Machine shares. Avahi's socket for this port is on every address of the host, but it only sends and answers on the LAN interface. |
 
-`wsdd` also uses one random UDP port on the LAN address. No shares or users are announced, and SMB does not list them without a login. Discovery needs host networking: see [What host networking means](../README.md#what-host-networking-means).
+`wsdd` also uses one random UDP port on the LAN address. Other shares, hidden shares and users are not announced, and SMB does not list shares or users without a login. Discovery needs host networking: see [What host networking means](../README.md#what-host-networking-means).
 
 **What stops it:** there is no guest access to any share, and without a valid user name and password SMB gives no user names, no list of shares and no account details, also not about a hidden share whose name is known (`restrict anonymous = 2`). SMB is at least version 2.1, a new installation can only be claimed with the setup token from the container's log, and wrong passwords in the web UI are limited (10 in 15 minutes from one address, 100 in total).
 
@@ -90,7 +90,7 @@ A `compose.yaml` without `cap_drop`, `cap_add` and `security_opt` still works, b
 
 ## Read-only root file system
 
-It is not supported in v1.0, because the container writes under `/etc` while it runs: `init-samba` writes `/etc/passwd`, `/etc/group`, `/etc/shadow` and `/etc/avahi/hosts`, `stage2-hook` writes under `/etc/s6-overlay`, and `smbctl` writes `/etc/samba/smb.conf` and adds and removes accounts. All shares, users and settings are on volumes, which are writable in any case.
+It is not supported in v1.0, because the container writes under `/etc` while it runs: `init-samba` writes `/etc/passwd`, `/etc/group`, `/etc/shadow` and `/etc/avahi/hosts`, `stage2-hook` writes under `/etc/s6-overlay`, and `smbctl` writes `/etc/samba/smb.conf`, writes and removes `/etc/avahi/services/timemachine.service`, and adds and removes accounts. All shares, users and settings are on volumes, which are writable in any case.
 
 ## How it is checked
 
@@ -104,7 +104,7 @@ The web UI and the command line run as the user `webui`, without root. s6-overla
 
 | Script or service | What it does | Who can start it |
 |---|---|---|
-| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders under `/shares`, disconnects clients and reads Samba's status. | `webui`, through the service `smbctl`. Root in the container. |
+| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders under `/shares`, disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
 | Service `smbctl` | Listens on a Unix socket and starts `smbctl` as root for the user ID 64000. It starts no other program. | The container, at start. |
 | `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. | The container, at start. |
 | `stage2-hook` | Adds the discovery services that `DISCOVERY` asks for. | The container, at start. |

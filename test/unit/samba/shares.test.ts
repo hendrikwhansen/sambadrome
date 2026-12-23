@@ -670,3 +670,59 @@ test("exit code 3 from a disconnect gives disconnect-failed and the change stays
     ]);
   });
 });
+
+const applyWarning = (text: string) => ({ level: "warning", code: "apply-warning", text });
+const failedDisconnect = (target: "user" | "share", name: string) => ({
+  level: "warning",
+  code: "disconnect-failed",
+  target,
+  name,
+});
+
+test("every change to a share returns what apply warned about first", async () => {
+  const warned = applyWarning("something failed");
+  const run = async (config: Config, change: (ctx: TestContext) => Promise<unknown>) => {
+    let notices: unknown;
+    await withContext(config, async (ctx) => {
+      ctx.warn("apply", "warning: something failed\n");
+      ctx.fail("share-disconnect", 3);
+      ctx.fail("user-disconnect", 3);
+      notices = await change(ctx);
+      assert.ok(ctx.commands().includes("apply"));
+      assert.notDeepEqual(await ctx.store.load(), config);
+    });
+    return notices;
+  };
+
+  assert.deepEqual(await run(initial, (ctx) => addShare(ctx, { name: "Photos" })), [warned]);
+  assert.deepEqual(await run(initial, (ctx) => editShare(ctx, { name: "Data", comment: "new" })), [
+    warned,
+  ]);
+  assert.deepEqual(await run(initial, (ctx) => editShare(ctx, { name: "Data", readOnly: true })), [
+    warned,
+    failedDisconnect("share", "Data"),
+  ]);
+  assert.deepEqual(
+    await run(withMac, (ctx) => editShare(ctx, { name: "Mac", timeMachineGB: "600" })),
+    [warned, { level: "note", code: "limit-after-reconnect", share: "Mac" }],
+  );
+  assert.deepEqual(await run(initial, (ctx) => deleteShare(ctx, { name: "Data" })), [
+    warned,
+    failedDisconnect("share", "Data"),
+  ]);
+  assert.deepEqual(
+    await run(initial, (ctx) => grantAccess(ctx, { share: "Data", user: "alice", level: "r" })),
+    [warned, failedDisconnect("user", "alice")],
+  );
+  assert.deepEqual(await run(initial, (ctx) => revokeAccess(ctx, { share: "Data", user: "tv" })), [
+    warned,
+    failedDisconnect("user", "tv"),
+  ]);
+});
+
+test("a long warning from apply is cut to 300 characters", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.warn("apply", `warning: ${"x".repeat(1000)}\n`);
+    assert.deepEqual(await addShare(ctx, { name: "Photos" }), [applyWarning("x".repeat(300))]);
+  });
+});

@@ -235,7 +235,7 @@ The web UI is then only reachable from the host itself and its containers, and n
 
 ## Network discovery
 
-Discovery lets clients find the server without typing its address: Windows shows it under "Network" (WS-Discovery, with `wsdd`), and macOS and Linux show it too (mDNS/Bonjour, with Avahi). Only SMB, the name and the LAN address are announced, never shares or users. It is off by default, because it needs host networking, and that needs a Linux host. Docker Desktop does not work: its host network is a virtual machine where the computer's LAN address does not exist, so the container stops.
+Discovery lets clients find the server without typing its address: Windows shows it under "Network" (WS-Discovery, with `wsdd`), and macOS and Linux show it too (mDNS/Bonjour, with Avahi). Only SMB, the name, the LAN address and the names of the visible Time Machine shares are announced, never other shares or users. It is off by default, because it needs host networking, and that needs a Linux host. Docker Desktop does not work: its host network is a virtual machine where the computer's LAN address does not exist, so the container stops.
 
 To turn it on, use `compose.discovery.example.yaml` instead of `compose.example.yaml` (the volumes are the same), set `LAN_IP` in `.env` and run `docker compose up -d`. The dashboard and the container's log say under which name the server is announced.
 

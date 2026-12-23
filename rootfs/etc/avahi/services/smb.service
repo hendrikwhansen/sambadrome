@@ -1,6 +1,7 @@
 <?xml version="1.0" standalone="no"?>
 <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
-<!-- The only thing Sambadrome announces: that this server has SMB. Never the names of shares. -->
+<!-- Announces that this server has SMB. smbctl apply writes timemachine.service next to this file
+     for the visible Time Machine shares. The names of other shares are never announced. -->
 <service-group>
   <name replace-wildcards="yes">%h</name>
   <service>
