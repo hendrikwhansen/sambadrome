@@ -8,7 +8,7 @@ Branch: main
 
 ## Summary (epic 11)
 
-All eight planned tasks of epic 11 are done and pushed to `main`, and version 0.7.0 is public. The orchestrator added 11.9, because the owner asked for the open low findings to be fixed before the release.
+All eight planned tasks of epic 11 are done and pushed to `main`, and versions 0.7.0 and 0.7.1 are public. The orchestrator added 11.9 and 11.10, because the owner asked for the open low findings to be fixed: 11.9 before v0.7.0, and 11.10 after it, released as v0.7.1.
 
 - 11.1 Settings for Macs on every share: done, 9b2f975
 - 11.2 Time Machine shares in config.json and smb.conf: done, db2aef8
@@ -19,13 +19,15 @@ All eight planned tasks of epic 11 are done and pushed to `main`, and version 0.
 - 11.7 Guide and documents: done, 5c84470
 - 11.9 Open low findings: done, c6f98ea
 - 11.8 Release v0.7.0: done, fa058a5 (the tag is on c6f98ea)
+- 11.10 Announce two changes within the same second: done, d69d17a (released as v0.7.1)
 
 Open items for the owner:
 
-- **Check with a real Mac:** nothing has been tried with one. The list is in the epic, and `ghcr.io/hendrikwhansen/sambadrome:0.7.0` can be used for it. A version from before 0.7 does not start as long as `config.json` has a Time Machine share.
+- **Open low findings of 11.10:** F1 (a missing test), F2 (an outdated comment in a test) and F3 (after many changes in a short time Avahi holds back the announcement; no change to the code is needed). See "Task 11.10".
+- **Check with a real Mac:** nothing has been tried with one. The list is in the epic, and `ghcr.io/hendrikwhansen/sambadrome:0.7.1` can be used for it. A version from before 0.7 does not start as long as `config.json` has a Time Machine share.
 - **CLAUDE.md:** the text is in `tasks/11-overview.md` under "For the owner". The epic's item about the guide and the documents waits for it.
-- **Two changes within the same second (11.9 F1):** closed in 11.10, after v0.7.0. The fix is in `edge` and in the next version; v0.7.0 does not have it. See "Task 11.10" for what remains when the file is removed and made again.
-- **What runs as root was changed** in 11.1, 11.2, 11.6 and 11.9 (`smbctl`). The commit messages call it out.
+- **Two changes within the same second (11.9 F1):** closed in 11.10, after v0.7.0. The fix is in v0.7.1; v0.7.0 does not have it. See "Task 11.10" for what remains when the file is removed and made again.
+- **What runs as root was changed** in 11.1, 11.2, 11.6, 11.9 and 11.10 (`smbctl`). The commit messages call it out.
 - **A local container was removed by accident (11.7):** `sambadrome` on the development machine, after a user `alice` was added to it. Its three named volumes are still there. See "Task 11.7".
 
 ## Summary (epic 08)
@@ -329,7 +331,7 @@ Open items for the owner:
 | 11.7 | done | 5c84470 | 1 |
 | 11.8 | done | fa058a5 | 1 |
 | 11.9 | done | c6f98ea | 1 |
-| 11.10 | in progress | | |
+| 11.10 | done | d69d17a | 1 |
 
 ## Orchestration
 
@@ -943,3 +945,4 @@ Open items for the owner:
 [open low] F2: the comment in `addBoth` still says that Avahi would miss a change within the same second, which is no longer true (test/integration/discovery.test.ts)
 [open low] F3: after many changes in a short time Avahi holds back the announcement, and no Time Machine share is announced until then: 14 changes in about 1 second took 12 seconds, and 20 more in about 2 seconds took 130 seconds. No old name is shown, and no change to the code is needed (tasks/owner-notes.md)
 [note] Recorded, awaiting commit.
+[note] The owner asked in chat for v0.7.1. The orchestrator pushed the tag on d69d17a048cc247c6f3432eec88f7ba0dacff36f after CI had passed (https://github.com/hendrikwhansen/sambadrome/actions/runs/51352198222). The release run https://github.com/hendrikwhansen/sambadrome/actions/runs/51354254464 succeeded: `0.7.1` has digest sha256:06ce3776d47b5437bc81f5ada8dd576d2f124472900e4f3f4f43da47c33827c7 (the same as `sha-d69d17a`), was pulled with an empty `DOCKER_CONFIG`, and passed the smoke test on linux/amd64 and linux/arm64. The README now names 0.7.1.
