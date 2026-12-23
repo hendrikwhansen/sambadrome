@@ -61,7 +61,7 @@ test("a LAN address adds two lines last in [global] and nothing else", () => {
   const config = configWith(share({ name: "Data", access: [{ user: "alice", level: "rw" }] }));
   const plain = renderSmbConf(config);
   const bound = renderSmbConf(config, "192.168.1.10");
-  const lastGlobalLine = "   directory mask = 0775\n";
+  const lastGlobalLine = "   fruit:veto_appledouble = no\n";
   assert.equal(
     bound,
     plain.replace(

@@ -240,6 +240,10 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
    force group = shareowner
    create mask = 0664
    directory mask = 0775
+   vfs objects = fruit streams_xattr
+   fruit:metadata = stream
+   fruit:nfs_aces = no
+   fruit:veto_appledouble = no
 
 [Data]
    path = /shares/data
@@ -250,7 +254,8 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
    write list = alice
 ```
 
-- With a LAN address, `[global]` also ends with `interfaces = <LAN address>` and `bind interfaces only = yes`, so `smbd` only listens there.
+- With a LAN address, `interfaces = <LAN address>` and `bind interfaces only = yes` come after these lines in `[global]`, so `smbd` only listens there.
+- The last four lines of `[global]` are for Macs (`vfs_fruit`), and they are there for every share, also without a Time Machine share: a Mac negotiates them on the first share it opens, for all of them, and they decide how a file's extra information is stored. Clients can store such information with a file (named streams, for example a Mac's tags or where a file was downloaded from), and it is kept in extended attributes. `fruit:veto_appledouble = no` keeps the `._` files that a Mac makes on other servers visible and usable.
 - `force user`/`force group` point to an internal user `shareowner` with `PUID`/`PGID` from the environment. That is why all files on the host are owned by the same user.
 - Access is controlled with `valid users` (everyone with access) and `write list` (those with `rw`). If a share is `readOnly`, `write list` is left out. A share without any access gets `valid users = shareowner`, which denies everyone: an empty list would let every user in, and `shareowner` has no SMB password.
 

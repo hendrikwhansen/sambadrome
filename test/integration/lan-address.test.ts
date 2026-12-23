@@ -19,7 +19,7 @@ async function assertBound(): Promise<void> {
   const conf = await stack.samba("cat", "/etc/samba/smb.conf");
   assert.ok(
     conf.stdout.includes(
-      `   directory mask = 0775\n   interfaces = ${stack.address}\n   bind interfaces only = yes\n`,
+      `   fruit:veto_appledouble = no\n   interfaces = ${stack.address}\n   bind interfaces only = yes\n`,
     ),
     conf.stdout,
   );

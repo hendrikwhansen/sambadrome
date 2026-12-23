@@ -43,6 +43,7 @@ Sambadrome is made for a trusted LAN, never for the internet.
 - Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas.
 - Two shares may use the same folder, or one inside the other. Access to one then also reaches those files.
 - They see the names of the other users and of the visible shares, and account details such as when a password was last set. They also see the name, comment and folder of a hidden share whose name they guess. A hidden share is not protected by being hidden, only by its list of users.
+- Users who can write can also store extra information with a file that a list of files does not show (named streams, kept in extended attributes).
 
 ### Someone who takes over the web process
 
@@ -133,6 +134,10 @@ This is accepted: it could give itself access to every share anyway, it must wri
 **It can block the web UI and the command line.** Only 40 calls to `smbctl` can run at the same time, and a call can be kept waiting or be given a very long list of users. That blocks the web UI and the command line, or uses much memory. Samba keeps running, and Docker can limit the memory of the container.
 
 **It decides what the health check reads.** The health check runs as root and asks the web UI for a file. A web process that has been taken over can answer with anything, also a redirect to another address, which the check follows. Nothing of the answer is kept or run. This is accepted: the web process can make such requests itself, and only a fault in the program that reads the answer (BusyBox `wget`) would give it more.
+
+### Samba's module for Macs is used for every client
+
+Samba's modules `vfs_fruit` and `vfs_streams_xattr` handle the files of all shares, also when no Mac uses the server. It is more code that reads what SMB users send, and `vfs_fruit` had a serious fault in the past (CVE-2021-44142, fixed in Samba 4.15.5 and later). This is accepted: the settings must be the same for all shares, and turning them on and off with the first and last Time Machine share could make a Mac lose sight of information it has stored. Fixes come with a new image.
 
 ### A link that is put into a share folder on the host
 

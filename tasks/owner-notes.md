@@ -2,8 +2,8 @@
 
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
-Scope (current run): 08.* in tasks/, in support of the epic docs/epics/08-publish-image.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
+Scope (current run): 11.* in tasks/, in support of the epic docs/epics/11-time-machine.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
 ## Summary (epic 08)
@@ -298,6 +298,14 @@ Open items for the owner:
 | 07.12 | done | ffeddb8 | 1 |
 | 08.1 | done | 7ac16d1 | 1 |
 | 08.2 | done | 8b59707 | 1 |
+| 11.1 | in progress | | |
+| 11.2 | pending | | |
+| 11.3 | pending | | |
+| 11.4 | pending | | |
+| 11.5 | pending | | |
+| 11.6 | pending | | |
+| 11.7 | pending | | |
+| 11.8 | pending | | |
 
 ## Orchestration
 
@@ -329,6 +337,8 @@ Open items for the owner:
 - [note] Epic 07 run: the first push also pushes 54b0f7f (the plan for epic 07), which was not on origin before the run.
 - [note] Task 07.1 left a stopped test container, `sd-071-check`, after a safety check refused one of the worker's commands. It is left for the owner to remove: `docker rm sd-071-check`.
 - [note] CI passed for every push from 07.1 to 07.7. It failed for 07.8 (run 51107470959, commit 1a42eda): the first Grype scan found three high vulnerabilities with a fix in busybox, busybox-binsh and ssl_client 1.38.0-r9 (CVE-2026-124747, CVE-2026-38755, CVE-2026-38753; all fixed in 1.38.0-r13). The image was not built or published, so `edge` is still the image from 07.7. The orchestrator wrote the fix up as task 07.10.
+
+- [note] Epic 11 run: the first push also pushes ceded07 (the plan for epic 11), which was not on origin before the run.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -837,3 +847,23 @@ Open items for the owner:
 [note] Released v0.6.0 from commit 7ac16d1a945cbc237f6301430265de02e635b31e, digest sha256:aace9d87ccd858fc1bf63ec342c837b309f5fdc21426d83786af84a6efd773a2 (same as sha-7ac16d1). CI: https://github.com/hendrikwhansen/sambadrome/actions/runs/51164046047 ; release: https://github.com/hendrikwhansen/sambadrome/actions/runs/51165947274 (both succeeded on the first attempt). Pulled anonymously; the smoke test passed on linux/amd64 and linux/arm64.
 [note] F1, closed after the run: The "Status" paragraph does not list epic 08 as implemented, or say that a git tag vX.Y.Z publishes that version (CLAUDE.md)
 [note] Recorded, awaiting commit.
+
+## Task 11.1
+
+[note] This changes what `smbctl` (root) accepts as `[global]`: four more lines, for Macs (`vfs_fruit`, `streams_xattr`). Call that out in the commit message.
+[review 1] No findings. Build, lint, typecheck, ShellCheck, unit tests (770 passed, 1 skipped), smoke test and integration tests (246 passed) pass. All acceptance criteria met. Four of the five new integration tests were seen to fail without the settings; the fifth only checks that testparm gives no warning.
+[note] Recorded, awaiting commit.
+
+## Task 11.2
+
+## Task 11.3
+
+## Task 11.4
+
+## Task 11.5
+
+## Task 11.6
+
+## Task 11.7
+
+## Task 11.8

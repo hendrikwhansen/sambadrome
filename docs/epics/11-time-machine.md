@@ -30,13 +30,15 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
 - Used space is the number of band files times the band size, added up for all Macs' backups in the share. Other files in the share are not counted.
 - A changed limit only applies to new connections. A client that is already connected keeps seeing the old one.
 - **`fruit` hides `._` files unless it is told not to.** A Mac puts such files next to others on a server without `fruit`. With the default settings, they were no longer in the list, and no client could open or create a file whose name starts with `._` (the manual says that this also breaks `rsync` for some files). They were still on the disk, unchanged. With `fruit:veto_appledouble = no`, every client saw, opened and created them as before. In both cases, the resource fork in an existing `._` file was offered to clients as part of the file it belongs to. A Mac may also convert such files, which `smbclient` cannot show.
+- **On ext4, a file's extra information can be at most about 4 KB.** 3,000 bytes were stored, and 5,000 bytes were refused as a full disk. The files themselves and resource forks are not limited.
+- **Renaming a file also renames its `._` file**, because Samba then knows that they belong together.
 - **Avahi can announce Time Machine shares while the container runs.** In the image, with discovery on and the capabilities from the compose example, a second file in `/etc/avahi/services` with the service `_adisk._tcp` and the names of the shares was found from another container. Avahi noticed by itself when the file was added, changed and removed, without a restart or a signal, and SMB was still announced. Only root can write in that folder.
 
 ## Scope
 
 - **Data model:** a share can be a Time Machine share, which always has a size limit in whole GB (1000³ bytes, as macOS shows them). The field is only written for those shares, so that a `config.json` without them still works with an older version. The limit is validated with zod.
 - **`smb.conf`:**
-  - The settings for Macs, for every share, also when there is no Time Machine share. They include `fruit:veto_appledouble = no`, so that existing `._` files stay visible and usable.
+  - The settings for Macs, for every share, also when there is no Time Machine share: `vfs objects = fruit streams_xattr`, `fruit:metadata = stream`, `fruit:nfs_aces = no` and `fruit:veto_appledouble = no`. The last one keeps existing `._` files visible and usable, and nothing deletes or empties them.
   - `fruit:time machine = yes` and `fruit:time machine max size`, in bytes, for the Time Machine shares.
 - **`smbctl apply`** accepts exactly these lines, and only a limit in the format that Sambadrome writes. This changes a script that runs as root and must be called out. `docs/security.md` is updated in the same change.
 - **Announcing the shares:** when `DISCOVERY` is `all` or `mdns`, Avahi also announces the Time Machine shares by name (`_adisk._tcp`), so that they appear in the Mac's Time Machine settings.
@@ -98,6 +100,7 @@ Checked by hand with a real Mac on a supported version of macOS:
 - [ ] With a small limit, Time Machine deletes the oldest backups when it is reached and goes on.
 - [ ] When the container is restarted during a backup, the next backup succeeds.
 - [ ] In an ordinary share with files that a Mac saved before this epic, the files open as before, and nothing is lost when the Mac changes, copies and deletes them.
+- [ ] In an ordinary share, a file with more than 4 KB of extra information (for example a large custom icon or many tags) can be copied from the Mac, or the Mac says clearly what is lost.
 
 ## Questions to settle when planning
 
@@ -114,6 +117,8 @@ All are settled:
 - Is a hidden Time Machine share announced: settled, no. It can still be connected by its address.
 - Who writes Avahi's file: settled, `smbctl apply`. It needs no new input from the web process, the file and `smb.conf` cannot disagree, and it also runs at startup.
 - Before or after v1.0: settled, before, as v0.7. Epic 10 comes after this epic.
+- The other settings for Macs: settled, `fruit:metadata = stream` and `fruit:nfs_aces = no`, and none that delete or empty `._` files.
+- The limit of about 4 KB on ext4: settled, the settings stay on for all shares, and the README explains it.
 
 ## References
 

@@ -102,6 +102,10 @@ global_section() {
    force group = shareowner
    create mask = 0664
    directory mask = 0775
+   vfs objects = fruit streams_xattr
+   fruit:metadata = stream
+   fruit:nfs_aces = no
+   fruit:veto_appledouble = no
 END
   [ -z "$1" ] || printf '   interfaces = %s\n   bind interfaces only = yes\n' "$1"
 }

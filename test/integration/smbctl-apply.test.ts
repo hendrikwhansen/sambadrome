@@ -6,7 +6,7 @@ import { runInImage, Stack } from "./harness.ts";
 
 const stack = new Stack();
 const base = renderSmbConf(emptyConfig());
-const lastGlobalLine = "   directory mask = 0775\n";
+const lastGlobalLine = "   fruit:veto_appledouble = no\n";
 
 before(() => stack.up());
 after(() => stack.destroy());

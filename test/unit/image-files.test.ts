@@ -36,6 +36,16 @@ test("smb.conf keeps the security settings from VISION.md", () => {
   assert.equal(settings.get("server role"), "standalone server");
 });
 
+test("smb.conf has the settings for Macs, and none that delete ._ files", () => {
+  const settings = smbConf.split("\n").filter((line) => /vfs objects|fruit:/.test(line));
+  assert.deepEqual(settings, [
+    "   vfs objects = fruit streams_xattr",
+    "   fruit:metadata = stream",
+    "   fruit:nfs_aces = no",
+    "   fruit:veto_appledouble = no",
+  ]);
+});
+
 test("Dockerfile uses the pinned Alpine base and Alpine's s6-overlay", () => {
   const froms = dockerfile.split("\n").filter((line) => line.startsWith("FROM"));
   assert.ok(froms.length >= 1);
