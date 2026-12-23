@@ -1,13 +1,5 @@
 # Owner notes
 
-## Blocking
-
-**Task 11.8 (release v0.7.0): the tag is not pushed.** It now waits for 11.9 as well: the owner asked for the open low findings to be fixed. Do not push the tag on 5c84470 before the owner has said which commit to release.
-
-- **Problem:** auto mode denied the worker's `git tag v0.7.0 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86 && git push origin refs/tags/v0.7.0` ("Destructive or Unwanted Actions"). Nobody has tried another way. No tag exists locally or on `origin`, and `0.7.0` is not published. CI has passed on the commit and `sha-5c84470` exists (details under "Task 11.8").
-- **Solutions:** (a) run the two commands yourself: `git tag v0.7.0 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86` and then `git push origin refs/tags/v0.7.0`; or (b) allow that push, and run the task again. Either way the version is public at once.
-- **Recommendation:** (a). Then run `/implement-tasks 11.8` again. The remaining work (plan steps 6-10) is done by a new worker in implement mode, even though there are uncommitted changes: they are only notes and the epic tick, not a finished implementation to review.
-
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
 Scope (current run): 11.* in tasks/, in support of the epic docs/epics/11-time-machine.md and the vision described in VISION.md.
@@ -313,8 +305,8 @@ Open items for the owner:
 | 11.5 | done | 97fe26e | 1 |
 | 11.6 | done | b653e2e | 1 |
 | 11.7 | done | 5c84470 | 1 |
-| 11.8 | blocked | | |
-| 11.9 | in progress | | |
+| 11.8 | in progress | | |
+| 11.9 | done | c6f98ea | 1 |
 
 ## Orchestration
 
@@ -903,6 +895,11 @@ Open items for the owner:
 
 [note] Blocked before the release: auto mode denied `git tag v0.7.0 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86 && git push origin refs/tags/v0.7.0` ("Destructive or Unwanted Actions"), so no tag was created or pushed and `0.7.0` is not published. To finish: the owner allows or runs that command, then the task goes on from step 6.
 [note] Ready to release: CI passed on 5c8447040bd9f7539c76f0e51fd4ef6bc53bad86 (https://github.com/hendrikwhansen/sambadrome/actions/runs/51229015474); `sha-5c84470` has digest sha256:1329610f25474012d75a104c5a8554bfaedb79f3bdd02c6f13ebc814d3272862, and `0.7.0` was not found.
+[note] The owner's decision in chat: push the tag `v0.7.0` when CI has passed. The commit to release is c6f98eadf54e474b1416fdbfce1577b6a3e6a5a1 (11.9), not the one of 11.7, so that the fixes are in the version. The orchestrator pushed the tag on that commit after CI had passed (https://github.com/hendrikwhansen/sambadrome/actions/runs/51335634105), so the task goes on from step 6.
+[note] Released `0.7.0` from c6f98eadf54e474b1416fdbfce1577b6a3e6a5a1, digest sha256:d7fec233535f5f4cac28a2d678e5480bb6410d166150c7003b094cc549610dc3 (the same as `sha-c6f98ea`); CI run https://github.com/hendrikwhansen/sambadrome/actions/runs/51335634105 and release run https://github.com/hendrikwhansen/sambadrome/actions/runs/51337314318 succeeded; the image was pulled with an empty `DOCKER_CONFIG`, and the smoke test passed on linux/amd64 and linux/arm64.
+[note] The check with a real Mac in the epic can now be done with `ghcr.io/hendrikwhansen/sambadrome:0.7.0`.
+
+[note] Recorded, awaiting commit.
 
 ## Task 11.9
 
