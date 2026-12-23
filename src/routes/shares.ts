@@ -183,7 +183,8 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
   app.get<NameParams>("/shares/:name/delete", async (request, reply) => {
     const config = await service.store.load();
     const data = await deleteData(service, config, request.params.name);
-    return reply.page("share-delete", { ...data, revision: config.revision });
+    // The box starts checked. After an error it is as it was sent.
+    return reply.page("share-delete", { ...data, deleteFiles: true, revision: config.revision });
   });
 
   app.post<NameParams>("/shares/:name/delete", (request, reply) => {

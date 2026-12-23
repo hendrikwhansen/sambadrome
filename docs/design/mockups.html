@@ -136,6 +136,9 @@ body { margin: 0; display: flex; flex-direction: column; background: #7d8187; }
 form:has(#timeMachine:not(:checked)) .limit { display: none; }
 /* The same for the name that confirms that a share's files are to be deleted. */
 form:has(#deleteFiles:not(:checked)) .confirm { display: none; }
+/* The button says that the files go too. A browser without :has() shows the shorter text. */
+.with-files { display: none; }
+form:has(#deleteFiles:checked) .with-files { display: inline; }
 /* Text in a panel. */
 .panel > .text { display: grid; gap: 10px; padding: 14px 16px; }
 .inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 14px 16px; border-top: 1px solid var(--line); }
@@ -265,20 +268,20 @@ td(`<span class="seg" role="group" aria-label="Access for ${u}"><button aria-pre
 td(`<button class="btn small" aria-label="Remove ${u}">Remove</button>`, "end"))))}
 <div class="inline"><div><label for="u">Give a user access</label><select id="u"><option>bob</option></select></div>
 <div><label for="l">Access</label><select id="l"><option>Read</option><option>Read/write</option></select></div><button class="btn primary">Give access</button></div></section>
-<section class="danger-zone"><div><h2>Delete the share</h2><p class="muted">Its files are kept, unless you choose to delete them too.</p></div>${go("delete", "Delete", "btn danger")}</section>`,
+<section class="danger-zone"><div><h2>Delete the share</h2><p class="muted">Its files are deleted too, unless you choose to keep them.</p></div>${go("delete", "Delete", "btn danger")}</section>`,
 
-  // Problem: the box is checked and the name is wrong. Empty: the files cannot be deleted.
+  // The box starts checked. Problem: the name is wrong. Empty: the files cannot be deleted.
   delete: (bad, none) => `
 ${head("Delete share Data?", "", go("share", "Data", "back"))}
 <form class="panel">
 <div class="text"><p>The share and its access list are deleted, and all connections to it are closed at once. This cannot be undone.</p>
 ${none ? `<p><strong>The folder <span class="mono">/shares/data</span> and the files in it are kept.</strong></p><p>Sambadrome cannot delete them, because the share 'Photos' uses /shares/data/photos, which is the folder /shares/data, or inside or above it.</p>`
-: `<p><strong>The folder <span class="mono">/shares/data</span> and the files in it are kept, unless you check the box below.</strong></p><p>The folder holds 1204 files, 3.4 GB.</p>`}</div>
+: `<p><strong>The folder <span class="mono">/shares/data</span> and the files in it are deleted for good, unless you uncheck the box below.</strong></p><p>The folder holds 1204 files, 3.4 GB.</p>`}</div>
 ${none ? "" : `<div class="row"><span class="label">Files</span><div>
-<div class="check"><input type="checkbox" id="deleteFiles"${bad ? " checked" : ""}><label for="deleteFiles">Also delete the folder and all files in it</label><p class="hint">Everything in /shares/data is deleted for good. This cannot be undone. A large folder takes a while.</p></div></div></div>
+<div class="check"><input type="checkbox" id="deleteFiles" checked><label for="deleteFiles">Also delete the folder and all files in it</label><p class="hint">Everything in /shares/data is deleted for good. This cannot be undone. A large folder takes a while.</p></div></div></div>
 <div class="row confirm ${bad ? "invalid" : ""}"><label for="confirmName">Type the name of the share to confirm</label><div><input id="confirmName" value="${bad ? "data" : ""}" autocomplete="off">
 ${bad ? `<p class="err">Type 'Data' exactly as it is written here, or uncheck the box to keep the files. Nothing was deleted.</p>` : ""}<p class="hint">The name is Data. Capital and small letters count.</p></div></div>`}
-<footer>${go("share", "Cancel", "btn")}<button type="button" class="btn danger">Delete the share</button></footer></form>`,
+<footer>${go("share", "Cancel", "btn")}<button type="button" class="btn danger"><span>Delete the share<span class="with-files"> and its files</span></span></button></footer></form>`,
 
   create: (bad) => `
 ${head("New share", "", go("shares", "Shares", "back"))}

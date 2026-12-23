@@ -344,9 +344,14 @@ async function deletingFiles(visitor: Visitor, web: TestWeb): Promise<void> {
   const url = "/shares/Gone/delete";
   await visitor.open(url);
   const name = "#confirmName";
-  if (await visitor.visible(name)) problems.push("the name shows before the box is checked");
+  const withFiles = ".with-files";
+  if (!(await visitor.visible(name))) problems.push("the name does not show on the opened page");
+  if (!(await visitor.visible(withFiles))) problems.push("the button does not name the files");
   await visitor.click("#deleteFiles");
-  if (!(await visitor.visible(name))) problems.push("the name does not show for a checked box");
+  if (await visitor.visible(name)) problems.push("the name shows for an unchecked box");
+  if (await visitor.visible(withFiles)) problems.push("the button names files that are kept");
+  await visitor.judge("share-delete-keep-files");
+  await visitor.click("#deleteFiles");
   await visitor.judge("share-delete-files");
   const wrong = { deleteFiles: "on", confirmName: "gone" };
   await visitor.submit(url, wrong, { status: 422, url });

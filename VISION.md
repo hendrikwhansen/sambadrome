@@ -55,7 +55,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 | Area | Feature |
 |---|---|
-| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition and keeps the data, unless the administrator asks for the files to be deleted too: a checkbox on the page that confirms the deletion, or `share del --delete-files` on the command line. It is off by default and cannot be undone. |
+| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting can delete the share's folder and files with it, which cannot be undone. In the web UI this is on by default: a checkbox on the page that confirms the deletion, which the administrator unchecks to keep the data. On the command line `share del` keeps the data unless `--delete-files` is given: it asks no question, and existing scripts must not start to delete files. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
 | Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `sambadrome status`. The dashboard also says whether network discovery is on, and the server's name. |
@@ -165,7 +165,7 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 
 - The pages follow the approved design in `docs/design/mockups.html`: a bar at the top, a menu on the left (a row of four on a phone, without a menu button), light and dark mode from the browser, and tables that become lists on a phone.
 - `/users` and `/shares` are lists with a button to create a new one. Each user and each share has a page of its own with its details and actions.
-- Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. For a share it also shows how much the folder holds (counted for about a second, links not followed) and has a checkbox, off by default, to delete the folder and its files too. The name of the share must then be typed. When the files cannot be deleted, the page says why in place of the checkbox. Everything works without JavaScript.
+- Deleting has a confirmation page, which says which shares a user loses access to, or which folder is kept. For a share it also shows how much the folder holds (counted for about a second, links not followed) and has a checkbox, checked from the start, to delete the folder and its files too. The name of the share must then be typed; unchecking the box keeps the files without it. After an error the box is as it was sent. When the files cannot be deleted, the page says why in place of the checkbox. Everything works without JavaScript.
 - Time Machine is chosen with a checkbox on the form for a new share, which then shows the field for the size limit, without JavaScript. The limit can be changed on the page for editing the share.
 - Access is changed on the page of the share, one user at a time, with a pair of buttons, Read and Read/write, and each click takes effect at once. htmx replaces only that part of the page.
 - An error that belongs to a field is shown next to it. Known errors from `smbctl`, `s6-sudo`, `testparm` and `smbpasswd` are shown at the top of the page as a plain message that says what to do, with Samba's original text under "Details". Unknown errors are shown as they are. What was typed is kept, except passwords.
@@ -187,7 +187,7 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 `sambadrome` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it sambadrome sambadrome <command>`.
 
 - `user list|add|passwd|enable|disable|del`
-- `share list|add|edit|del`: `share del` keeps the files, unless `--delete-files` is given; `share add` takes `--path`, `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
+- `share list|add|edit|del`: `share del` keeps the files, unless `--delete-files` is given (unlike the web UI, where deleting them is on by default: the command asks no question, and existing scripts must not start to delete files); `share add` takes `--path`, `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
 - `access grant|revoke`
 - `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run.
 - `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). `reset-admin` and `status` are the only commands of one word, and `docker exec sambadrome reset-admin` works as well.

@@ -17,6 +17,7 @@ Context files: `VISION.md`, `CLAUDE.md`, `tasks/02-overview.md`, `tasks/03-overv
 | [04.8](04.8-end-to-end-and-docs.md) | End-to-end tests and documentation | 04.7 | The epic is tested over HTTP and with `smbclient` against the container, and the documents are up to date. |
 | [04.10](04.10-delete-files-of-a-share.md) | Delete a share's files, in smbctl and on the command line | 11.10 | `share del --delete-files` deletes the folder too. Added after v0.7.1, at the owner's request. |
 | [04.11](04.11-delete-files-in-web-ui.md) | Delete a share's files in the web UI | 04.10 | A checkbox on the confirmation page, off by default. |
+| [04.12](04.12-delete-files-by-default.md) | Delete a share's files by default in the web UI | 04.11 | The checkbox is on from the start. The command line still keeps the files. |
 
 ## Decisions
 

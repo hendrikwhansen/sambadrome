@@ -500,6 +500,13 @@ form:has(#timeMachine:not(:checked)) .limit {
 form:has(#deleteFiles:not(:checked)) .confirm {
   display: none;
 }
+/* The button says that the files go too. A browser without :has() shows the shorter text. */
+.with-files {
+  display: none;
+}
+form:has(#deleteFiles:checked) .with-files {
+  display: inline;
+}
 .inline {
   display: flex;
   flex-wrap: wrap;

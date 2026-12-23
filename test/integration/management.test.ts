@@ -247,7 +247,7 @@ describe("users and shares in the web UI", () => {
     const asked = text(await browser.get("/shares/Data/delete"));
     assert.match(
       asked,
-      /The folder \/shares\/files\/data and the files in it are kept, unless you check/,
+      /The folder \/shares\/files\/data and the files in it are deleted for good, unless you uncheck/,
     );
     const page = await change("/shares/Data/delete", "/shares/Data/delete");
     assert.match(page, /Share 'Data' was deleted\. Its files are kept\./);

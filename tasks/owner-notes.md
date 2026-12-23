@@ -348,6 +348,7 @@ Open items for the owner:
 | 11.10 | done | d69d17a | 1 |
 | 04.10 | done | bdeec6d | 2 |
 | 04.11 | done | 151aab9 | 1 |
+| 04.12 | in progress | | |
 
 ## Orchestration
 
@@ -980,4 +981,13 @@ Open items for the owner:
 [assumption] The request that deletes the files answers when they are gone, so a large folder keeps the browser (or a reverse proxy with a short timeout) waiting; the deletion goes on if the browser gives up.
 [assumption] The approved design got a new page, Delete share, with its three states (unchecked, wrong name, files cannot be deleted).
 [open low] F1: when the audit log cannot be written, deleting a share with its files in the web UI shows the same warning twice, and no test covers a failed `deleting` line there (src/routes/shares.ts)
+[note] Recorded, awaiting commit.
+
+## Task 04.12
+
+[note] The owner asked for the files to be deleted by default. The orchestrator limited this to the web UI, where the name must be typed: `share del` asks no question, and existing scripts rely on it keeping the files.
+[assumption] The button reads "Delete the share and its files" while the box is checked, with CSS only; a browser without :has() shows "Delete the share". The page text is fixed and names the box, so it holds in both states.
+[note] "After an error the box is as it was sent": a page that showed no box sends none, so if the box appears on the error page it is unchecked, which keeps the files.
+[open low] F1: the paragraph on the confirmation page still opens with "or which folder is kept", which does not fit the new default (VISION.md)
+[open low] F2: no test checks the advice to uncheck the box before a share is deleted and created again (src/views/share-edit.eta)
 [note] Recorded, awaiting commit.

@@ -232,6 +232,7 @@ describe("the web UI", () => {
 
     const page = await first.get("/shares/Gone/delete");
     assert.match(page.body, /The folder holds 1 file, /);
+    assert.match(page.body, /<input type="checkbox" id="deleteFiles"[^>]* checked>/);
     const wrong = await first.post("/shares/Gone/delete", {
       deleteFiles: "on",
       confirmName: "gone",

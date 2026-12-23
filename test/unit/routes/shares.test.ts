@@ -577,7 +577,7 @@ async function dataFolder(web: TestWeb): Promise<string> {
 const SET_ASIDE = "files/.sambadrome-deleting-abc123";
 
 describe("deleting a share", () => {
-  it("asks first, and says that the folder is kept and how much it holds", async () => {
+  it("asks first, and says that the folder is deleted and how much it holds", async () => {
     await start(async (browser, web) => {
       await dataFolder(web);
       assert.match(
@@ -589,11 +589,12 @@ describe("deleting a share", () => {
       assert.match(body, /<h1>Delete share Data\?<\/h1>/);
       assert.match(
         body,
-        /The folder <span class="mono">\/shares\/files\/data<\/span> and the files in it are kept, unless you check the box below\./,
+        /The folder <span class="mono">\/shares\/files\/data<\/span> and the files in it are deleted for good, unless you uncheck the box below\./,
       );
       assert.match(body, /The folder holds 1 file, 5 bytes\./);
       assert.match(body, /<label for="deleteFiles">Also delete the folder and all files in it</);
-      assert.doesNotMatch(body, /id="deleteFiles"[^>]* checked/);
+      assert.match(body, /<input type="checkbox" id="deleteFiles"[^>]* checked>/);
+      assert.match(body, /Delete the share<span class="with-files"> and its files<\/span>/);
       assert.match(body, /<label for="confirmName">Type the name of the share to confirm<\/label>/);
       // Hidden without the box checked, so it must not stop the form from being sent.
       assert.doesNotMatch(body, /<input id="confirmName"[^>]* required/);
@@ -687,6 +688,18 @@ describe("deleting a share", () => {
     });
   });
 
+  it("leaves the box unchecked after an error when it was sent unchecked", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
+      await browser.get("/shares/Data/delete");
+      const stale = await browser.post("/shares/Data/delete", { revision: "3" });
+      assert.equal(stale.status, 409);
+      assert.match(stale.body, /<input type="checkbox" id="deleteFiles"[^>]*>/);
+      assert.doesNotMatch(stale.body, /<input type="checkbox" id="deleteFiles"[^>]* checked/);
+      assert.deepEqual(await web.store.load(), config);
+    });
+  });
+
   it("keeps the files when a name is typed without the box", async () => {
     await start(async (browser, web) => {
       await dataFolder(web);
@@ -736,6 +749,7 @@ describe("deleting a share", () => {
       await browser.get("/shares/Data/delete");
       const stale = await browser.post("/shares/Data/delete", { ...fields, revision: "3" });
       assert.equal(stale.status, 409);
+      assert.match(stale.body, /<input type="checkbox" id="deleteFiles"[^>]* checked>/);
       assert.match(stale.body, /<a href="\/shares\/Data\/delete">Reload the page<\/a>/);
       assert.deepEqual(web.service.commands(), []);
       assert.deepEqual(await web.store.load(), config);
