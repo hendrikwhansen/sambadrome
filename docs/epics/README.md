@@ -13,11 +13,12 @@ The epics break [VISION.md](../../VISION.md) into milestones. Each epic is a coh
 | [09](09-ease-of-use.md) | Ease of use | v0.5 | 03, 04, 05, 06 |
 | [07](07-hardening.md) | Hardening | v1.0 | 04, 05, 06, 09 |
 | [08](08-publish-image.md) | Publish the image | v0.6 | 07 |
-| [10](10-v1-release.md) | v1.0 release | v1.0 | 07, 08 |
+| [11](11-time-machine.md) | Time Machine shares | v0.7 | 04, 06, 07, 08 |
+| [10](10-v1-release.md) | v1.0 release | v1.0 | 07, 08, 11 |
 
 Epic 06 only depends on 02 and 03 (the web UI must also stay on the LAN), so it can be done in parallel with 04 and 05.
 
-The table is in the order the epics are done. Epic 09 was added after 06 and comes before 07, so that hardening covers the final web UI. Epic 10 was split from 08, so that a published version is tested on a real server before v1.0.
+The table is in the order the epics are done. Epic 09 was added after 06 and comes before 07, so that hardening covers the final web UI. Epic 10 was split from 08, so that a published version is tested on a real server before v1.0. Epic 11 was added after 10 but comes before it, so that v1.0 includes Time Machine shares.
 
 ## Breaking an epic into tasks
 
@@ -34,7 +35,6 @@ Each epic has a section "Questions to settle when planning". Settle those first.
 From "Roadmap" in VISION.md. These become epics when they are planned:
 
 - Recycle bin (`vfs_recycle`)
-- Time Machine share (`vfs_fruit` and the Avahi `adisk` service)
 - Config export and import
 - OIDC login, for example Authelia behind a reverse proxy
 - Separate UIDs per user

@@ -44,7 +44,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 - **Discovery services under s6:**
   - They only run when discovery is on. Otherwise there are no extra processes.
   - They run without root, use only the LAN interface and are restarted if they stop. If they fail, `smbd` and the web UI keep running.
-  - Both announce the same server name. Avahi announces only SMB on port 445, and Alpine's SSH and SFTP files are removed. Share names and user names are never announced.
+  - Both announce the same server name. Avahi announces only SMB on port 445, and Alpine's SSH and SFTP files are removed. Share names and user names are never announced. ([Epic 11](11-time-machine.md) changes this for Time Machine shares, whose names are announced.)
 - **Dashboard:** one line that says whether discovery is on, and the name, the address and the protocols.
 - **Documentation:**
   - A compose example with `network_mode: host`, without `ports:` and with a `WEBUI_PORT` that is not likely to be taken.
@@ -61,7 +61,7 @@ Tried in containers with Alpine 3.25 while writing this epic:
 
 ## Out of scope
 
-- Time Machine (`vfs_fruit` and the Avahi `adisk` service). See "Later" in the [epic overview](README.md).
+- Time Machine (`vfs_fruit` and the Avahi `adisk` service). See [epic 11](11-time-machine.md).
 - NetBIOS and `nmbd`.
 - Discovery across subnets or VLANs, such as an mDNS reflector.
 - Finding other servers. Sambadrome only announces itself.

@@ -69,11 +69,11 @@ Sambadrome is an SMB server first. Other protocols are only added when they serv
 |---|---|---|
 | SMB 2/3 | v1 | The core of the project. Works natively on Windows, macOS and Linux. |
 | WS-Discovery (`wsdd`) | v0.4, opt-in | NetBIOS is disabled, so Windows does not show the server under "Network" without it. |
-| mDNS/Bonjour (Avahi) | v0.4, opt-in | Lets macOS and Linux find the server. Also needed for Time Machine. |
+| mDNS/Bonjour (Avahi) | v0.4, opt-in | Lets macOS and Linux find the server. From v0.7 it also announces Time Machine shares by name, so that a Mac finds its backup disk. |
 | SFTP | Maybe later | Secure and handy for Linux, macOS and scripts. Needs an extra port and its own password store, because Samba and SSH cannot share passwords. |
 | WebDAV | Maybe later | Works over HTTP and suits phones and apps without SMB. Most useful together with remote access, which is a non-goal in v1. |
 | NFS | Not planned | Needs the kernel NFS server and a privileged container, or the less common NFS-Ganesha. Breaks the least-privilege principle. |
-| AFP | Not planned | Deprecated by Apple. Macs, including Time Machine, use SMB with `vfs_fruit`. |
+| AFP | Not planned | Deprecated by Apple. Macs use SMB, and Time Machine needs Samba's `vfs_fruit` ([epic 11](docs/epics/11-time-machine.md)). |
 | FTP | Not planned | Insecure and outdated. |
 | S3, DLNA/UPnP | Not planned | Different kinds of products (object storage, media streaming). |
 
@@ -87,7 +87,7 @@ Three environment variables control it:
 - `DISCOVERY`: `off` (default), `all`, `wsd` or `mdns`. The protocols can be chosen one by one, because many Linux hosts already run Avahi and two of them disturb each other. It needs `LAN_IP`.
 - `SERVER_NAME`: the name that is announced, 1–63 letters, digits and `-`, not starting or ending with `-`. Left out, the first part of the host name is used.
 
-The container stops at once, with an error in its log, when a value is invalid, when discovery is on without `LAN_IP`, or when `LAN_IP` is not on any interface in the container. The error mentions `network_mode: host`. If the address is not ready yet after a reboot, Docker's `restart: unless-stopped` tries again. Only SMB, the name and the LAN address are announced, never shares or users.
+The container stops at once, with an error in its log, when a value is invalid, when discovery is on without `LAN_IP`, or when `LAN_IP` is not on any interface in the container. The error mentions `network_mode: host`. If the address is not ready yet after a reboot, Docker's `restart: unless-stopped` tries again. Only SMB, the name and the LAN address are announced, never shares or users. (From v0.7, the names of Time Machine shares are announced too, see [epic 11](docs/epics/11-time-machine.md).)
 
 | Mode | Discovery | How ports are kept on the LAN |
 |---|---|---|
@@ -517,8 +517,9 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 | v0.4 | Opt-in network discovery (WS-Discovery and mDNS) with host networking and interface binding in `smb.conf`. | 06 |
 | v0.5 | A new look for the web UI, and a fix of the form for a new share. | 09 |
 | v0.6 | The image is published with a version tag, and tested on a real Linux server before v1.0. | 08 |
+| v0.7 | Time Machine shares with a size limit, so that Macs can back up to the server (`vfs_fruit`). | 11 |
 | v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. | 07, 10 |
-| Later | Recycle bin (`vfs_recycle`), Time Machine share (`vfs_fruit`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. | – |
+| Later | Recycle bin (`vfs_recycle`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. | – |
 
 ## Success criteria
 
