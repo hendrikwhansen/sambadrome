@@ -332,6 +332,8 @@ Open items for the owner:
 | 11.8 | done | fa058a5 | 1 |
 | 11.9 | done | c6f98ea | 1 |
 | 11.10 | done | d69d17a | 1 |
+| 04.10 | in progress | | |
+| 04.11 | pending | | |
 
 ## Orchestration
 
@@ -367,6 +369,7 @@ Open items for the owner:
 - [note] Epic 11 run: the first push also pushes ceded07 (the plan for epic 11), which was not on origin before the run.
 - [note] The owner asked for the open low findings of epic 11 to be fixed. The orchestrator wrote them up as task 11.9, as was done with 07.12. It runs before 11.8, which is paused.
 - [note] After v0.7.0 the owner asked for F1 of 11.9 to be fixed. The orchestrator wrote it up as task 11.10.
+- [note] After a test with a real Mac, the owner decided that a share's files can be deleted together with the share, before v1.0. This replaces the decision in epic 04. The orchestrator wrote it up as tasks 04.10 and 04.11.
 
 - [note] After the rename, the repository was created as the public `hendrikwhansen/sambadrome` and `main` was pushed. The first CI run (run 50883159823, commit 214b0e9) passed: lint, typecheck, unit tests, image build and smoke test for both architectures, and integration tests on amd64. It published `ghcr.io/hendrikwhansen/sambadrome:edge` for `linux/amd64` and `linux/arm64`. Notes below about failed pushes are from before that.
 
@@ -946,3 +949,14 @@ Open items for the owner:
 [open low] F3: after many changes in a short time Avahi holds back the announcement, and no Time Machine share is announced until then: 14 changes in about 1 second took 12 seconds, and 20 more in about 2 seconds took 130 seconds. No old name is shown, and no change to the code is needed (tasks/owner-notes.md)
 [note] Recorded, awaiting commit.
 [note] The owner asked in chat for v0.7.1. The orchestrator pushed the tag on d69d17a048cc247c6f3432eec88f7ba0dacff36f after CI had passed (https://github.com/hendrikwhansen/sambadrome/actions/runs/51352198222). The release run https://github.com/hendrikwhansen/sambadrome/actions/runs/51354254464 succeeded: `0.7.1` has digest sha256:06ce3776d47b5437bc81f5ada8dd576d2f124472900e4f3f4f43da47c33827c7 (the same as `sha-d69d17a`), was pulled with an empty `DOCKER_CONFIG`, and passed the smoke test on linux/amd64 and linux/arm64. The README now names 0.7.1.
+
+## Task 04.10
+
+[note] `smbctl` (runs as root) was extended with `share-setaside` and `share-purge`, the first subcommands that delete users' files: root renames a folder under `/shares` and removes it when empty; the content is deleted as `shareowner`. The commit message must call this out.
+[assumption] `deleteShare` still returns only notices; what happened to the files follows from them (`filesOutcome`). The audit log writes `files` only for a delete that was made, and a link or a file in the folder's path is also refused before anything changes.
+[assumption] The web route already writes `files: kept` in the audit log, through a new optional `made` in `makeChange` that 04.11 can use.
+[assumption] A deletion of files writes two `share.del` lines: `files: deleting` before the slow step (through `beforePurge` on `deleteShare`, which the web UI of 04.11 must pass too), then the outcome.
+[open low] F3: BusyBox `mv` in `share-setaside` copies and deletes as root when the file system refuses the rename across devices, in an unusual setup; docs/security.md describes it (rootfs/usr/local/bin/smbctl)
+[note] Recorded, awaiting commit.
+
+## Task 04.11

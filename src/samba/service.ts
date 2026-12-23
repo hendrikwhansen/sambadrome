@@ -1,5 +1,5 @@
 import type { StatsFs } from "node:fs";
-import { statfs } from "node:fs/promises";
+import { readFile, statfs } from "node:fs/promises";
 import { FileLock } from "../config/lock.ts";
 import { ConfigStore } from "../config/store.ts";
 import { lanAddress } from "../settings.ts";
@@ -9,6 +9,16 @@ import type { ServiceContext } from "./transaction.ts";
 /** The bytes that programs without root can use. Linux counts the blocks in units of frsize. */
 export const freeSpace = ({ bavail, frsize }: Pick<StatsFs, "bavail" | "frsize">): number =>
   bavail * frsize;
+
+/** The mount points in the text of /proc/self/mountinfo, which writes a space as \040. */
+export const mountPointsIn = (mountinfo: string): string[] =>
+  mountinfo
+    .split("\n")
+    .map((line) => line.split(" ")[4])
+    .filter((point) => point !== undefined)
+    .map((point) =>
+      point.replace(/\\([0-7]{3})/g, (_, code: string) => String.fromCharCode(parseInt(code, 8))),
+    );
 
 /** The service layer in the container, as the CLI and the web UI use it. */
 export function containerService(
@@ -22,5 +32,6 @@ export function containerService(
     lanAddress: lanAddress(env),
     sharesDir: "/shares",
     freeBytes: async (folder) => freeSpace(await statfs(folder)),
+    mountPoints: async () => mountPointsIn(await readFile("/proc/self/mountinfo", "utf8")),
   };
 }

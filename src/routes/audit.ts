@@ -15,7 +15,14 @@ function describe(entry: AuditEntry) {
       : entry.address
         ? `admin from ${entry.address}`
         : "admin";
-  const action = entry.level ? `${entry.action} ${entry.level}` : entry.action;
+  const level = entry.level ? `${entry.action} ${entry.level}` : entry.action;
+  const files = {
+    deleting: "file deletion started",
+    deleted: "files deleted",
+    kept: "files kept",
+    partly: "files partly deleted",
+  };
+  const action = entry.files ? `${level}, ${files[entry.files]}` : level;
   return {
     time: localTime(new Date(entry.time)),
     who,

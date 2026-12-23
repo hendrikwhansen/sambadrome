@@ -626,7 +626,7 @@ const COMMANDS: [string[], object][] = [
   [["user", "del", "alice"], { action: "user.del", target: "alice" }],
   [["share", "add", "Media"], { action: "share.add", target: "Media" }],
   [["share", "edit", "Data", "--comment", "x"], { action: "share.edit", target: "Data" }],
-  [["share", "del", "Data"], { action: "share.del", target: "Data" }],
+  [["share", "del", "Data"], { action: "share.del", target: "Data", files: "kept" }],
   [
     ["access", "grant", "Data", "alice", "r"],
     { action: "access.grant", target: "Data/alice", level: "r" },
@@ -769,3 +769,95 @@ test("reset-admin that cannot delete admin.json fails and writes one failed entr
       await mkdir(join(adminFile(ctx), "keep"), { recursive: true });
     },
   ));
+
+const SET_ASIDE = ".sambadrome-deleting-abc123";
+
+for (const [what, prepare, said, files] of [
+  [
+    "deletes the files",
+    async (ctx: TestContext) => ctx.output("share-setaside", `${SET_ASIDE}\n`),
+    "Share 'Data' was deleted, and so were its files.",
+    "deleted",
+  ],
+  [
+    "says that the files were kept",
+    async (ctx: TestContext) => ctx.fail("share-setaside", 2, "no"),
+    "Share 'Data' was deleted. Its files are kept.",
+    "kept",
+  ],
+  [
+    "says that not all files were deleted",
+    async (ctx: TestContext) => {
+      ctx.output("share-setaside", `${SET_ASIDE}\n`);
+      ctx.fail("share-purge", 1, "no");
+    },
+    "Share 'Data' was deleted, but not all of its files.",
+    "partly",
+  ],
+] as const) {
+  test(`share del --delete-files ${what}`, () =>
+    cli(
+      ["share", "del", "Data", "--delete-files"],
+      async ({ code, stdout, stderr, audit }) => {
+        assert.equal(code, 0);
+        assert.deepEqual(stdout, [said]);
+        assert.equal(stderr.length, files === "deleted" ? 0 : 1);
+        assert.deepEqual(
+          (await audit.read()).map((entry) => entry.files),
+          files === "kept" ? ["kept"] : [files, "deleting"],
+        );
+      },
+      undefined,
+      initial,
+      prepare,
+    ));
+}
+
+test("share del --delete-files is in the audit log while the files are still being deleted", () => {
+  let during: unknown;
+  return cli(
+    ["share", "del", "Data", "--delete-files"],
+    async () => {
+      // What is there if the command is interrupted now.
+      assert.deepEqual(during, [["share.del", "Data", "deleting", "ok"]]);
+    },
+    undefined,
+    initial,
+    async (ctx) => {
+      ctx.output("share-setaside", `${SET_ASIDE}\n`);
+      ctx.smbctl.sharePurge = async () => {
+        during = (await testAudit(ctx.dir).read()).map((entry) => [
+          entry.action,
+          entry.target,
+          entry.files,
+          entry.result,
+        ]);
+      };
+    },
+  );
+});
+
+test("share del --delete-files of a shared folder changes nothing and returns 1", () =>
+  cli(
+    ["share", "del", "Data", "--delete-files"],
+    async ({ code, stderr, ctx, audit }) => {
+      assert.equal(code, 1);
+      assert.match(stderr.join("\n"), /^error: the share 'Copy' uses \/shares\/data/);
+      assert.deepEqual(ctx.calls, []);
+      assert.deepEqual(await audit.read(), []);
+    },
+    undefined,
+    {
+      ...initial,
+      shares: [
+        ...initial.shares,
+        { ...(initial.shares[0] as (typeof initial.shares)[0]), name: "Copy" },
+      ],
+    },
+  ));
+
+test("the help of share del says that deleting files cannot be undone", () =>
+  cli(["share", "del", "--help"], ({ code, stdout }) => {
+    assert.equal(code, 0);
+    assert.match(stdout.join("\n"), /share del <name> \[--delete-files\][\s\S]*cannot be undone/);
+  }));

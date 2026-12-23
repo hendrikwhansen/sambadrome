@@ -49,7 +49,7 @@ const routes: [string, Record<string, string>, object][] = [
   ["/users/alice/delete", {}, { action: "user.del", target: "alice" }],
   ["/shares", { name: "Media" }, { action: "share.add", target: "Media" }],
   ["/shares/Data/edit", { comment: "x" }, { action: "share.edit", target: "Data" }],
-  ["/shares/Data/delete", {}, { action: "share.del", target: "Data" }],
+  ["/shares/Data/delete", {}, { action: "share.del", target: "Data", files: "kept" }],
   [
     "/shares/Data/access",
     { user: "alice", level: "rw" },

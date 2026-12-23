@@ -486,6 +486,125 @@ share_mkdir() {
   echo "$result $(stat -c '%u:%g %a' .) $access"
 }
 
+# --- deleting a share's folder --------------------------------------------
+#
+# share-setaside renames the folder, which is quick, and share-purge then deletes it, which may take
+# long. SMB users cannot reach the folder that was set aside: no share may be in or above it.
+
+# The start of the name of a folder that is being deleted. Six letters and digits follow.
+DELETING=.sambadrome-deleting-
+
+# Goes into a folder under /shares one step at a time, as share_mkdir does, and refuses a link and
+# anything that is not a folder. Returns 1 when the folder does not exist.
+enter_folder() {
+  cd "$SHARES" || fail "could not open $SHARES" # set -e does not work in a function used with ||
+  here="$SHARES"
+  set -f
+  IFS=/
+  # shellcheck disable=SC2086 # split on / on purpose
+  set -- $1
+  unset IFS
+  for part in "$@"; do
+    [ ! -L "./$part" ] || fail "$here/$part is a symbolic link" 2
+    [ -e "./$part" ] || return 1
+    [ -d "./$part" ] || fail "$here/$part is not a folder" 2
+    here="$here/$part"
+    cd "./$part"
+    [ "$(pwd -P)" = "$here" ] || fail "$here changed while it was being checked"
+  done
+}
+
+# True when the folder, or one below it, is a mount point. A bind mount of the same disk has the same
+# device number, so the list of mounts is read. It writes a space in a name as \040, and a name with
+# a line break or a backslash cannot be mistaken for another line.
+has_mount() {
+  WANTED="$(printf '%s' "$1" | sed 's/ /\\040/g')" awk '
+    $5 "" == ENVIRON["WANTED"] "" || index($5, ENVIRON["WANTED"] "/") == 1 { found = 1 }
+    END { exit !found }
+  ' /proc/self/mountinfo
+}
+
+# True when the folder $2 is the folder $1 or above it, whatever name it is reached by.
+is_within() {
+  inner="$1"
+  while [ -n "$inner" ] && [ "$inner" != "$SHARES" ]; do
+    [ ! "$inner" -ef "$2" ] || return 0
+    inner="${inner%/*}"
+  done
+  return 1
+}
+
+# Refuses when a share in smb.conf uses the folder, one inside it or one above it.
+check_unused() {
+  [ -r "$SMB_CONF" ] || fail "could not read $SMB_CONF"
+  sed -n 's/^   path = //p' "$SMB_CONF" | tr -s ' ' | while IFS= read -r used; do
+    real="$(realpath "$used" 2>/dev/null)" || real="$used"
+    for other in "$used" "$real"; do
+      case "$other/" in "$1"/*) fail "a share uses the folder $1 or one inside it" 2 ;; esac
+      case "$1/" in "$other"/*) fail "a share uses a folder above $1" 2 ;; esac
+      if is_within "$other" "$1" || is_within "$1" "$other"; then
+        fail "a share uses the folder $1, one inside it or one above it" 2
+      fi
+    done
+  done
+}
+
+# What both steps demand of a folder before they touch it.
+check_deletable() {
+  # Samba reads several spaces in a row as one, so it may have served another folder.
+  case "$1" in *"  "*) fail "the folder $SHARES/$1 has several spaces in a row" 2 ;; esac
+  # 1 is "no mount". An error of awk also refuses.
+  mounted=0
+  has_mount "$SHARES/$1" || mounted=$?
+  [ "$mounted" = 1 ] || fail "$SHARES/$1 is a mount point, or has one below it" 2
+  check_unused "$SHARES/$1"
+}
+
+# Renames a folder within its parent folder and prints its new path, relative to /shares. Prints
+# nothing when there is no such folder.
+share_setaside() {
+  check_folder "$1"
+  enter_folder "$1" || return 0
+  check_deletable "$1"
+  parent="${here%/*}"
+  cd ..
+  [ "$(pwd -P)" = "$parent" ] || fail "$parent changed while it was being checked"
+  new="$(mktemp -u "$DELETING"XXXXXX)"
+  [ ! -e "./$new" ] && [ ! -L "./$new" ] || fail "could not set aside $here"
+  # -T: never into a folder that has appeared with the new name.
+  mv -n -T "./${here##*/}" "./$new" && [ ! -e "./${here##*/}" ] || fail "could not set aside $here"
+  case "$1" in
+    */*) printf '%s/%s\n' "${1%/*}" "$new" ;;
+    *) printf '%s\n' "$new" ;;
+  esac
+}
+
+# Deletes a folder that share_setaside has renamed. The content is deleted as shareowner, so this
+# gives nobody more than write access over SMB does. Root only removes the empty folder itself.
+share_purge() {
+  check_folder "$1"
+  name="${1##*/}"
+  case "$name" in
+    "$DELETING"??????) ;;
+    *) fail "not a folder that was set aside" 2 ;;
+  esac
+  case "${name#"$DELETING"}" in *[!A-Za-z0-9]*) fail "not a folder that was set aside" 2 ;; esac
+  enter_folder "$1" || return 0
+  check_deletable "$1"
+  tries=0
+  # A client that is being disconnected may still write for a moment, so it is tried again.
+  while :; do
+    # find removes links and never follows them. Its errors and exit code say too little: whether
+    # the folder is empty is what counts.
+    s6-setuidgid shareowner find . -xdev -mindepth 1 -delete >/dev/null 2>&1 || true
+    ! rmdir "../$name" 2>/dev/null || return 0
+    tries=$((tries + 1))
+    [ "$tries" -lt 5 ] || break
+    sleep 1
+  done
+  fail "some files or folders could not be deleted, for example because they belong to another account"
+}
+
 # Closes every client's connection to one share. Also works when the share is no longer in smb.conf.
 share_disconnect() {
   check_name "$1"
@@ -523,6 +642,8 @@ case "$command" in
   user-del) arguments $# 1 "<name>"; user_del "$1" ;;
   share-mkdir) arguments $# 1 "<folder under /shares>"; share_mkdir "$1" ;;
   share-disconnect) arguments $# 1 "<name>"; share_disconnect "$1" ;;
+  share-setaside) arguments $# 1 "<folder under /shares>"; share_setaside "$1" ;;
+  share-purge) arguments $# 1 "<folder that was set aside>"; share_purge "$1" ;;
   status) arguments $# 0; print_status ;;
   *) fail "unknown command" 2 ;;
 esac

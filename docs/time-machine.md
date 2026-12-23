@@ -105,4 +105,10 @@ A version of Sambadrome from before 0.7 stops at startup as long as `config.json
 docker exec sambadrome sambadrome share del Mac-alice
 ```
 
-The files of the backups stay in the folder.
+The files of the backups stay in the folder. A version that has `--delete-files` can delete them together with the share, which cannot be undone:
+
+```sh
+docker exec sambadrome sambadrome share del Mac-alice --delete-files
+```
+
+See [The command line](../README.md#the-command-line) for when it refuses.

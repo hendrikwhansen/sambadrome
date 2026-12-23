@@ -1,15 +1,18 @@
+import { lstat } from "node:fs/promises";
+import { join, sep } from "node:path";
 import {
   type AccessLevel,
   accessLevelSchema,
   commentSchema,
   folderProblem,
+  foldersOverlap,
   type Share,
   sameName,
   shareNameSchema,
   sharePathSchema,
   typedLimitSchema,
 } from "../config/schema.ts";
-import { parseField, ServiceError } from "../errors.ts";
+import { messageOf, parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
 import { otherFilesWarning, spaceWarning } from "./time-machine.ts";
 import {
@@ -18,6 +21,7 @@ import {
   getShare,
   getUser,
   loadForChange,
+  MAX_WARNING,
   type ServiceContext,
   saveAndApply,
 } from "./transaction.ts";
@@ -131,22 +135,98 @@ export async function editShare(
   });
 }
 
-/** Deletes the share. Its folder and files are kept. */
+/**
+ * Why the files of a share cannot be deleted, as far as it can be known before anything changes.
+ * smbctl checks the same again, and more.
+ */
+async function checkDeletable(ctx: ServiceContext, share: Share, others: readonly Share[]) {
+  const folder = `/shares/${share.path}`;
+  const refuse = (why: string) =>
+    new ServiceError(
+      "conflict",
+      `${why}, so the files of '${share.name}' cannot be deleted. Nothing was changed. The share can be deleted without its files`,
+    );
+  const other = others.find((candidate) => foldersOverlap(share.path, candidate.path));
+  if (other !== undefined) {
+    throw refuse(
+      `the share '${other.name}' uses /shares/${other.path}, which is the folder ${folder}, or inside or above it`,
+    );
+  }
+  if (share.path.includes("  ")) {
+    throw refuse(`the folder ${folder} has several spaces in a row, which Samba reads as one`);
+  }
+  const real = join(ctx.sharesDir, share.path);
+  const mounts = await ctx.mountPoints().catch(() => []);
+  if (mounts.some((point) => point === real || point.startsWith(`${real}${sep}`))) {
+    throw refuse(`${folder} is a mount point, or has one below it`);
+  }
+  let current = ctx.sharesDir;
+  for (const part of share.path.split("/")) {
+    current = join(current, part);
+    // A folder that does not exist, or that cannot be looked at here, is left to smbctl.
+    const found = await lstat(current).catch(() => undefined);
+    if (found === undefined) return;
+    if (!found.isDirectory()) throw refuse(`a part of ${folder} is a link or not a folder`);
+  }
+}
+
+/** What happened to the files of a share that was deleted with its files. */
+export function filesOutcome(notices: readonly Notice[]): "deleted" | "kept" | "partly" {
+  if (notices.some((notice) => notice.code === "files-left")) return "partly";
+  return notices.some((notice) => notice.code === "files-kept") ? "kept" : "deleted";
+}
+
+const reasonOf = (error: unknown): string => messageOf(error).slice(0, MAX_WARNING);
+
+/**
+ * Deletes the share. Its folder and files are kept, unless deleteFiles is given. A warning with the
+ * code "files-kept" or "files-left" then says that not everything was deleted.
+ *
+ * beforePurge runs when the folder has been set aside, before the slow deletion, and must not
+ * throw. It is where the deletion is recorded: the process can be killed while it deletes.
+ */
 export async function deleteShare(
   ctx: ServiceContext,
-  input: BasedOn & { name: string },
+  input: BasedOn & { name: string; deleteFiles?: boolean; beforePurge?: () => Promise<void> },
 ): Promise<Notice[]> {
-  return ctx.lock.run(async () => {
-    const config = await loadForChange(ctx, input);
-    const { name } = getShare(config, input.name);
-    const next = structuredClone(config);
-    next.shares = next.shares.filter((share) => share.name !== name);
-    const applied = await saveAndApply(ctx, config, next);
-    return [
-      ...applied,
-      ...(await disconnect("share", name, () => ctx.smbctl.shareDisconnect(name))),
-    ];
-  });
+  const { notices, setAside } = await ctx.lock.run(
+    async (): Promise<{ notices: Notice[]; setAside?: string | undefined }> => {
+      const config = await loadForChange(ctx, input);
+      const share = getShare(config, input.name);
+      const { name, path } = share;
+      const next = structuredClone(config);
+      next.shares = next.shares.filter((other) => other.name !== name);
+      if (input.deleteFiles) await checkDeletable(ctx, share, next.shares);
+      const applied = await saveAndApply(ctx, config, next);
+      const failed = await disconnect("share", name, () => ctx.smbctl.shareDisconnect(name));
+      const notices = [...applied, ...failed];
+      if (!input.deleteFiles) return { notices };
+      const kept = (reason: string): Notice => ({
+        level: "warning",
+        code: "files-kept",
+        path,
+        reason,
+      });
+      // A client that is still connected could still be writing.
+      if (failed.length > 0) {
+        return { notices: [...notices, kept("a client could not be disconnected")] };
+      }
+      try {
+        return { notices, setAside: await ctx.smbctl.shareSetAside(path) };
+      } catch (error) {
+        return { notices: [...notices, kept(reasonOf(error))] };
+      }
+    },
+  );
+  if (setAside === undefined) return notices;
+  await input.beforePurge?.();
+  // Outside the lock: a large folder takes long, and others only wait a few seconds for the lock.
+  try {
+    await ctx.smbctl.sharePurge(setAside);
+  } catch (error) {
+    notices.push({ level: "warning", code: "files-left", path: setAside, reason: reasonOf(error) });
+  }
+  return notices;
 }
 
 export async function grantAccess(

@@ -55,7 +55,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 | Area | Feature |
 |---|---|
-| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition, never data: that is always done by hand on the server. |
+| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting removes only the definition and keeps the data, unless the administrator asks for the files to be deleted too: `share del --delete-files` on the command line (in the web UI from task 04.11). It is off by default and cannot be undone. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Users | Create, change password, disable/enable, delete. |
 | Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `sambadrome status`. The dashboard also says whether network discovery is on, and the server's name. |
@@ -129,6 +129,8 @@ flowchart LR
   - `user-del <name>` – deletes the Samba password, closes the user's connections and deletes the Linux user.
   - `share-mkdir <path>` – creates the folder of a new share under `/shares`, owned by `shareowner`, or reports the owner and mode of one that exists. It never changes an existing folder.
   - `share-disconnect <name>` – closes all open connections to a share.
+  - `share-setaside <path>` – the first, quick step of deleting a share's files: renames the folder, in the same parent folder, to a name that starts with `.sambadrome-deleting-`, and prints the new path. A new share can then use the old name at once.
+  - `share-purge <path>` – the second step: deletes a folder that was set aside, and no other. The content is deleted as `shareowner`, and root only removes the empty folder. Links are removed, never followed. Both steps refuse a folder that a share in the installed `smb.conf` uses (or one inside or above it), that is or holds a mount point, that has several spaces in a row or that is reached through a link.
   - `apply` – reads the candidate `smb.conf` from stdin, refuses every line that Sambadrome does not write itself and every folder outside `/shares`, demands the LAN address that `init-samba` has checked, if there is one, validates it with `testparm -s`, installs it and runs `smbcontrol smbd reload-config`. If a step fails, the old file stays in place. It then writes Avahi's file for the visible Time Machine shares, or removes it when there are none. A failure there is only a warning: the new `smb.conf` stays in force.
   - `sync-users` – at startup: reads `<name> enabled|disabled` lines from stdin, removes the Linux users that are no longer in `config.json`, recreates the others, and enables or disables the Samba accounts. If only the case of a name has changed, the user may need a new password, and a warning says so.
   - `status` – first checks that `smbd` runs and answers `smbcontrol smbd ping`, and otherwise exits with code 4 and `smbd is not running`. Then it returns `smbstatus --json`.
@@ -185,12 +187,16 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 `sambadrome` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it sambadrome sambadrome <command>`.
 
 - `user list|add|passwd|enable|disable|del`
-- `share list|add|edit|del`: `share add` takes `--path`, `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
+- `share list|add|edit|del`: `share del` keeps the files, unless `--delete-files` is given; `share add` takes `--path`, `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
 - `access grant|revoke`
 - `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run.
 - `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). `reset-admin` and `status` are the only commands of one word, and `docker exec sambadrome reset-admin` works as well.
 
-It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. Deleting does not ask for confirmation, so the commands work in scripts.
+It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. Deleting does not ask for confirmation, so the commands work in scripts, also with `--delete-files`, which is explicit.
+
+### Deleting a share's files
+
+The service layer first refuses what it can know: a folder that another share uses (or one inside or above it), a mount point, a link and several spaces in a row. It then removes the share from `config.json`, applies, disconnects the clients and sets the folder aside, all under the lock. The slow deletion runs after the lock is released, so other changes do not wait for it. Before it starts, the audit log gets its first line, because interrupting the command does not stop the deletion but would keep the outcome from being written. The files are kept, with a warning, when a client could not be disconnected or the folder could not be set aside. When the deletion fails or is only partly done, the warning gives the path of what is left. A container that is stopped during a deletion can leave a folder named `.sambadrome-deleting-…`, which can be deleted by hand.
 
 ## Data model
 
@@ -451,7 +457,7 @@ The threat model, what runs as root and the risks that remain are in [docs/secur
 - **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers. An anonymous session gets no shares, user names or account details (`restrict anonymous = 2`), though it can find out whether a share with a guessed name exists. Samba does not limit password guessing (see [docs/security.md](docs/security.md#another-machine-on-the-lan)).
 - **Host networking:** Docker no longer limits which interfaces the ports are on. With `LAN_IP`, Sambadrome binds `smbd` and the web UI to that address itself, and the host's firewall applies to the ports, unlike with published ports. `smbctl apply` demands the address that `init-samba` has checked, so the web UI cannot change the binding. `wsdd` runs as the user `wsdd`, and Avahi drops root by itself. Avahi's socket is on every address, but it only answers on the LAN interface (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
 - **Audit log:** who did what and when, but never passwords.
-  - **Format:** JSON Lines in `/data/config/audit.log` (mode `0640`, owner and mode put back by `init-samba` at every start). Fields: `time` (UTC, ISO 8601), `actor` (`admin` or `cli`), `source` (`web` or `cli`), `address` (web only), `action`, `target`, `level`, `result`, `error` and `original` (Samba's own error text).
+  - **Format:** JSON Lines in `/data/config/audit.log` (mode `0640`, owner and mode put back by `init-samba` at every start). Fields: `time` (UTC, ISO 8601), `actor` (`admin` or `cli`), `source` (`web` or `cli`), `address` (web only), `action`, `target`, `level`, `files` (for `share.del`: `deleted`, `kept` or `partly`; a deletion of files also writes a line with `deleting` before the slow step, so that an interrupted one is in the log; older lines have none), `result`, `error` and `original` (Samba's own error text).
   - **Logged:** every change to users, shares and access that reached Samba, also one that was rolled back, and login, failed login, logout, setup, a wrong setup token, a changed or refused admin password and `reset-admin`. Not logged: changes refused before Samba, and attempts refused by the rate limit or before the password or token was compared.
   - **Rotation:** at `AUDIT_LOG_MAX_MB` (default 10) the file becomes `audit.log.1`, and one old file is kept. The web UI and the CLI write under a lock in `/run/sambadrome` (`audit.lock`), so lines are never mixed or cut.
   - **Never written:** passwords, password hashes, setup tokens, session IDs and CSRF tokens. If an entry cannot be written, the action stays done, the failure goes to the container's log and a warning is shown.

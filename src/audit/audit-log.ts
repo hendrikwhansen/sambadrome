@@ -39,6 +39,11 @@ export interface AuditEntry {
   target?: string | undefined;
   /** Only for access.grant. */
   level?: "r" | "rw" | undefined;
+  /**
+   * Only for share.del: what happened to the files. A deletion first writes an entry with
+   * "deleting" and then one with the outcome. An older entry has none.
+   */
+  files?: "deleting" | "deleted" | "kept" | "partly" | undefined;
   result: "ok" | "failed";
   /** The plain message, when the action failed. */
   error?: string | undefined;
@@ -56,6 +61,7 @@ const entrySchema = z.object({
   action: z.enum(AUDIT_ACTIONS),
   target: z.string().optional(),
   level: z.enum(["r", "rw"]).optional(),
+  files: z.enum(["deleting", "deleted", "kept", "partly"]).optional(),
   result: z.enum(["ok", "failed"]),
   error: z.string().optional(),
   original: z.string().optional(),
@@ -84,6 +90,7 @@ export class AuditLog {
       action: entry.action,
       target: entry.target,
       level: entry.level,
+      files: entry.files,
       result: entry.result,
       error: entry.error,
       original: entry.original,

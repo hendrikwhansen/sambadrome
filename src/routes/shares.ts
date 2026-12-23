@@ -163,6 +163,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const { name } = request.params;
     return makeChange(request, reply, service, {
       audit: { action: "share.del", target: name },
+      made: () => ({ files: "kept" }),
       run: (revision) => deleteShare(service, { name, revision }),
       done: `Share '${name}' was deleted. Its files are kept.`,
       next: "/shares",

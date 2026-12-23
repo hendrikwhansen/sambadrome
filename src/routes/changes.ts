@@ -11,6 +11,8 @@ import { formValue, sentence } from "./forms.ts";
 export interface Change {
   /** What the audit entry records. */
   audit: AuditWhat;
+  /** Adds to the audit entry of a change that was made what only its notices tell. */
+  made?: (notices: Notice[]) => Partial<AuditWhat>;
   /** Calls the service layer. Must pass the revision on, so that an old form is refused. */
   run: (revision: number) => Promise<Notice[]>;
   /** Said on the next page and in the log, such as "User 'alice' was created." Never a password. */
@@ -47,13 +49,13 @@ export async function makeChange(
   request: FastifyRequest,
   reply: FastifyReply,
   service: ServiceContext,
-  { run, done, next, form, audit }: Change,
+  { run, done, next, form, audit, made }: Change,
 ): Promise<FastifyReply> {
   const revision = sentRevision(request);
   try {
     const notices = await run(revision);
     request.session.set("notice", done);
-    const warning = await auditRequest(request, audit);
+    const warning = await auditRequest(request, { ...audit, ...made?.(notices) });
     request.session.set("notices", warning ? [...notices, warning] : notices);
     request.log.info(done);
     return reply.redirect(next, 303);

@@ -59,6 +59,11 @@ describe("the documented privileges", () => {
     });
     const same: [string, string, string][] = [
       ["test/integration/compose.yaml", await read("test/integration/compose.yaml"), "samba"],
+      [
+        "test/integration/compose.delete.yaml",
+        await read("test/integration/compose.delete.yaml"),
+        "samba",
+      ],
       ["README.md", composeIn(await read("README.md")), "sambadrome"],
       ["VISION.md", composeIn(await read("VISION.md")), "sambadrome"],
     ];

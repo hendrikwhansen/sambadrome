@@ -153,6 +153,24 @@ describe("the audit log page", () => {
     });
   });
 
+  it("says what happened to the files of a deleted share", async () => {
+    await withWeb(async (web) => {
+      const browser = await loggedIn(web);
+      const del = { ...web1, action: "share.del" as const };
+      await web.audit.append({ ...del, files: "deleting", target: "d" });
+      await web.audit.append({ ...del, files: "deleted", target: "a" });
+      await web.audit.append({ ...del, files: "kept", target: "b" });
+      await web.audit.append({ ...del, files: "partly", target: "c" });
+      await web.audit.append({ ...del, target: "old" });
+      const body = (await browser.get("/audit")).body;
+      assert.ok(body.includes("share.del, file deletion started</td><td>d</td>"));
+      assert.ok(body.includes("share.del, files deleted</td><td>a</td>"));
+      assert.ok(body.includes("share.del, files kept</td><td>b</td>"));
+      assert.ok(body.includes("share.del, files partly deleted</td><td>c</td>"));
+      assert.ok(body.includes("share.del</td><td>old</td>"));
+    });
+  });
+
   it("escapes the target", async () => {
     await withWeb(async (web) => {
       const browser = await loggedIn(web);

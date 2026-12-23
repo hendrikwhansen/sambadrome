@@ -125,6 +125,25 @@ export class Smbctl {
     return this.#disconnect(["share-disconnect", name]);
   }
 
+  /**
+   * Renames a folder under /shares within its parent folder, so that sharePurge can delete it. A new
+   * share can use the old name at once. Returns the new path, or undefined when there is no folder.
+   */
+  async shareSetAside(path: string): Promise<string | undefined> {
+    const { stdout } = await this.#smbctl(["share-setaside", path]);
+    const setAside = stdout.replace(/\n$/, "");
+    if (setAside === "") return undefined;
+    if (!/(^|\/)\.sambadrome-deleting-[A-Za-z0-9]{6}$/.test(setAside)) {
+      throw new SmbctlError(`unexpected answer from share-setaside: ${stdout}`);
+    }
+    return setAside;
+  }
+
+  /** Deletes a folder that was set aside, with everything in it. May take long. */
+  async sharePurge(setAside: string): Promise<void> {
+    await this.#smbctl(["share-purge", setAside]);
+  }
+
   /** The answer of smbstatus as JSON, or undefined when smbd is not running. */
   async status(): Promise<string | undefined> {
     try {

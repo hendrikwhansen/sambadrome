@@ -33,7 +33,7 @@ Build the core that the web UI will later sit on: the configuration model, the g
   - The user and group `shareowner`, created at startup with `PUID`/`PGID`.
   - The sudoers rule `/etc/sudoers.d/webui`, which allows `webui` to run only `smbctl`.
 - **s6 init step `init-samba`:** it runs `src/startup.ts` as `webui`: `sync-users`, then generate and apply `smb.conf`, then `smbd` starts.
-- **Service layer** (`src/samba/`, `src/config/`): functions to add, change and remove users, shares and access. Each one validates, writes `config.json`, generates `smb.conf`, calls `smbctl` (with `execFile`, passwords via stdin) and rolls `config.json` back if a step fails. Deleting a user also removes it from every share's access list. Deleting a share never deletes data.
+- **Service layer** (`src/samba/`, `src/config/`): functions to add, change and remove users, shares and access. Each one validates, writes `config.json`, generates `smb.conf`, calls `smbctl` (with `execFile`, passwords via stdin) and rolls `config.json` back if a step fails. Deleting a user also removes it from every share's access list. Deleting a share keeps its data, unless the administrator asks for it to be deleted (task 04.10).
 - **CLI `sambadrome`** inside the image, used as `docker exec -it sambadrome sambadrome <command>`:
   - `user list|add|passwd|enable|disable|del`. Passwords are read from a prompt or from stdin, never from arguments.
   - `share list|add|edit|del`. The folder in `share add` is given with `--path` and defaults to the share's name. `share edit` changes only the comment, visible/hidden and read-only.

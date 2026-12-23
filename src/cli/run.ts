@@ -12,7 +12,14 @@ import type { AdminStore } from "../auth/admin-store.ts";
 import type { AccessLevel } from "../config/schema.ts";
 import { detailOf, messageOf } from "../errors.ts";
 import type { Notice } from "../samba/notices.ts";
-import { addShare, deleteShare, editShare, grantAccess, revokeAccess } from "../samba/shares.ts";
+import {
+  addShare,
+  deleteShare,
+  editShare,
+  filesOutcome,
+  grantAccess,
+  revokeAccess,
+} from "../samba/shares.ts";
 import { readStatus } from "../samba/status.ts";
 import type { ServiceContext } from "../samba/transaction.ts";
 import { addUser, changePassword, deleteUser, setUserEnabled } from "../samba/users.ts";
@@ -39,6 +46,7 @@ const OPTIONS = {
   "read-only": { type: "boolean" },
   writable: { type: "boolean" },
   "time-machine": { type: "string" },
+  "delete-files": { type: "boolean" },
 } as const;
 
 type Options = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>["values"];
@@ -60,8 +68,10 @@ function either(options: Options, yes: keyof Options, no: keyof Options): boolea
 async function change(
   ctx: CliContext,
   action: Promise<Notice[]>,
-  done: string,
+  done: string | ((notices: Notice[]) => string),
   what: AuditWhat,
+  /** Adds to the audit entry of a change that was made what only its notices tell. */
+  made: (notices: Notice[]) => Partial<AuditWhat> = () => ({}),
 ): Promise<void> {
   let notices: Notice[];
   try {
@@ -74,9 +84,9 @@ async function change(
     }
     throw error;
   }
-  ctx.stdout(done);
+  ctx.stdout(typeof done === "string" ? done : done(notices));
   for (const notice of notices) ctx.stderr(`${notice.level}: ${noticeText(notice)}`);
-  const reason = await writeEntry(ctx.audit, CLI, what);
+  const reason = await writeEntry(ctx.audit, CLI, { ...what, ...made(notices) });
   if (reason !== undefined) warnAudit(ctx, reason);
 }
 
@@ -211,17 +221,33 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   "share del": {
-    usage: "<name>",
-    summary: "Delete a share. The folder and its files are kept",
+    usage: "<name> [--delete-files]",
+    summary:
+      "Delete a share. The folder and its files are kept, unless --delete-files is given: it deletes them too, which cannot be undone",
     arguments: 1,
-    options: [],
-    run: (ctx, [name = ""]) =>
-      change(
+    options: ["delete-files"],
+    run: (ctx, [name = ""], options) => {
+      const deleteFiles = options["delete-files"] === true;
+      const files = (notices: Notice[]) => (deleteFiles ? filesOutcome(notices) : "kept");
+      const said = {
+        deleted: `Share '${name}' was deleted, and so were its files.`,
+        kept: `Share '${name}' was deleted. Its files are kept.`,
+        partly: `Share '${name}' was deleted, but not all of its files.`,
+      };
+      const what = { action: "share.del", target: name } as const;
+      // Written before the slow deletion: an interrupted command would otherwise leave no line.
+      const beforePurge = async () => {
+        const reason = await writeEntry(ctx.audit, CLI, { ...what, files: "deleting" });
+        if (reason !== undefined) warnAudit(ctx, reason);
+      };
+      return change(
         ctx,
-        deleteShare(ctx.service, { name }),
-        `Share '${name}' was deleted. Its files are kept.`,
-        { action: "share.del", target: name },
-      ),
+        deleteShare(ctx.service, { name, deleteFiles, beforePurge }),
+        (notices) => said[files(notices)],
+        what,
+        (notices) => ({ files: files(notices) }),
+      );
+    },
   },
   "access grant": {
     usage: "<share> <user> r|rw",

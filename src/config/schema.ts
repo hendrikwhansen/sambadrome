@@ -137,16 +137,21 @@ export type User = z.infer<typeof userSchema>;
 /** Samba reads several spaces in a row as one. */
 const sambaPath = (path: string): string => `${path.replace(/ +/g, " ")}/`;
 
+/** Whether two folders of shares are the same, or one is inside the other, as Samba reads them. */
+export function foldersOverlap(a: string, b: string): boolean {
+  const first = sambaPath(a);
+  const second = sambaPath(b);
+  return first.startsWith(second) || second.startsWith(first);
+}
+
 /**
  * Why a share cannot have its folder because of another share, or undefined. A Time Machine share
  * has its folder for itself: others could change the backup, and other files are not counted.
  */
 export function folderProblem(share: Share, others: readonly Share[]): string | undefined {
-  const path = sambaPath(share.path);
   const other = others.find((candidate) => {
     if (share.timeMachineGB === undefined && candidate.timeMachineGB === undefined) return false;
-    const taken = sambaPath(candidate.path);
-    return path.startsWith(taken) || taken.startsWith(path);
+    return foldersOverlap(share.path, candidate.path);
   });
   if (other === undefined) return undefined;
   const { name } = other.timeMachineGB === undefined ? share : other;

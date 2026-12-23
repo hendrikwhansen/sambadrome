@@ -105,7 +105,7 @@ The web UI and the command line run as the user `webui`, without root. s6-overla
 
 | Script or service | What it does | Who can start it |
 |---|---|---|
-| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders under `/shares`, disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
+| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders under `/shares`, deletes the folder of a deleted share (see below), disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
 | Service `smbctl` | Listens on a Unix socket and starts `smbctl` as root for the user ID 64000. It starts no other program. | The container, at start. |
 | `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. | The container, at start. |
 | `stage2-hook` | Adds the discovery services that `DISCOVERY` asks for. | The container, at start. |
@@ -118,13 +118,24 @@ The web UI and the command line run as the user `webui`, without root. s6-overla
 
 The environment variables of these scripts come from whoever starts the container. That person has root on the host anyway.
 
+### Deleting the folder of a share
+
+Folders directly under `/shares` can only be renamed and removed by root, so `smbctl` has two subcommands for `share del --delete-files`:
+
+- `share-setaside <folder>` renames the folder, **as root**, within the same parent folder, to `.sambadrome-deleting-` and six random letters and digits. Nothing in it changes. The exception: if the file system refuses the rename as one across devices, which takes an unusual setup such as a folder that comes from an image layer, BusyBox `mv` copies the folder and deletes the original instead, all as root.
+- `share-purge <folder>` accepts only a folder with such a name. It deletes the content **as `shareowner`** (`PUID`/`PGID`), so it deletes nothing that an SMB user with write access to the folder could not delete. Links are removed, never followed. Only the empty folder itself is removed by root, with `rmdir`. What `shareowner` cannot delete stays.
+
+Both refuse, and change nothing, when the text of the path is invalid, when a part of it is a link or not a folder, when it has several spaces in a row, when the folder or one below it is a mount point (read from `/proc/self/mountinfo`, so also a bind mount of the same disk), and when a share in the installed `smb.conf` uses the folder, one inside it or one above it.
+
 ## Accepted risks
 
 ### A web process that has been taken over
 
 Sambadrome assumes that someone may find a way to take over the web process. That must not give them root in the container, accounts that Sambadrome did not create, folders outside `/shares` or settings in `smb.conf` that Sambadrome does not write. What it does give them is listed here.
 
-**It can use everything `smbctl` offers.** It can create users, give them access to every share, change passwords, delete users, disconnect clients and create folders under `/shares`. This is accepted: it is what the web UI does.
+**It can use everything `smbctl` offers.** It can create users, give them access to every share, change passwords, delete users, disconnect clients, and create and delete folders under `/shares`. This is accepted: it is what the web UI does.
+
+**It can delete the files in the shares.** It can install an `smb.conf` without a share, and then set aside and delete that share's folder, or any other folder under `/shares` that is not a mount point and has none below it. The content that it can delete this way is what `shareowner` can write, which it could also delete over SMB, by giving itself a user with access. Root does two things for it that SMB write access does not: it renames a folder, also one that belongs to another account (the content stays, under the new name), and it removes a folder that is empty, whoever owns it. This is accepted: deleting a share with its files is something the administrator asks for in the web UI or on the command line. Keep a backup of what must not be lost.
 
 **It reaches the files and the configuration without `smbctl`.**
 
@@ -167,6 +178,10 @@ This is accepted: whoever can call `smbctl` can already give every SMB user acce
 `PUID` and `PGID` may be the ID of an account or a group that comes with Alpine or its packages, for example 101, which `wsdd` uses. Only Sambadrome's own IDs are refused, because an ID such as the group 100 is common on hosts and must work.
 
 A program that runs with such an ID gets more than it needs. It can already read the files in the shares that others may read. With the user ID it could also write in the shares. With the group ID it could also write there, and read `config.json` and the audit log, but never `admin.json` or `session.key`. The other way round, `shareowner` gets the rights of the group, for example to read the list of accounts with the group `shadow`, which holds no password hashes here. This is accepted: it takes a fault in that program first. Choose IDs that are your own to avoid it.
+
+### A deletion that was interrupted
+
+A container that is stopped while the files of a share are deleted can leave a folder named `.sambadrome-deleting-…`. No share uses it, and it can be deleted by hand.
 
 ### Folder names with several spaces in a row
 

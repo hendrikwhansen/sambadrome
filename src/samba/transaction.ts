@@ -20,6 +20,8 @@ export interface ServiceContext {
   sharesDir: string;
   /** The space on the disk of a folder that programs without root can still use. */
   freeBytes: (folder: string) => Promise<number>;
+  /** The folders that something is mounted on. */
+  mountPoints: () => Promise<string[]>;
 }
 
 /** The revision a change is based on. Left out, the change is made whatever the revision is. */
@@ -40,7 +42,7 @@ export async function loadForChange(ctx: ServiceContext, { revision }: BasedOn):
 }
 
 /** Notices are kept in the session cookie, which must stay small. */
-const MAX_WARNING = 300;
+export const MAX_WARNING = 300;
 
 /**
  * Saves and applies a new configuration and gives `next` its new revision. If that fails, the

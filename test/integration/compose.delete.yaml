@@ -1,0 +1,32 @@
+# Like compose.yaml, with volumes mounted below /shares. delete-files.test.ts uses it to check that
+# Sambadrome never deletes what is mounted there. They are on the same disk as the shares volume.
+services:
+  samba:
+    image: ${SAMBADROME_IMAGE:-sambadrome:dev}
+    # The same privileges as in compose.example.yaml. privileges.test.ts compares them.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PUID: "1234"
+      PGID: "100" # an ID that Alpine already uses
+      WEBUI_URL: "http://samba:8080"
+    # nocopy: start with empty folders, as with bind mounts on a new host.
+    volumes:
+      - { type: volume, source: config, target: /data/config, volume: { nocopy: true } }
+      - { type: volume, source: state, target: /var/lib/samba, volume: { nocopy: true } }
+      - { type: volume, source: shares, target: /shares, volume: { nocopy: true } }
+      - { type: volume, source: mounted, target: /shares/Mounted, volume: { nocopy: true } }
+      - { type: volume, source: inner, target: "/shares/Holder/in side", volume: { nocopy: true } }
+  client:
+    image: alpine:3.25
+    init: true
+    command: sh -c "apk add --no-cache samba-client curl && exec sleep infinity"
+    volumes:
+      - shares:/shares
+volumes:
+  config:
+  state:
+  shares:
+  mounted:
+  inner:

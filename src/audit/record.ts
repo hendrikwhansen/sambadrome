@@ -17,6 +17,8 @@ export interface AuditWhat {
   action: AuditAction;
   target: string;
   level?: AccessLevel;
+  /** For share.del that was made. "deleting" is written before the slow deletion. */
+  files?: "deleting" | "deleted" | "kept" | "partly";
 }
 
 export interface AuditFailure {

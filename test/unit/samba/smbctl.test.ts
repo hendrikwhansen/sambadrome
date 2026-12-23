@@ -229,3 +229,30 @@ test("status calls smbctl status and returns stdout, or undefined for exit code 
   assert.equal(await new Smbctl(failing(4)).status(), undefined);
   await assert.rejects(new Smbctl(failing(1)).status(), SmbctlError);
 });
+
+test("shareSetAside returns the new path, or undefined when there is no folder", async () => {
+  const answer = (stdout: string) => new Smbctl(async () => ({ stdout, stderr: "" }));
+  const path = "a b/.sambadrome-deleting-Ab12Cd";
+  assert.equal(await answer(`${path}\n`).shareSetAside("a b/c"), path);
+  assert.equal(
+    await answer(".sambadrome-deleting-Ab12Cd\n").shareSetAside("c"),
+    ".sambadrome-deleting-Ab12Cd",
+  );
+  assert.equal(await answer("").shareSetAside("c"), undefined);
+  for (const stdout of ["c\n", "x.sambadrome-deleting-Ab12Cd\n", ".sambadrome-deleting-\n"]) {
+    await assert.rejects(answer(stdout).shareSetAside("c"), /unexpected answer/);
+  }
+});
+
+test("shareSetAside and sharePurge run their subcommands", async () => {
+  const { run, calls } = fake();
+  await new Smbctl(run).shareSetAside("-a b");
+  await new Smbctl(run).sharePurge(".sambadrome-deleting-Ab12Cd");
+  assert.deepEqual(
+    calls.map((call) => call.args.slice(2)),
+    [
+      ["share-setaside", "-a b"],
+      ["share-purge", ".sambadrome-deleting-Ab12Cd"],
+    ],
+  );
+});

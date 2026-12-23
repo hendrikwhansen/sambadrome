@@ -15,6 +15,8 @@ Context files: `VISION.md`, `CLAUDE.md`, `tasks/02-overview.md`, `tasks/03-overv
 | [04.6](04.6-share-page.md) | Change and delete a share | 04.4, 04.5 | A page per share: details, who has access, edit, and delete with a confirmation page that says the files are kept (D1, D3, D4). |
 | [04.7](04.7-share-access.md) | Access per share with htmx | 04.6 | Access is given, switched and removed one user at a time, without loading the page again (D5). |
 | [04.8](04.8-end-to-end-and-docs.md) | End-to-end tests and documentation | 04.7 | The epic is tested over HTTP and with `smbclient` against the container, and the documents are up to date. |
+| [04.10](04.10-delete-files-of-a-share.md) | Delete a share's files, in smbctl and on the command line | 11.10 | `share del --delete-files` deletes the folder too. Added after v0.7.1, at the owner's request. |
+| [04.11](04.11-delete-files-in-web-ui.md) | Delete a share's files in the web UI | 04.10 | A checkbox on the confirmation page, off by default. |
 
 ## Decisions
 

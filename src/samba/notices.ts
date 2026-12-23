@@ -19,6 +19,10 @@ export type Notice =
       folder: FolderState;
       owner: { uid: number; gid: number };
     }
+  /** The files of a deleted share were to be deleted, but none were touched. */
+  | { level: "warning"; code: "files-kept"; path: string; reason: string }
+  /** Deleting failed or was only partly done. The path is that of the folder with what is left. */
+  | { level: "warning"; code: "files-left"; path: string; reason: string }
   | { level: "note"; code: "access-after-reconnect"; share: string }
   | { level: "note"; code: "limit-after-reconnect"; share: string }
   | { level: "warning"; code: "limit-over-space"; share: string; limitGB: number; roomGB: number }
@@ -70,6 +74,12 @@ export function describeNotice(notice: Notice): NoticeText {
       };
     case "folder-not-owned":
       return describeFolder(notice);
+    case "files-kept":
+      return { text: `the files in /shares/${notice.path} were kept: ${notice.reason}` };
+    case "files-left":
+      return {
+        text: `not all files were deleted. What is left is in /shares/${notice.path}, which you can delete by hand on the server: ${notice.reason}`,
+      };
     case "access-after-reconnect":
       return {
         text: `clients that are already connected to '${notice.share}' can write when they have reconnected`,

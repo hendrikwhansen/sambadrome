@@ -104,6 +104,14 @@ docker exec sambadrome sambadrome access grant Data alice rw
 docker exec sambadrome sambadrome share add Mac-alice --time-machine 500   # for backups from a Mac, up to 500 GB
 ```
 
+`share del` keeps the share's folder and files. With `--delete-files`, it deletes the folder and everything in it too. **This cannot be undone**, and no question is asked:
+
+```sh
+docker exec sambadrome sambadrome share del Data --delete-files
+```
+
+It refuses, and keeps the share, when another share uses the folder, one inside it or one above it, when the folder or one below it is a mount point, or when the name of the folder has several spaces in a row. The files are deleted with the same rights as SMB users have (`PUID`/`PGID`), so files that belong to another account can be left. A warning then says where they are. A large folder takes a while, and the name of the share can be used again meanwhile. Interrupting the command, for example with Ctrl-C, does not stop the deletion. The audit log has a line when the deletion starts and another with the outcome, which is missing if the command was interrupted. If the container is stopped during a deletion, a folder named `.sambadrome-deleting-…` can be left where the share's folder was, and you can delete it by hand.
+
 With `-it`, the command asks for the password twice. In a script, use `-i` and give the password as the first line on stdin, never as an argument:
 
 ```sh
@@ -134,7 +142,7 @@ The user name is `admin`. The password is set the first time the web UI is opene
 - **Audit log:** every change to users, shares and access (also one that was rolled back), every login, failed login and logout, the setup (also a wrong setup token), a changed or refused admin password, and `reset-admin` are written to `./config/audit.log` as JSON Lines, and the page "Audit log" shows them, newest first, with a filter by action and target and 50 entries per page. When the file reaches `AUDIT_LOG_MAX_MB` it is moved to `audit.log.1`, and the older `audit.log.1` is deleted. Times are shown in `TZ`. Passwords and the setup token are never written. If an entry cannot be written, the change stays made and a warning is shown.
 - **Errors:** known errors from Samba are explained in plain words, with Samba's own text in a closed "Details" element. The original text is also in the container's log.
 - **Changed in the meantime:** if shares or users have been changed since a page was opened, in another tab or on the command line, the page refuses to save and asks you to load it again. Nothing is overwritten.
-- **Deleting a share** never deletes its folder or files. Delete them on the server if you do not need them.
+- **Deleting a share** in the web UI never deletes its folder or files. Delete them on the server if you do not need them, or delete the share on the command line with `--delete-files` (see [The command line](#the-command-line)).
 - **Forgotten password:** run `docker exec sambadrome reset-admin`. It deletes the admin password, logs everyone out and returns to setup mode with a new token in the log. Shares, users and connected clients are not touched.
 - **Limits:** 10 wrong passwords in 15 minutes from one address block that address, and 100 in total block new logins for everyone until the 15 minutes are over. Those who are already logged in are not affected, and restarting the container clears the block.
 - **A damaged `admin.json`:** the web UI is closed with a message, and Samba keeps running. Restore the file from a backup, or run `reset-admin`.

@@ -251,3 +251,26 @@ test("the newline that ends a cut line counts in the size check", async () => {
     assert.ok((await stat(log.file)).size <= Buffer.byteLength(cut) + lineBytes);
   });
 });
+
+test("what happened to the files is kept, and a line without it is still read", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-audit-"));
+  try {
+    const log = logIn(dir);
+    await appendFile(
+      log.file,
+      `{"time":"2026-12-18T10:00:00.000Z","actor":"cli","source":"cli","action":"share.del","target":"old","result":"ok"}\n`,
+    );
+    await log.append(entry("new", { action: "share.del", files: "partly" }));
+    const entries = await log.read();
+    assert.deepEqual(
+      entries.map((found) => [found.target, found.files]),
+      [
+        ["new", "partly"],
+        ["old", undefined],
+      ],
+    );
+    assert.match(await readFile(log.file, "utf8"), /"files":"partly","result":"ok"\}\n$/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
