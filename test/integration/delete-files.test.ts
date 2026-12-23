@@ -138,11 +138,28 @@ describe("share del", () => {
   });
 
   it("--delete-files of a share whose folder is gone succeeds", async () => {
+    // Without another folder, the disk of the storage would seem not to be mounted.
+    await addShare("Stays");
     await addShare("Gone");
     await sh("rmdir /shares/Gone");
     const deleted = await del("Gone");
     assert.equal(deleted.code, 0, deleted.stderr);
     assert.match(deleted.stdout, /and so were its files/);
+    const stays = await del("Stays");
+    assert.equal(stays.code, 0, stays.stderr);
+  });
+
+  it("--delete-files is refused when no share folder of the storage is there", async () => {
+    assert.deepEqual(await shareNames(), []);
+    await addShare("Gone");
+    await sh("rmdir /shares/Gone");
+    const refused = await del("Gone");
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.stderr, /probably not mounted on the host/);
+    assert.deepEqual(await shareNames(), ["Gone"]);
+    const deleted = await sambadrome("share", "del", "Gone");
+    assert.equal(deleted.code, 0, deleted.stderr);
+    assert.deepEqual(await shareNames(), []);
   });
 
   it("deletes while a client has a file open", async () => {

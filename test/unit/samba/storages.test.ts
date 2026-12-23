@@ -51,6 +51,8 @@ test("a file that is missing or cannot be right is an error", async () => {
   }
 });
 
+const folderMissing = async () => false;
+
 const share = (name: string, storage?: string) => ({
   name,
   path: "films",
@@ -67,7 +69,7 @@ test("the storages that are gone come after those that are mounted", async () =>
     { name: "files", dir: "/storage/files" },
   ];
   const shares = [share("A"), share("B", "music"), share("C", "media"), share("D", "media")];
-  const listed = await listStorages({ storages }, { shares });
+  const listed = await listStorages({ storages, folderMissing }, { shares });
   assert.deepEqual(listed, [
     { name: "shares", folder: "/shares", state: "available", shares: ["A"] },
     { name: "files", folder: "/storage/files", state: "available", shares: [] },
@@ -80,6 +82,69 @@ test("the storages that are gone come after those that are mounted", async () =>
     "the storage 'media' is gone: nothing is mounted at /storage/media. These shares cannot be used until it is back: C, D. Mount its folder again in compose.yaml and run 'docker compose up -d'",
     "the storage 'music' is gone: nothing is mounted at /storage/music. These shares cannot be used until it is back: B. Mount its folder again in compose.yaml and run 'docker compose up -d'",
   ]);
+});
+
+const emptyText = (name: string, folder: string, shares: string) =>
+  `the disk of the storage '${name}' (${folder}) is probably not mounted on the host, because the folders of all its shares are missing: ${shares}. New shares are refused there. Mount the disk and restart the container. If you deleted the folders yourself, delete the shares`;
+
+/** The states of the storages "shares" and "media" when only the folders "there" exist. */
+async function states(shares: ReturnType<typeof share>[], ...there: string[]) {
+  const asked: string[] = [];
+  const found = there.map((folder) => join(folder));
+  const listed = await listStorages(
+    {
+      storages: [
+        { name: "shares", dir: "/shares" },
+        { name: "media", dir: "/storage/media" },
+      ],
+      folderMissing: async (_dir, folder) => {
+        asked.push(folder);
+        return !found.includes(folder);
+      },
+    },
+    { shares },
+  );
+  return { listed, state: listed.map((storage) => storage.state), asked };
+}
+
+const inFolder = (name: string, path: string, storage?: string) => ({
+  ...share(name, storage),
+  path,
+});
+
+test("a storage is empty when it has shares and none of their folders are there", async () => {
+  const shares = [inFolder("A", "a"), inFolder("B", "b")];
+  const missing = await states(shares);
+  assert.deepEqual(missing.state, ["empty", "available"]);
+  assert.deepEqual(missing.asked, [join("/shares", "a"), join("/shares", "b")]);
+  const text = emptyText("shares", "/shares", "A, B");
+  assert.deepEqual(missing.listed.map(storageProblem), [text, undefined]);
+  assert.deepEqual(storageProblems(missing.listed), [text]);
+
+  const first = await states(shares, "/shares/a");
+  assert.deepEqual(first.state, ["available", "available"]);
+  // The first folder that is there settles it.
+  assert.deepEqual(first.asked, [join("/shares", "a")]);
+  assert.deepEqual((await states(shares, "/shares/b")).state, ["available", "available"]);
+});
+
+test("a storage without shares is never empty", async () => {
+  const { state, asked } = await states([]);
+  assert.deepEqual(state, ["available", "available"]);
+  assert.deepEqual(asked, []);
+});
+
+test("one storage can be empty while another is available", async () => {
+  const shares = [inFolder("A", "a"), inFolder("C", "c", "media")];
+  assert.deepEqual((await states(shares, "/shares/a")).state, ["available", "empty"]);
+});
+
+test("a storage is not empty when it is not known whether the folders are there", async () => {
+  const listed = await listStorages(
+    { storages: at("shares"), folderMissing },
+    { shares: [share("A")] },
+  );
+  assert.equal(listed[0]?.state, "available");
 });
 
 const at = (...names: string[]) => names.map((name) => ({ name, dir: `/${name}` }));
@@ -148,7 +213,7 @@ test("the free space of a storage that is gone, or cannot be read, is not known"
 test("what is wrong with the storages also says when none is mounted", async () => {
   const shares = [share("A", "media")];
   const problems = async (storages: { name: string; dir: string }[], list = shares) =>
-    storageProblems(await listStorages({ storages }, { shares: list }));
+    storageProblems(await listStorages({ storages, folderMissing }, { shares: list }));
   assert.deepEqual(await problems(at("media")), []);
   assert.deepEqual(await problems([], []), [NO_STORAGE]);
   const [none, gone, ...rest] = await problems([]);

@@ -23,6 +23,11 @@ export interface ServiceContext {
   freeBytes: (folder: string) => Promise<number>;
   /** The folders that something is mounted on. */
   mountPoints: () => Promise<string[]>;
+  /**
+   * Whether a folder in a storage is certainly not there. "dir" is the folder of the storage. An
+   * error or no answer is not certain.
+   */
+  folderMissing: (dir: string, folder: string) => Promise<boolean>;
 }
 
 /** The revision a change is based on. Left out, the change is made whatever the revision is. */

@@ -297,3 +297,28 @@ test("the files of a share in a storage that is gone cannot be deleted", async (
     assert.equal((await ctx.store.load()).shares.length, 1);
   });
 });
+
+test("the files are not deleted when the disk is probably not mounted", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.folderMissing = async () => true;
+    await refused(ctx, /^the disk of the storage 'shares' is probably not mounted on the host, so/);
+    await deleteShare(ctx, { name: "Data" });
+    assert.deepEqual(
+      (await ctx.store.load()).shares.map((other) => other.name),
+      ["Media"],
+    );
+  });
+});
+
+test("the files of a share whose folder is gone are deleted when another folder is there", async () => {
+  await withContext(initial, async (ctx) => {
+    ctx.folderMissing = async (dir, folder) => folder === join(dir, "data");
+    await remove(ctx);
+    assert.deepEqual(ctx.commands(), [
+      "apply",
+      "share-disconnect",
+      "share-setaside",
+      "share-purge",
+    ]);
+  });
+});

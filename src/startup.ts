@@ -1,6 +1,6 @@
 // Run by the s6 step init-samba as the user webui, before smbd starts.
 import { stat } from "node:fs/promises";
-import { shareFolder } from "./config/schema.ts";
+import { shareFolder, storageOf } from "./config/schema.ts";
 import { ConfigError } from "./config/store.ts";
 import { detailOf } from "./errors.ts";
 import { protocolNames } from "./network.ts";
@@ -11,7 +11,8 @@ import { readSettings } from "./settings.ts";
 
 async function main(): Promise<void> {
   const { lanAddress, discovery } = readSettings(process.env);
-  const { store, smbctl, storages } = containerService(process.env);
+  const service = containerService(process.env);
+  const { store, smbctl, storages } = service;
   const config = await store.loadOrCreate();
   for (const warning of await smbctl.syncUsers(config.users))
     console.warn(`sambadrome: ${warning}`);
@@ -20,14 +21,16 @@ async function main(): Promise<void> {
     storages: storages.map((storage) => storage.name),
   });
   for (const warning of await smbctl.apply(smbConf)) console.warn(`sambadrome: ${warning}`);
-  for (const storage of await listStorages({ storages }, config)) {
+  const states = await listStorages(service, config);
+  for (const storage of states) {
     const problem = storageProblem(storage);
     if (problem !== undefined) console.warn(`sambadrome: warning: ${problem}`);
   }
+  const empty = new Set(states.filter(({ state }) => state === "empty").map(({ name }) => name));
   for (const share of config.shares) {
     const real = realFolder(storages, share);
     // The warning for its storage names the share.
-    if (real === undefined) continue;
+    if (real === undefined || empty.has(storageOf(share))) continue;
     const missing = await stat(real).then(
       (info) => !info.isDirectory(),
       (error: NodeJS.ErrnoException) => error.code === "ENOENT" || error.code === "ENOTDIR",

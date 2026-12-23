@@ -354,8 +354,8 @@ Open items for the owner:
 | 12.1 | done | 5d0132e | 1 |
 | 12.2 | done | cb3becc | 1 |
 | 12.3 | done | dc0fc04 | 2 |
-| 12.4 | in progress | | |
-| 12.5 | pending | | |
+| 12.4 | done | 6468316 | 1 |
+| 12.5 | in progress | | |
 | 12.6 | pending | | |
 | 12.7 | pending | | |
 | 12.8 | pending | | |
@@ -1025,4 +1025,9 @@ Open items for the owner:
 
 [assumption] The form for a new share has no field for the storage until 12.6, so an error about the storage would not have been shown. `src/views/share-new.eta` now shows it above the form (test in `test/unit/routes/shares.test.ts`); 12.6 can remove that when the field shows its own error.
 [open low] F1: no automatic test covers the timer that ends a command with exit code 137 when a disk never answers (src/cli.ts)
+[note] Recorded, awaiting commit.
+
+## Task 12.5
+
+[assumption] VISION.md says that the log and `status` report a disk that is probably not mounted, and does not mention the dashboard yet; 12.7 adds that.
 [note] Recorded, awaiting commit.

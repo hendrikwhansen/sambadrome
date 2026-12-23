@@ -168,6 +168,8 @@ test("share list marks a storage that is not mounted", () => {
   const state = { name: "media", folder: "/storage/media", shares: ["Data"] };
   const text = shareTable({ ...config, shares }, [{ ...state, state: "not-mounted" }]);
   assert.match(text, /\nData {2}media \(not mounted\) {2}data /);
+  const empty = shareTable({ ...config, shares }, [{ ...state, state: "empty" }]);
+  assert.match(empty, /\nData {2}media \(disk not mounted\?\) {2}data /);
 });
 
 test("storage list shows folder, free space, number of shares and state", () => {
@@ -176,6 +178,7 @@ test("storage list shows folder, free space, number of shares and state", () => 
     storageTable([
       { name: "shares", folder: "/shares", ...available, shares: ["A", "B"], free: 3.4e9 },
       { name: "files", folder: "/storage/files", ...available, shares: [], free: undefined },
+      { name: "films", folder: "/storage/films", state: "empty", shares: ["D"], free: 5e9 },
       {
         name: "media",
         folder: "/storage/media",
@@ -188,6 +191,7 @@ test("storage list shows folder, free space, number of shares and state", () => 
       "NAME    FOLDER          FREE     SHARES  STATE",
       "shares  /shares         3.4 GB   2       available",
       "files   /storage/files  unknown  0       available",
+      "films   /storage/films  -        1       disk not mounted?",
       "media   /storage/media  -        1       not mounted",
     ].join("\n"),
   );

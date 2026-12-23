@@ -49,29 +49,58 @@ export interface StorageState {
   name: string;
   /** Where it is, or would be, mounted in the container. */
   folder: string;
-  state: "available" | "not-mounted";
+  /** "empty": it is mounted and has shares, but the folder of none of them is there. */
+  state: "available" | "empty" | "not-mounted";
   /** The names of the shares in it. */
   shares: string[];
 }
 
+/**
+ * Whether the disk of a storage is probably not mounted on the host. Docker then mounts an empty
+ * folder on the system disk instead, and nothing tells the two apart but what is missing. It can
+ * only be known for a storage that has shares: none of their folders are there.
+ */
+async function isEmpty(
+  { dir }: Storage,
+  shares: readonly Share[],
+  folderMissing: ServiceContext["folderMissing"],
+): Promise<boolean> {
+  // One at a time: the first folder that is there, or that gives no answer, settles it.
+  for (const share of shares) if (!(await folderMissing(dir, join(dir, share.path)))) return false;
+  return shares.length > 0;
+}
+
 /** Every storage that is mounted, and then those that shares are in although they are not. */
 export async function listStorages(
-  { storages }: Pick<ServiceContext, "storages">,
+  { storages, folderMissing }: Pick<ServiceContext, "storages" | "folderMissing">,
   config: Pick<Config, "shares">,
 ): Promise<StorageState[]> {
-  const mounted = storages.map((storage) => storage.name);
-  const gone = new Set(config.shares.map(storageOf).filter((name) => !mounted.includes(name)));
-  return [...mounted, ...[...gone].sort()].map((name) => ({
-    name,
-    folder: storageFolder(name),
-    state: mounted.includes(name) ? "available" : "not-mounted",
-    shares: config.shares.filter((share) => storageOf(share) === name).map((share) => share.name),
-  }));
+  const mounted = new Map(storages.map((storage) => [storage.name, storage]));
+  const gone = new Set(config.shares.map(storageOf).filter((name) => !mounted.has(name)));
+  return Promise.all(
+    [...mounted.keys(), ...[...gone].sort()].map(async (name): Promise<StorageState> => {
+      const storage = mounted.get(name);
+      const shares = config.shares.filter((share) => storageOf(share) === name);
+      let state: StorageState["state"] = "not-mounted";
+      if (storage !== undefined) {
+        state = (await isEmpty(storage, shares, folderMissing)) ? "empty" : "available";
+      }
+      return {
+        name,
+        folder: storageFolder(name),
+        state,
+        shares: shares.map((share) => share.name),
+      };
+    }),
+  );
 }
 
 /** What is wrong with a storage and what to do, or undefined. Has no full stop at the end. */
 export function storageProblem({ name, folder, state, shares }: StorageState): string | undefined {
   if (state === "available") return undefined;
+  if (state === "empty") {
+    return `the disk of the storage '${name}' (${folder}) is probably not mounted on the host, because the folders of all its shares are missing: ${shares.join(", ")}. New shares are refused there. Mount the disk and restart the container. If you deleted the folders yourself, delete the shares`;
+  }
   return `the storage '${name}' is gone: nothing is mounted at ${folder}. These shares cannot be used until it is back: ${shares.join(", ")}. Mount its folder again in compose.yaml and run 'docker compose up -d'`;
 }
 

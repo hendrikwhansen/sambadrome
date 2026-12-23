@@ -63,6 +63,7 @@ export async function context(initial: Config = emptyConfig()): Promise<TestCont
     sharesDir: join(dir, "shares"),
     freeBytes: async () => 10 ** 15,
     mountPoints: async () => [],
+    folderMissing: async () => false,
     calls,
     dir,
     commands: () => calls.map((call) => call.command),

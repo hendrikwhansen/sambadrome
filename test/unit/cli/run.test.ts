@@ -1029,3 +1029,48 @@ test("status warns about the storages also when smbd does not run", () =>
       ctx.fail("status", 4, "smbd is not running");
     },
   ));
+
+/** The folder of no share in "media" is there. */
+const emptyMedia = async (ctx: TestContext): Promise<void> => {
+  await mounted("shares", "media")(ctx);
+  ctx.folderMissing = async (dir) => dir === join(ctx.dir, "media");
+  ctx.output("status", EMPTY_STATUS);
+};
+
+const EMPTY_WARNING =
+  /^warning: the disk of the storage 'media' \(\/storage\/media\) is probably not mounted .*: Films\. /;
+
+test("storage list, share list and status show a disk that is probably not mounted", async () => {
+  await cli(
+    ["storage", "list"],
+    ({ code, stdout, stderr }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /\nmedia {3}\/storage\/media {2}- {7}1 {7}disk not mounted\?$/);
+      assert.match(stderr[0] ?? "", EMPTY_WARNING);
+    },
+    undefined,
+    twoStorages,
+    emptyMedia,
+  );
+  await cli(
+    ["share", "list"],
+    ({ code, stdout }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /\nFilms {2}media \(disk not mounted\?\) {2}data /);
+    },
+    undefined,
+    twoStorages,
+    emptyMedia,
+  );
+  await cli(
+    ["status"],
+    ({ code, stderr }) => {
+      assert.equal(code, 0);
+      assert.equal(stderr.length, 1);
+      assert.match(stderr[0] ?? "", EMPTY_WARNING);
+    },
+    undefined,
+    twoStorages,
+    emptyMedia,
+  );
+});

@@ -773,3 +773,24 @@ test("two Time Machine shares may have the same folder in two storages", async (
     assert.equal((await ctx.store.load()).shares.filter((s) => s.path === "same").length, 2);
   });
 });
+
+test("addShare is refused in a storage whose disk is probably not mounted", async () => {
+  await withContext(initial, async (ctx) => {
+    withMedia(ctx);
+    // Nothing of "shares" is there.
+    ctx.folderMissing = async (dir) => dir === ctx.sharesDir;
+    const before = await ctx.store.load();
+    await assert.rejects(addShare(ctx, { name: "New", storage: "shares" }), (error: unknown) => {
+      assert.ok(error instanceof ServiceError);
+      assert.equal(error.code, "conflict");
+      assert.equal(error.field, undefined);
+      assert.match(error.message, /^the disk of the storage 'shares' .* is probably not mounted/);
+      return true;
+    });
+    assert.deepEqual(ctx.commands(), []);
+    assert.deepEqual(await ctx.store.load(), before);
+
+    await addShare(ctx, { name: "New", storage: "media" });
+    assert.equal(share(await ctx.store.load(), "New")?.storage, "media");
+  });
+});

@@ -352,6 +352,65 @@ describe("storages on the command line", () => {
   });
 });
 
+describe("a disk that is not mounted on the host", () => {
+  const stack = new Stack("compose.storage.yaml");
+  before(async () => {
+    await stack.up();
+    await addAlice(stack);
+  });
+  after(() => stack.destroy());
+
+  const cli = (...args: string[]) => stack.samba("sambadrome", ...args);
+
+  async function mustCli(...args: string[]) {
+    const result = await cli(...args);
+    assert.equal(result.code, 0, `${args.join(" ")}: ${result.stderr}`);
+    return result;
+  }
+
+  async function asRoot(script: string): Promise<void> {
+    const result = await stack.samba("sh", "-ec", script);
+    assert.equal(result.code, 0, `${script}: ${result.stderr}`);
+  }
+
+  const WARNING =
+    /warning: the disk of the storage 'media' \(\/storage\/media\) is probably not mounted on the host, because the folders of all its shares are missing: C\. /;
+
+  it("is found at the start, and said in one warning", async () => {
+    await mustCli("share", "add", "A", "--storage", "shares");
+    await mustCli("share", "add", "C", "--storage", "media");
+    // As if the disk was not there: the storage is mounted, and nothing is in it.
+    await asRoot("rmdir /storage/media/C");
+    await stack.restart();
+    const log = await stack.logs();
+    const warnings = log.split("\n").filter((line) => line.includes("sambadrome: warning: "));
+    assert.equal(warnings.length, 1, log);
+    assert.match(warnings[0] ?? "", WARNING);
+  });
+
+  it("gets no new shares, while other storages do", async () => {
+    const refused = await cli("share", "add", "New", "--storage", "media");
+    assert.equal(refused.code, 1, refused.stdout);
+    assert.match(refused.stderr, /probably not mounted on the host/);
+    await asRoot("test ! -e /storage/media/New");
+    await mustCli("share", "add", "New", "--storage", "files");
+    await asRoot("test -d /storage/files/New");
+  });
+
+  it("is shown by status, share list and storage list", async () => {
+    assert.match((await mustCli("status")).stderr, WARNING);
+    assert.match((await mustCli("share", "list")).stdout, /\nC +media \(disk not mounted\?\) +C /);
+    const storages = (await mustCli("storage", "list")).stdout;
+    assert.match(storages, /media +\/storage\/media +- +1 +disk not mounted\?/);
+  });
+
+  it("gets new shares again when a folder is back, without a restart", async () => {
+    await asRoot("mkdir /storage/media/C; chown 1234:100 /storage/media/C");
+    await mustCli("share", "add", "Other", "--storage", "media");
+    await asRoot("test -d /storage/media/Other");
+  });
+});
+
 describe("a config.json without storage", () => {
   const stack = new Stack();
   before(() => stack.up());

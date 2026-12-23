@@ -44,12 +44,19 @@ export function userTable(config: Config): string {
   ]);
 }
 
-/** "storages" are those of listStorages(), and tell which of them are gone. */
+const STATE_TEXT: Record<StorageState["state"], string> = {
+  available: "available",
+  empty: "disk not mounted?",
+  "not-mounted": "not mounted",
+};
+
+/** "storages" are those of listStorages(), and tell which of them cannot be used. */
 export function shareTable(config: Config, storages: readonly StorageState[] = []): string {
-  const gone = new Set(
-    storages.filter(({ state }) => state === "not-mounted").map(({ name }) => name),
-  );
-  const storageCell = (name: string) => (gone.has(name) ? `${name} (not mounted)` : name);
+  const states = new Map(storages.map(({ name, state }) => [name, state]));
+  const storageCell = (name: string) => {
+    const state = states.get(name) ?? "available";
+    return state === "available" ? name : `${name} (${STATE_TEXT[state]})`;
+  };
   return table([
     ["NAME", "STORAGE", "FOLDER", "VISIBLE", "READ-ONLY", "TIME MACHINE", "ACCESS", "COMMENT"],
     ...config.shares.map((share) => [
@@ -72,14 +79,14 @@ export function storageTable(
   return table([
     ["NAME", "FOLDER", "FREE", "SHARES", "STATE"],
     ...storages.map(({ name, folder, state, shares, free }) => {
-      const mounted = state === "available";
       const space = free === undefined ? "unknown" : formatBytes(free);
       return [
         name,
         folder,
-        mounted ? space : "-",
+        // Without its disk, the free space would be that of another one.
+        state === "available" ? space : "-",
         String(shares.length),
-        mounted ? "available" : "not mounted",
+        STATE_TEXT[state],
       ];
     }),
   ]);

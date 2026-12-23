@@ -18,7 +18,7 @@ import {
 } from "../config/schema.ts";
 import { messageOf, parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
-import { chooseStorage, realFolder } from "./storages.ts";
+import { chooseStorage, listStorages, realFolder, storageProblem } from "./storages.ts";
 import { otherFilesWarning, spaceWarning } from "./time-machine.ts";
 import {
   type BasedOn,
@@ -83,6 +83,12 @@ export async function addShare(
     const problem = folderProblem(share, config.shares);
     if (problem !== undefined) {
       throw new ServiceError("conflict", `the folder ${problem}`, { field: "path" });
+    }
+    const states = await listStorages(ctx, config);
+    const state = states.find((candidate) => candidate.name === storage);
+    // A new folder would be on the system disk, and be hidden when the disk is mounted again.
+    if (state?.state === "empty") {
+      throw new ServiceError("conflict", storageProblem(state) ?? "");
     }
     const folder = await ctx.smbctl.shareMkdir(storageOf(share), share.path);
     const next = structuredClone(config);
@@ -162,6 +168,12 @@ export async function deletionProblem(
   share: Share,
   others: readonly Share[],
 ): Promise<string | undefined> {
+  // First: the folder seems not to exist, but the files are on the disk that is missing.
+  const states = await listStorages(ctx, { shares: [share, ...others] });
+  const storage = states.find((candidate) => candidate.name === storageOf(share));
+  if (storage?.state === "empty") {
+    return `the disk of the storage '${storage.name}' is probably not mounted on the host`;
+  }
   const folder = shareFolder(share);
   const other = others.find((candidate) => shareFoldersOverlap(share, candidate));
   if (other !== undefined) {

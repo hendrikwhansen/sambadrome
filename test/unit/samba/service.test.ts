@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { askDisk } from "../../../src/samba/disk.ts";
 import { containerService, freeSpace, mountPointsIn } from "../../../src/samba/service.ts";
 
 test("the files in the shares are owned by PUID and PGID, or 1000", () => {
@@ -36,4 +40,27 @@ test("the mount points are read from mountinfo, where a space is written as \\04
     "",
   ].join("\n");
   assert.deepEqual(mountPointsIn(mountinfo), ["/", "/shares/My Media", "/shares/a\\b"]);
+});
+
+test("only a folder that is certainly not there is missing", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "sambadrome-folders-"));
+  try {
+    const { folderMissing } = containerService({}, []);
+    await mkdir(join(dir, "folder"));
+    await writeFile(join(dir, "file"), "");
+    assert.equal(await folderMissing(dir, join(dir, "folder")), false);
+    assert.equal(await folderMissing(dir, join(dir, "file")), true);
+    assert.equal(await folderMissing(dir, join(dir, "nothing")), true);
+    assert.equal(await folderMissing(dir, join(dir, "file", "below")), true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a folder on a disk that does not answer is not certainly missing", async () => {
+  // A disk of its own: it stays unanswered for the rest of the process.
+  const dir = join(tmpdir(), "sambadrome-no-answer");
+  await askDisk(dir, "other", () => new Promise(() => {}), 10);
+  const { folderMissing } = containerService({}, []);
+  assert.equal(await folderMissing(dir, join(dir, "nothing")), false);
 });

@@ -1,8 +1,9 @@
 import type { StatsFs } from "node:fs";
-import { readFile, statfs } from "node:fs/promises";
+import { readFile, stat, statfs } from "node:fs/promises";
 import { FileLock } from "../config/lock.ts";
 import { ConfigStore } from "../config/store.ts";
 import { lanAddress } from "../settings.ts";
+import { askDisk } from "./disk.ts";
 import { Smbctl } from "./smbctl.ts";
 import { readStorages } from "./storages.ts";
 import type { ServiceContext } from "./transaction.ts";
@@ -35,5 +36,12 @@ export function containerService(
     storages,
     freeBytes: async (folder) => freeSpace(await statfs(folder)),
     mountPoints: async () => mountPointsIn(await readFile("/proc/self/mountinfo", "utf8")),
+    folderMissing: async (dir, folder) =>
+      (await askDisk(dir, `folder ${folder}`, () =>
+        stat(folder).then(
+          (info) => !info.isDirectory(),
+          (error: NodeJS.ErrnoException) => ["ENOENT", "ENOTDIR"].includes(error.code ?? ""),
+        ),
+      )) === true,
   };
 }
