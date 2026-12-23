@@ -6,6 +6,20 @@ Scope (current run): 11.* in tasks/, in support of the epic docs/epics/11-time-m
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md) and 09.* (docs/epics/09-ease-of-use.md), all done.
 Branch: main
 
+## Summary (delete a share's files, 04.10 and 04.11)
+
+The owner asked for this before v1.0. Both tasks are done and pushed to `main`. They are not in a released version yet: v0.7.1 does not have them.
+
+- 04.10 `share del <name> --delete-files`: done, bdeec6d
+- 04.11 Delete the files in the web UI: done, 151aab9
+
+Open items for the owner:
+
+- **What runs as root was changed** in 04.10: `smbctl` got `share-setaside` and `share-purge`. The files are deleted as `shareowner`, and root renames the folder and removes it when it is empty.
+- **Open low finding, 04.10 F3:** `mv` copies and deletes as root if the file system refuses the rename across devices. It takes an unusual setup and is described in docs/security.md.
+- **Open low finding, 04.11 F1:** when the audit log cannot be written, the web UI shows the same warning twice, and no test covers it.
+- **Large folders:** the page in the web UI answers when the files are gone, so the browser waits. The deletion goes on if the browser gives up.
+
 ## Summary (epic 11)
 
 All eight planned tasks of epic 11 are done and pushed to `main`, and versions 0.7.0 and 0.7.1 are public. The orchestrator added 11.9 and 11.10, because the owner asked for the open low findings to be fixed: 11.9 before v0.7.0, and 11.10 after it, released as v0.7.1.
@@ -333,7 +347,7 @@ Open items for the owner:
 | 11.9 | done | c6f98ea | 1 |
 | 11.10 | done | d69d17a | 1 |
 | 04.10 | done | bdeec6d | 2 |
-| 04.11 | in progress | | |
+| 04.11 | done | 151aab9 | 1 |
 
 ## Orchestration
 
