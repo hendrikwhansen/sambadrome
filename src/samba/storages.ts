@@ -1,13 +1,16 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import {
   type Config,
   type Share,
+  sameName,
   storageFolder,
   storageNameSchema,
   storageOf,
 } from "../config/schema.ts";
-import { messageOf } from "../errors.ts";
+import { messageOf, ServiceError } from "../errors.ts";
+import { NO_STORAGE } from "../storage.ts";
+import { askDisk } from "./disk.ts";
 import type { ServiceContext } from "./transaction.ts";
 
 /** A place for the folders of shares. It is mounted in the container. */
@@ -70,4 +73,49 @@ export async function listStorages(
 export function storageProblem({ name, folder, state, shares }: StorageState): string | undefined {
   if (state === "available") return undefined;
   return `the storage '${name}' is gone: nothing is mounted at ${folder}. These shares cannot be used until it is back: ${shares.join(", ")}. Mount its folder again in compose.yaml and run 'docker compose up -d'`;
+}
+
+/** The storage that a new share gets. One must be named when there are several. */
+export function chooseStorage(storages: readonly Storage[], typed: string | undefined): string {
+  const names = storages.map((storage) => storage.name);
+  const [only] = names;
+  if (only === undefined) throw new ServiceError("conflict", NO_STORAGE);
+  const field = "storage";
+  if (typed === undefined || typed === "") {
+    if (names.length === 1) return only;
+    throw new ServiceError(
+      "invalid",
+      `there are several storages, so say which one the share is to be in: ${names.join(", ")}`,
+      { field },
+    );
+  }
+  const found = names.find((name) => sameName(name, typed));
+  if (found !== undefined) return found;
+  throw new ServiceError(
+    "invalid",
+    `there is no such storage. It must be one of these: ${names.join(", ")}`,
+    { field },
+  );
+}
+
+/** The free bytes in a storage, or undefined when they are not known. */
+export async function freeSpaceIn(
+  ctx: Pick<ServiceContext, "storages" | "freeBytes" | "mountPoints">,
+  name: string,
+): Promise<number | undefined> {
+  const dir = ctx.storages.find((storage) => storage.name === name)?.dir;
+  if (dir === undefined) return undefined;
+  const points = await ctx.mountPoints().catch((): string[] => []);
+  const below = points.filter((point) => point.startsWith(`${dir}${sep}`));
+  // With only folders below /shares mounted, /shares itself is in the container.
+  const folder = points.includes(dir) || below.length === 0 ? dir : below[0];
+  if (folder === undefined || (folder !== dir && below.length > 1)) return undefined;
+  return askDisk(dir, `free ${folder}`, () => ctx.freeBytes(folder));
+}
+
+/** Everything that is wrong with the storages, for the status and the dashboard. */
+export function storageProblems(storages: readonly StorageState[]): string[] {
+  const none = storages.every((storage) => storage.state === "not-mounted");
+  const problems = storages.map(storageProblem).filter((problem) => problem !== undefined);
+  return none ? [NO_STORAGE, ...problems] : problems;
 }

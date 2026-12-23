@@ -353,8 +353,8 @@ Open items for the owner:
 | 04.12 | done | fba548e | 1 |
 | 12.1 | done | 5d0132e | 1 |
 | 12.2 | done | cb3becc | 1 |
-| 12.3 | in progress | | |
-| 12.4 | pending | | |
+| 12.3 | done | dc0fc04 | 2 |
+| 12.4 | in progress | | |
 | 12.5 | pending | | |
 | 12.6 | pending | | |
 | 12.7 | pending | | |
@@ -1020,3 +1020,9 @@ Open items for the owner:
 [note] The text about a leading `/` in a share path changed, so the tests that expected the old text were updated. The help of `share add` still says that the folder is relative to `/shares`, which is true until 12.4 adds `--storage`.
 [note] Recorded, awaiting commit.
 - [note] Outside the repository: the implementing worker overwrote `%TEMP%\edit.py` without checking whether it existed, so any earlier file there is lost. An existing `%TEMP%\edit2.py` also ran once by accident and stopped on its first step with a missing file; the lines the worker had appended to it were removed.
+
+## Task 12.4
+
+[assumption] The form for a new share has no field for the storage until 12.6, so an error about the storage would not have been shown. `src/views/share-new.eta` now shows it above the form (test in `test/unit/routes/shares.test.ts`); 12.6 can remove that when the field shows its own error.
+[open low] F1: no automatic test covers the timer that ends a command with exit code 137 when a disk never answers (src/cli.ts)
+[note] Recorded, awaiting commit.

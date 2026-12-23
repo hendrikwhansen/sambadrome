@@ -87,7 +87,7 @@ test("user list prints the table and returns 0", () =>
 test("share list prints the table and returns 0", () =>
   cli(["share", "list"], ({ code, stdout }) => {
     assert.equal(code, 0);
-    assert.match(stdout[0] ?? "", /Data {2}data/);
+    assert.match(stdout[0] ?? "", /Data {2}shares {3}data/);
   }));
 
 test("user add reads the password and creates the user", () =>
@@ -401,6 +401,7 @@ test("the full help lists every command", () =>
       "share del",
       "access grant",
       "access revoke",
+      "storage list",
       "status",
     ]) {
       assert.ok(text.includes(`sambadrome ${name}`), name);
@@ -861,3 +862,170 @@ test("the help of share del says that deleting files cannot be undone", () =>
     assert.equal(code, 0);
     assert.match(stdout.join("\n"), /share del <name> \[--delete-files\][\s\S]*cannot be undone/);
   }));
+
+/** Makes the context have these storages. */
+const mounted =
+  (...names: string[]) =>
+  async (ctx: TestContext): Promise<void> => {
+    ctx.storages = names.map((name) => ({ name, dir: join(ctx.dir, name) }));
+    ctx.freeBytes = async () => 3.4e9;
+  };
+
+const SEVERAL = ["shares", "files", "media"];
+
+/** Data is in "shares", and Films in "media". */
+const twoStorages: Config = {
+  ...initial,
+  shares: [
+    ...initial.shares,
+    { ...(initial.shares[0] as Config["shares"][number]), name: "Films", storage: "media" },
+  ],
+};
+
+test("share add without --storage uses the only storage, also when it is not shares", () =>
+  cli(
+    ["share", "add", "Films"],
+    async ({ code, ctx }) => {
+      assert.equal(code, 0);
+      const share = (await ctx.store.load()).shares.find((other) => other.name === "Films");
+      assert.equal(share?.storage, "media");
+    },
+    undefined,
+    initial,
+    mounted("media"),
+  ));
+
+test("share add without --storage fails with several storages and lists them", () =>
+  cli(
+    ["share", "add", "Films"],
+    async ({ code, stderr, ctx }) => {
+      assert.equal(code, 1);
+      assert.match(stderr.join("\n"), /^error: there are several .*: shares, files, media$/);
+      assert.deepEqual(ctx.commands(), []);
+      assert.deepEqual(await ctx.store.load(), initial);
+    },
+    undefined,
+    initial,
+    mounted(...SEVERAL),
+  ));
+
+test("share add --storage stores the storage", () =>
+  cli(
+    ["share", "add", "Films", "--storage", "MEDIA"],
+    async ({ code, ctx }) => {
+      assert.equal(code, 0);
+      const share = (await ctx.store.load()).shares.find((other) => other.name === "Films");
+      assert.equal(share?.storage, "media");
+    },
+    undefined,
+    initial,
+    mounted(...SEVERAL),
+  ));
+
+test("share add without any storage fails and says that nothing is mounted", () =>
+  cli(
+    ["share", "add", "Films"],
+    ({ code, stderr, ctx }) => {
+      assert.equal(code, 1);
+      assert.match(stderr.join("\n"), /^error: nothing is mounted at \/shares or below \/storage/);
+      assert.deepEqual(ctx.commands(), []);
+    },
+    undefined,
+    initial,
+    mounted(),
+  ));
+
+test("the help of share add and of storage names the storages", async () => {
+  await cli(["share", "add", "--help"], ({ code, stdout }) => {
+    assert.equal(code, 0);
+    assert.match(stdout.join("\n"), /\[--path <folder>\] \[--storage <name>\]/);
+    assert.match(stdout.join("\n"), /--storage is required when there are several/);
+  });
+  await cli(["storage", "--help"], ({ code, stdout }) => {
+    assert.equal(code, 0);
+    assert.match(stdout.join("\n"), /^Usage:\n {2}sambadrome storage list\n/);
+    assert.doesNotMatch(stdout.join("\n"), /share add/);
+  });
+});
+
+test("storage list shows every storage, also one that is gone, and warns", () =>
+  cli(
+    ["storage", "list"],
+    ({ code, stdout, stderr }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /\nshares {2}\/shares {9}3\.4 GB {2}1 {7}available\n/);
+      assert.match(stdout[0] ?? "", /\nmedia {3}\/storage\/media {2}- {7}1 {7}not mounted$/);
+      assert.equal(stderr.length, 1);
+      assert.match(stderr[0] ?? "", /^warning: the storage 'media' is gone/);
+    },
+    undefined,
+    twoStorages,
+    mounted("shares", "files"),
+  ));
+
+test("storage list with one storage and no shares has no warning", () =>
+  cli(
+    ["storage", "list"],
+    ({ code, stdout, stderr }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /\nshares {2}\/shares {2}3\.4 GB {2}0 {7}available$/);
+      assert.deepEqual(stderr, []);
+    },
+    undefined,
+    { ...initial, shares: [] },
+    mounted("shares"),
+  ));
+
+test("storage list without any storage says so and returns 0", () =>
+  cli(
+    ["storage", "list"],
+    ({ code, stderr }) => {
+      assert.equal(code, 0);
+      assert.match(stderr[0] ?? "", /^warning: nothing is mounted at \/shares or below \/storage/);
+    },
+    undefined,
+    initial,
+    mounted(),
+  ));
+
+test("share list shows the storage and whether it is mounted", () =>
+  cli(
+    ["share", "list"],
+    ({ code, stdout }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /\nData {3}shares {15}data /);
+      assert.match(stdout[0] ?? "", /\nFilms {2}media \(not mounted\) {2}data /);
+    },
+    undefined,
+    twoStorages,
+    mounted("shares"),
+  ));
+
+test("status warns about a storage that is gone, and returns 0 when smbd runs", () =>
+  cli(
+    ["status"],
+    ({ code, stderr }) => {
+      assert.equal(code, 0);
+      assert.equal(stderr.length, 1);
+      assert.match(stderr[0] ?? "", /^warning: the storage 'media' is gone/);
+    },
+    undefined,
+    twoStorages,
+    async (ctx) => ctx.output("status", EMPTY_STATUS),
+  ));
+
+test("status warns about the storages also when smbd does not run", () =>
+  cli(
+    ["status"],
+    ({ code, stderr }) => {
+      assert.equal(code, 1);
+      assert.match(stderr[0] ?? "", /^warning: nothing is mounted/);
+      assert.match(stderr.join("\n"), /\nerror: smbd is not running/);
+    },
+    undefined,
+    initial,
+    async (ctx) => {
+      ctx.storages = [];
+      ctx.fail("status", 4, "smbd is not running");
+    },
+  ));

@@ -1,2 +1,5 @@
 #!/command/with-contenv sh
+# A disk that never answers keeps one of Node's threads, and there are four without this. Not more
+# than 8, because each password that is checked uses 32 MB in a thread.
+export UV_THREADPOOL_SIZE=8
 exec s6-setuidgid webui node /app/src/server.ts

@@ -273,3 +273,12 @@ test("the health check is made executable and asks for a file that is served", (
     ),
   );
 });
+
+test("the web UI and the command line have more threads for disks that do not answer", () => {
+  for (const file of [
+    "rootfs/etc/s6-overlay/s6-rc.d/webui/run",
+    "rootfs/usr/local/bin/sambadrome",
+  ]) {
+    assert.match(read(file), /^export UV_THREADPOOL_SIZE=8\r?$/m, file);
+  }
+});

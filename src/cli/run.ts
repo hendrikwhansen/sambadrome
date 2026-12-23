@@ -22,9 +22,15 @@ import {
   revokeAccess,
 } from "../samba/shares.ts";
 import { readStatus } from "../samba/status.ts";
+import {
+  freeSpaceIn,
+  listStorages,
+  type StorageState,
+  storageProblems,
+} from "../samba/storages.ts";
 import type { ServiceContext } from "../samba/transaction.ts";
 import { addUser, changePassword, deleteUser, setUserEnabled } from "../samba/users.ts";
-import { noticeText, shareTable, statusText, userTable } from "./output.ts";
+import { noticeText, shareTable, statusText, storageTable, userTable } from "./output.ts";
 
 export interface CliContext {
   admin: AdminStore;
@@ -41,6 +47,7 @@ class UsageError extends Error {}
 const OPTIONS = {
   help: { type: "boolean", short: "h" },
   path: { type: "string" },
+  storage: { type: "string" },
   comment: { type: "string" },
   hidden: { type: "boolean" },
   visible: { type: "boolean" },
@@ -94,6 +101,10 @@ async function change(
 function warnAudit(ctx: CliContext, reason: string): void {
   const notice = auditFailed(reason);
   ctx.stderr(`${notice.level}: ${noticeText(notice)}`);
+}
+
+function warnStorages(ctx: CliContext, storages: readonly StorageState[]): void {
+  for (const problem of storageProblems(storages)) ctx.stderr(`warning: ${problem}`);
 }
 
 const COMMANDS: Record<string, Command> = {
@@ -174,21 +185,25 @@ const COMMANDS: Record<string, Command> = {
     summary: "List the shares and who has access",
     arguments: 0,
     options: [],
-    run: async (ctx) => ctx.stdout(shareTable(await ctx.service.store.load())),
+    run: async (ctx) => {
+      const config = await ctx.service.store.load();
+      ctx.stdout(shareTable(config, await listStorages(ctx.service, config)));
+    },
   },
   "share add": {
     usage:
-      "<name> [--path <folder>] [--comment <text>] [--hidden] [--read-only | --time-machine <GB>]",
+      "<name> [--path <folder>] [--storage <name>] [--comment <text>] [--hidden] [--read-only | --time-machine <GB>]",
     summary:
-      "Create a share. The folder is relative to /shares and defaults to the name. With --time-machine it is for backups from a Mac, up to that size",
+      "Create a share. The folder is relative to the storage and defaults to the name. --storage is required when there are several (see 'storage list'). With --time-machine it is for backups from a Mac, up to that size",
     arguments: 1,
-    options: ["path", "comment", "hidden", "read-only", "time-machine"],
+    options: ["path", "storage", "comment", "hidden", "read-only", "time-machine"],
     run: (ctx, [name = ""], options) =>
       change(
         ctx,
         addShare(ctx.service, {
           name,
           path: options.path,
+          storage: options.storage,
           comment: options.comment,
           browseable: !options.hidden,
           readOnly: options["read-only"],
@@ -245,6 +260,24 @@ const COMMANDS: Record<string, Command> = {
       );
     },
   },
+  "storage list": {
+    usage: "",
+    summary: "List the storages, their free space and the number of shares",
+    arguments: 0,
+    options: [],
+    run: async (ctx) => {
+      const config = await ctx.service.store.load();
+      const storages = await listStorages(ctx.service, config);
+      const rows = await Promise.all(
+        storages.map(async (storage) => ({
+          ...storage,
+          free: await freeSpaceIn(ctx.service, storage.name),
+        })),
+      );
+      ctx.stdout(storageTable(rows));
+      warnStorages(ctx, storages);
+    },
+  },
   "access grant": {
     usage: "<share> <user> r|rw",
     summary: "Let a user read (r) or read and write (rw), or change the level",
@@ -279,6 +312,8 @@ const COMMANDS: Record<string, Command> = {
     options: [],
     run: async (ctx) => {
       const config = await ctx.service.store.load();
+      // Before smbd is asked, so that it is also said when smbd does not run.
+      warnStorages(ctx, await listStorages(ctx.service, config));
       const status = await readStatus(ctx.service.smbctl, config);
       if (!status.running) {
         throw new Error(
@@ -329,7 +364,7 @@ export async function run(argv: readonly string[], ctx: CliContext): Promise<num
   const name = argv.slice(0, words).join(" ");
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (command === undefined) {
-    const group = ["user", "share", "access"].find((candidate) => candidate === argv[0]);
+    const group = ["user", "share", "access", "storage"].find((candidate) => candidate === argv[0]);
     const asked = argv.length > 0 && ["-h", "--help", "help"].includes(argv.at(-1) ?? "");
     if (asked) ctx.stdout(help(group));
     else ctx.stderr(`${argv.length > 0 ? `error: unknown command '${name}'\n` : ""}${help(group)}`);

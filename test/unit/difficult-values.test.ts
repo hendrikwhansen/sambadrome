@@ -253,6 +253,22 @@ describe("difficult values", () => {
     });
   });
 
+  it("--storage, with two storages", async () => {
+    const service = await context(initial());
+    try {
+      service.storages = [...service.storages, { name: "media", dir: join(service.dir, "media") }];
+      for (const given of DIFFICULT_VALUES) {
+        const argv = ["share", "add", `--storage=${given.value}`, "--", "New"];
+        const { code, errors } = await cli(service, argv, "");
+        assert.equal(code, 1, `${given.what}: ${errors}`);
+      }
+      assert.deepEqual(service.calls, []);
+      assert.deepEqual(await service.store.load(), initial());
+    } finally {
+      await service.cleanup();
+    }
+  });
+
   for (const given of DIFFICULT_VALUES) {
     it(`the command line: ${given.what}`, async () => {
       for (const { field, accepted, argv, password = "", check } of attempts(given)) {

@@ -22,3 +22,7 @@ try {
 }
 // Without this, an open stdin would keep the process running.
 process.stdin.destroy();
+// A question to a disk that never answers would keep the process running. process.exit() waits for
+// it too. Everything is done and printed by now. A disk that is only slow, such as one that has to
+// spin up, gets 15 seconds, so that the command still ends with its own exit code.
+setTimeout(() => process.kill(process.pid, "SIGKILL"), 15_000).unref();

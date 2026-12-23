@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { noticeText, shareTable, userTable } from "../../../src/cli/output.ts";
+import { noticeText, shareTable, storageTable, userTable } from "../../../src/cli/output.ts";
 import { type Config, emptyConfig } from "../../../src/config/schema.ts";
 import type { Notice } from "../../../src/samba/notices.ts";
 
@@ -40,7 +40,7 @@ test("the tables of an empty configuration are only headings", () => {
   assert.equal(userTable(emptyConfig()), "NAME  STATE  CREATED  SHARES");
   assert.equal(
     shareTable(emptyConfig()),
-    "NAME  FOLDER  VISIBLE  READ-ONLY  TIME MACHINE  ACCESS  COMMENT",
+    "NAME  STORAGE  FOLDER  VISIBLE  READ-ONLY  TIME MACHINE  ACCESS  COMMENT",
   );
 });
 
@@ -59,10 +59,10 @@ test("share list shows folder, switches, access and comment", () => {
   assert.equal(
     shareTable(config),
     [
-      "NAME   FOLDER    VISIBLE  READ-ONLY  TIME MACHINE  ACCESS         COMMENT",
-      "Data   data      yes      no         -             alice:rw tv:r  Files",
-      "Media  media/tv  no       yes        -             -              -",
-      "Mac    mac       yes      no         500 GB        -              -",
+      "NAME   STORAGE  FOLDER    VISIBLE  READ-ONLY  TIME MACHINE  ACCESS         COMMENT",
+      "Data   shares   data      yes      no         -             alice:rw tv:r  Files",
+      "Media  shares   media/tv  no       yes        -             -              -",
+      "Mac    shares   mac       yes      no         500 GB        -              -",
     ].join("\n"),
   );
 });
@@ -159,4 +159,36 @@ test("a folder in another storage is fixed in the folder of that storage", () =>
   assert.match(text, /the folder \/storage\/media\/data is owned by 0:0/);
   assert.match(text, /mounted at \/storage\/media/);
   assert.ok(text.endsWith("sudo chown -R 1000:1000 './data'"));
+});
+
+test("share list marks a storage that is not mounted", () => {
+  const [first] = config.shares;
+  assert.ok(first);
+  const shares = [{ ...first, storage: "media" }];
+  const state = { name: "media", folder: "/storage/media", shares: ["Data"] };
+  const text = shareTable({ ...config, shares }, [{ ...state, state: "not-mounted" }]);
+  assert.match(text, /\nData {2}media \(not mounted\) {2}data /);
+});
+
+test("storage list shows folder, free space, number of shares and state", () => {
+  const available = { state: "available" } as const;
+  assert.equal(
+    storageTable([
+      { name: "shares", folder: "/shares", ...available, shares: ["A", "B"], free: 3.4e9 },
+      { name: "files", folder: "/storage/files", ...available, shares: [], free: undefined },
+      {
+        name: "media",
+        folder: "/storage/media",
+        state: "not-mounted",
+        shares: ["C"],
+        free: undefined,
+      },
+    ]),
+    [
+      "NAME    FOLDER          FREE     SHARES  STATE",
+      "shares  /shares         3.4 GB   2       available",
+      "files   /storage/files  unknown  0       available",
+      "media   /storage/media  -        1       not mounted",
+    ].join("\n"),
+  );
 });

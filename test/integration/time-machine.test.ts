@@ -169,8 +169,8 @@ describe("a Time Machine share", () => {
   it("has the same limit after a restart", async () => {
     await stack.restart();
     const list = await mustCli("share", "list");
-    assert.match(list.stdout, /Mac\s+Mac\s+yes\s+no\s+8 GB\s+alice:rw/);
-    assert.match(list.stdout, /Data\s+Data\s+yes\s+no\s+-\s+alice:rw/);
+    assert.match(list.stdout, /Mac\s+shares\s+Mac\s+yes\s+no\s+8 GB\s+alice:rw/);
+    assert.match(list.stdout, /Data\s+shares\s+Data\s+yes\s+no\s+-\s+alice:rw/);
     assert.equal((await space("Mac")).size, GB8);
   });
 });

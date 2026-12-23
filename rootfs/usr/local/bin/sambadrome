@@ -1,6 +1,9 @@
 #!/bin/sh
 # The command line tool: docker exec -it sambadrome sambadrome --help
 # docker exec runs as root, but the code must run as webui, like the web UI.
+# A disk that never answers keeps one of Node's threads, and there are four without this. Not more
+# than 8, because each password that is checked uses 32 MB in a thread.
+export UV_THREADPOOL_SIZE=8
 if [ "$(id -u)" = 0 ]; then
   exec /usr/bin/s6-setuidgid webui node /app/src/cli.ts "$@"
 fi

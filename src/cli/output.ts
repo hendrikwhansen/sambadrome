@@ -1,4 +1,5 @@
-import type { Config } from "../config/schema.ts";
+import { type Config, storageOf } from "../config/schema.ts";
+import { formatBytes } from "../samba/folder-size.ts";
 import { describeNotice, type Notice } from "../samba/notices.ts";
 import {
   CONNECTION_COLUMNS,
@@ -7,6 +8,7 @@ import {
   openFileCells,
   type RunningStatus,
 } from "../samba/status.ts";
+import type { StorageState } from "../samba/storages.ts";
 
 /** Aligns the columns with spaces. */
 export function table(rows: readonly (readonly string[])[]): string {
@@ -42,11 +44,17 @@ export function userTable(config: Config): string {
   ]);
 }
 
-export function shareTable(config: Config): string {
+/** "storages" are those of listStorages(), and tell which of them are gone. */
+export function shareTable(config: Config, storages: readonly StorageState[] = []): string {
+  const gone = new Set(
+    storages.filter(({ state }) => state === "not-mounted").map(({ name }) => name),
+  );
+  const storageCell = (name: string) => (gone.has(name) ? `${name} (not mounted)` : name);
   return table([
-    ["NAME", "FOLDER", "VISIBLE", "READ-ONLY", "TIME MACHINE", "ACCESS", "COMMENT"],
+    ["NAME", "STORAGE", "FOLDER", "VISIBLE", "READ-ONLY", "TIME MACHINE", "ACCESS", "COMMENT"],
     ...config.shares.map((share) => [
       share.name,
+      storageCell(storageOf(share)),
       share.path,
       share.browseable ? "yes" : "no",
       share.readOnly ? "yes" : "no",
@@ -54,6 +62,26 @@ export function shareTable(config: Config): string {
       share.access.map((entry) => `${entry.user}:${entry.level}`).join(" ") || "-",
       share.comment || "-",
     ]),
+  ]);
+}
+
+/** The storages, each with its free bytes, or undefined when they are not known. */
+export function storageTable(
+  storages: readonly (StorageState & { free: number | undefined })[],
+): string {
+  return table([
+    ["NAME", "FOLDER", "FREE", "SHARES", "STATE"],
+    ...storages.map(({ name, folder, state, shares, free }) => {
+      const mounted = state === "available";
+      const space = free === undefined ? "unknown" : formatBytes(free);
+      return [
+        name,
+        folder,
+        mounted ? space : "-",
+        String(shares.length),
+        mounted ? "available" : "not mounted",
+      ];
+    }),
   ]);
 }
 

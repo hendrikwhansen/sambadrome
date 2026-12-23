@@ -726,3 +726,50 @@ test("a long warning from apply is cut to 300 characters", async () => {
     assert.deepEqual(await addShare(ctx, { name: "Photos" }), [applyWarning("x".repeat(300))]);
   });
 });
+
+const withMedia = (ctx: TestContext): void => {
+  ctx.storages = [...ctx.storages, { name: "media", dir: join(ctx.dir, "media") }];
+};
+
+test("addShare writes the storage only for another one than shares", async () => {
+  await withContext(initial, async (ctx) => {
+    withMedia(ctx);
+    await addShare(ctx, { name: "One", storage: "shares" });
+    await addShare(ctx, { name: "Two", storage: "MEDIA" });
+    const config = await ctx.store.load();
+    assert.ok(!("storage" in (share(config, "One") ?? {})));
+    assert.equal(share(config, "Two")?.storage, "media");
+    assert.deepEqual(
+      ctx.calls.filter((call) => call.command === "share-mkdir").map((call) => call.args),
+      [
+        ["share-mkdir", "shares", "One"],
+        ["share-mkdir", "media", "Two"],
+      ],
+    );
+  });
+});
+
+test("addShare with a wrong or missing storage changes nothing", async () => {
+  await withContext(initial, async (ctx) => {
+    withMedia(ctx);
+    const before = await ctx.store.load();
+    for (const storage of [undefined, "nothing"]) {
+      await assert.rejects(addShare(ctx, { name: "New", storage }), { field: "storage" });
+    }
+    assert.deepEqual(ctx.commands(), []);
+    assert.deepEqual(await ctx.store.load(), before);
+  });
+});
+
+test("two Time Machine shares may have the same folder in two storages", async () => {
+  await withContext(initial, async (ctx) => {
+    withMedia(ctx);
+    const input = { path: "same", timeMachineGB: "1" };
+    await addShare(ctx, { name: "One", storage: "shares", ...input });
+    await addShare(ctx, { name: "Two", storage: "media", ...input });
+    await assert.rejects(addShare(ctx, { name: "Three", storage: "media", ...input }), {
+      field: "path",
+    });
+    assert.equal((await ctx.store.load()).shares.filter((s) => s.path === "same").length, 2);
+  });
+});

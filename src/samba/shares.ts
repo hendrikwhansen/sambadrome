@@ -4,6 +4,7 @@ import {
   type AccessLevel,
   accessLevelSchema,
   commentSchema,
+  DEFAULT_STORAGE,
   folderProblem,
   type Share,
   sameName,
@@ -17,7 +18,7 @@ import {
 } from "../config/schema.ts";
 import { messageOf, parseField, ServiceError } from "../errors.ts";
 import type { Notice } from "./notices.ts";
-import { realFolder } from "./storages.ts";
+import { chooseStorage, realFolder } from "./storages.ts";
 import { otherFilesWarning, spaceWarning } from "./time-machine.ts";
 import {
   type BasedOn,
@@ -46,6 +47,8 @@ export async function addShare(
   input: BasedOn & {
     name: string;
     path?: string;
+    /** The storage of the folder. It can be left out when there is only one. */
+    storage?: string;
     comment?: string;
     browseable?: boolean;
     readOnly?: boolean;
@@ -54,6 +57,7 @@ export async function addShare(
   },
 ): Promise<Notice[]> {
   const name = parseField(shareNameSchema, "name", "the share name", input.name);
+  const storage = chooseStorage(ctx.storages, input.storage);
   const share: Share = {
     name,
     path: parseField(sharePathSchema, "path", "the folder", input.path ?? name),
@@ -62,6 +66,7 @@ export async function addShare(
     readOnly: input.readOnly ?? false,
     access: [],
   };
+  if (storage !== DEFAULT_STORAGE) share.storage = storage;
   if (input.timeMachineGB !== undefined) {
     // Only set when there is one: a field that is undefined counts as a change.
     share.timeMachineGB = parseLimit(input.timeMachineGB);

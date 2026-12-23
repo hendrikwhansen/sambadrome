@@ -1077,3 +1077,16 @@ describe("a share in another storage", () => {
     }, withFilms);
   });
 });
+
+describe("a new share with several storages", () => {
+  it("says why it was not created, until the form has a field for the storage", async () => {
+    await start(async (browser, web) => {
+      web.service.storages = [...web.service.storages, { name: "media", dir: "/storage/media" }];
+      await browser.get("/shares/_new");
+      const page = await browser.post("/shares", { name: "New" });
+      assert.equal(page.status, 422);
+      assert.match(page.body, /There are several storages, .*: shares, media/);
+      assert.equal(await share(web, "New"), undefined);
+    });
+  });
+});

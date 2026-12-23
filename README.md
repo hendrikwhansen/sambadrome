@@ -118,7 +118,7 @@ With `-it`, the command asks for the password twice. In a script, use `-i` and g
 printf '%s\n' "$PASSWORD" | docker exec -i sambadrome sambadrome user add alice
 ```
 
-`docker exec sambadrome sambadrome --help` lists every command: `user list|add|passwd|enable|disable|del`, `share list|add|edit|del` and `access grant|revoke`, plus `status` and `reset-admin`. Warnings and notes go to stderr, and the exit code is 0 when the command is done.
+`docker exec sambadrome sambadrome --help` lists every command: `user list|add|passwd|enable|disable|del`, `share list|add|edit|del`, `access grant|revoke` and `storage list`, plus `status` and `reset-admin`. Warnings and notes go to stderr, and the exit code is 0 when the command is done. If a disk does not answer, a command that asked it still does its work, but can end up to 15 seconds later with exit code 137.
 
 `sambadrome status` shows whether `smbd` runs, the Samba version, who is connected and which files are open, for example:
 

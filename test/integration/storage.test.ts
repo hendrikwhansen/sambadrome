@@ -240,6 +240,118 @@ describe("shares in several storages", () => {
   });
 });
 
+describe("storages on the command line", () => {
+  const stack = new Stack("compose.storage.yaml");
+  before(async () => {
+    await stack.up();
+    await addAlice(stack);
+  });
+  after(() => stack.destroy());
+
+  const cli = (...args: string[]) => stack.samba("sambadrome", ...args);
+
+  async function mustCli(...args: string[]) {
+    const result = await cli(...args);
+    assert.equal(result.code, 0, `${args.join(" ")}: ${result.stderr}`);
+    return result;
+  }
+
+  async function fails(args: string[], reason: RegExp): Promise<void> {
+    const before = await readConfig(stack);
+    const result = await cli(...args);
+    assert.equal(result.code, 1, result.stderr);
+    assert.match(result.stderr, reason);
+    assert.equal(await readConfig(stack), before);
+  }
+
+  const storageOfShare = async (name: string): Promise<string | undefined> =>
+    JSON.parse(await readConfig(stack)).shares.find(
+      (share: { name: string }) => share.name === name,
+    )?.storage;
+
+  const move = async (...storages: string[]): Promise<void> => {
+    const at = (name: string, folder: string) =>
+      storages.includes(name) ? `/elsewhere/${name}` : folder;
+    stack.set({
+      TEST_SHARES: at("shares", "/shares"),
+      TEST_FILES: at("files", "/storage/files"),
+      TEST_MEDIA: at("media", "/storage/media"),
+    });
+    await stack.up();
+  };
+
+  const exists = async (path: string): Promise<boolean> =>
+    (await stack.client("test", "-e", path)).code === 0;
+
+  it("must be named for a new share", async () => {
+    await fails(["share", "add", "New"], /several storages.*: shares, files, media/);
+    await fails(["share", "add", "New", "--storage", "nothing"], /no such storage/);
+    await mustCli("share", "add", "New", "--storage", "MEDIA");
+    assert.equal(await storageOfShare("New"), "media");
+    assert.ok(await exists("/storage/media/New"));
+    assert.ok(!(await exists("/shares/New")));
+  });
+
+  it("keep the same folder name apart, also when the files of one are deleted", async () => {
+    for (const storage of ["files", "media"]) {
+      const name = `In-${storage}`;
+      await mustCli("share", "add", name, "--storage", storage, "--path", "same");
+      await mustCli("access", "grant", name, "alice", "rw");
+    }
+    const put = await stack.smb("In-files", LOGIN, "put /etc/hostname one.txt");
+    assert.equal(put.code, 0, put.stdout);
+    const other = await stack.smb("In-media", LOGIN, "ls");
+    assert.equal(other.code, 0, other.stdout);
+    assert.doesNotMatch(other.stdout, /one\.txt/);
+    const kept = await stack.smb("In-media", LOGIN, "put /etc/hostname two.txt");
+    assert.equal(kept.code, 0, kept.stdout);
+    await mustCli("share", "del", "In-files", "--delete-files");
+    assert.ok(!(await exists("/storage/files/same")));
+    assert.ok(await exists("/storage/media/same/two.txt"));
+  });
+
+  it("can hold a Time Machine share outside /shares", async () => {
+    await mustCli("share", "add", "Mac", "--storage", "media", "--time-machine", "1");
+    await mustCli("access", "grant", "Mac", "alice", "rw");
+    const listed = await stack.smb("Mac", LOGIN, "ls");
+    assert.equal(listed.code, 0, listed.stdout);
+    // 1 GB in blocks of 1024 bytes.
+    assert.match(listed.stdout, /\b976562 blocks of size 1024\./);
+    const put = await stack.smb("Mac", LOGIN, "put /etc/hostname a.txt");
+    assert.equal(put.code, 0, put.stdout);
+    assert.ok(await exists("/storage/media/Mac/a.txt"));
+  });
+
+  it("are listed, also when one is not mounted", async () => {
+    const all = (await mustCli("storage", "list")).stdout;
+    for (const [name, folder, shares] of [
+      ["shares", "/shares", 0],
+      ["files", "/storage/files", 0],
+      ["media", "/storage/media", 3],
+    ]) {
+      assert.match(all, new RegExp(`${name} +${folder} +[\\d.]+ [KMGT]?B +${shares} +available`));
+    }
+    await move("media");
+    const gone = await mustCli("storage", "list");
+    assert.match(gone.stdout, /media +\/storage\/media +- +3 +not mounted/);
+    assert.match(gone.stderr, /warning: the storage 'media' is gone/);
+    assert.match((await mustCli("share", "list")).stdout, /New +media \(not mounted\) +New /);
+    assert.match((await mustCli("status")).stderr, /warning: the storage 'media' is gone/);
+  });
+
+  it("need not be named when only one is mounted", async () => {
+    await move("shares", "media");
+    await mustCli("share", "add", "Only");
+    assert.equal(await storageOfShare("Only"), "files");
+    assert.ok(await exists("/storage/files/Only"));
+  });
+
+  it("refuse a new share when none is mounted", async () => {
+    await move("shares", "files", "media");
+    await fails(["share", "add", "None"], /nothing is mounted at \/shares or below \/storage/);
+  });
+});
+
 describe("a config.json without storage", () => {
   const stack = new Stack();
   before(() => stack.up());

@@ -120,7 +120,7 @@ flowchart LR
 ### Components
 
 - **s6-overlay** starts and supervises `smbd` and `webui`, and runs an init step before the two services start. It also supervises the service `smbctl`, which the init step needs. When discovery is on, it also starts `wsdd` and `avahi-daemon`. With discovery off they are left out completely, with no supervisor process either: the stage 2 hook (`stage2-hook`) only adds the services that `DISCOVERY` asks for.
-- **webui** (Node.js) handles HTTP, login, validation and templates. It writes `config.json`, generates a candidate `smb.conf` and calls `smbctl`. It runs as the user `webui`.
+- **webui** (Node.js) handles HTTP, login, validation and templates. It writes `config.json`, generates a candidate `smb.conf` and calls `smbctl`. It runs as the user `webui`. A network disk may never answer, so a storage gets only one question about its free space at a time and keeps at most one of Node's threads, and there are 8 of them (`UV_THREADPOOL_SIZE`), also for the command line.
 - **smbctl** is a small shell script with a few subcommands. It is the only program that runs as root for `webui`: the s6 service `smbctl` starts it for each call over the socket `/run/sambadrome-smbctl/socket`, and only for the user ID of `webui`. Its subcommands are:
   - `user-add <name>` – creates a Linux user without login and a Samba user. The password is read from stdin.
   - `user-passwd <name>` – password from stdin. Also works for a user whose Samba password is missing.
@@ -188,12 +188,13 @@ If `config.json` cannot be used, a step fails or a setting such as `WEBUI_PORT` 
 `sambadrome` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it sambadrome sambadrome <command>`.
 
 - `user list|add|passwd|enable|disable|del`
-- `share list|add|edit|del`: `share del` keeps the files, unless `--delete-files` is given (unlike the web UI, where deleting them is on by default: the command asks no question, and existing scripts must not start to delete files); `share add` takes `--path`, `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
+- `share list|add|edit|del`: `share list` shows the storage of each share, and `(not mounted)` when it is gone; `share del` keeps the files, unless `--delete-files` is given (unlike the web UI, where deleting them is on by default: the command asks no question, and existing scripts must not start to delete files); `share add` takes `--path`, `--storage <name>` (required when there are several storages, so that files do not end up on the wrong disk; with one it is used), `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
 - `access grant|revoke`
-- `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run.
+- `storage list`: the name, folder, free space, number of shares and state (`available` or `not mounted`) of each storage, also of one that is gone but that shares are in.
+- `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run. It also warns when a storage is gone or none is mounted, without changing the exit code.
 - `reset-admin`: deletes the web UI's admin password (see "Forgotten admin password"). `reset-admin` and `status` are the only commands of one word, and `docker exec sambadrome reset-admin` works as well.
 
-It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. Deleting does not ask for confirmation, so the commands work in scripts, also with `--delete-files`, which is explicit.
+It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same service layer as the web UI. Passwords are never arguments: with `-it` it asks twice without echo, and with `-i` it reads the first line of stdin. Results go to stdout; errors, warnings and notes go to stderr. Exit code 0 is success (also with warnings), 1 a failed command and 2 wrong usage. When a disk has still not answered 15 seconds after the command is done, the process kills itself, and the exit code is 137. Deleting does not ask for confirmation, so the commands work in scripts, also with `--delete-files`, which is explicit.
 
 ### Deleting a share's files
 
