@@ -19,6 +19,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 ## Goals
 
 - Create, change and delete **shares** in a web UI.
+- Keep the files on **one or more disks**: the storages are set in `compose.yaml`, and one is chosen for each new share.
 - Create **users**, change their password, disable them and delete them.
 - Control **access per share**: which users can read, and which can read and write.
 - Changes take effect **without restarting** the container, and only those whose access is reduced are disconnected.
@@ -50,6 +51,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 4. **Validate everything twice.** Input is validated in the web layer and again in the helper script, and `testparm` must accept every new `smb.conf` before it is used.
 5. **Few dependencies, no build step.** No frontend build, no database and no bundler.
 6. **Recreatable.** All state lives on volumes. Everything else is rebuilt when the container starts.
+7. **Infrastructure is set in `compose.yaml`.** Which disks and folders can hold files is infrastructure, so the storages are set there and never in the web UI or with the command line.
 
 ## Features in v1
 
@@ -57,6 +59,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 |---|---|
 | Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting can delete the share's folder and files with it, which cannot be undone. In the web UI this is on by default: a checkbox on the page that confirms the deletion, which the administrator unchecks to keep the data. On the command line `share del` keeps the data unless `--delete-files` is given: it asks no question, and existing scripts must not start to delete files. |
 | Access | Per share: a list of users with `read` or `read/write`. |
+| Storage | The files can be on several disks or paths, the storages, set in `compose.yaml`. Each new share is in one of them, chosen when there are several. The web UI and the command line show them with their free space. |
 | Users | Create, change password, disable/enable, delete. |
 | Status | Is `smbd` running, the Samba version, active connections and open files (via `smbstatus --json`). Refreshed on the dashboard and shown by `sambadrome status`. The dashboard also says whether network discovery is on, and the server's name. It shows the free space of the storage, or with several storages a list of them with the folder, free space, number of shares and state of each, and says at the top when a storage is gone, when a disk is probably not mounted on the host or when nothing is mounted at all. |
 | Administration | First-run wizard for the admin password, login and logout, change admin password, audit log of changes and logins. |
@@ -114,7 +117,7 @@ flowchart LR
     end
 
     Client[Windows/Mac/Linux] -->|SMB 445| SMBD
-    SMBD --> SHARES[(/shares)]
+    SMBD --> SHARES[("storages: /shares and /storage/*")]
 ```
 
 ### Components
@@ -154,7 +157,7 @@ Samba keeps the old access on an open connection, so Sambadrome closes it. Clien
 ### Example: creating a share
 
 1. The administrator fills in the form. `webui` validates it with zod.
-2. `webui` runs `smbctl share-mkdir`, which creates the folder, or reports the owner and mode of one that exists. If `PUID`/`PGID` cannot use it, the UI shows a warning when the share has been created.
+2. `webui` runs `smbctl share-mkdir` with the chosen storage, which creates the folder in it, or reports the owner and mode of one that exists. If `PUID`/`PGID` cannot use it, the UI shows a warning when the share has been created.
 3. `webui` writes the new `config.json` atomically (temporary file, then `rename`).
 4. `webui` generates the candidate `smb.conf` from `config.json`.
 5. `webui` sends it to `smbctl apply` on stdin. The script checks it, runs `testparm`, installs the file and reloads the configuration.
@@ -203,7 +206,7 @@ It runs as `webui` (the wrapper drops root with `s6-setuidgid`) on the same serv
 
 ### Deleting a share's files
 
-The command line and the web UI use the same function of the service layer. It first refuses what it can know: a storage whose disk is probably not mounted (see "At startup"), where the files are although the folder seems not to exist, a folder that another share uses (or one inside or above it), a mount point, a link and several spaces in a row. It then removes the share from `config.json`, applies, disconnects the clients and sets the folder aside, all under the lock. The slow deletion runs after the lock is released, so other changes do not wait for it. Before it starts, the audit log gets its first line, because interrupting the command does not stop the deletion but would keep the outcome from being written. The files are kept, with a warning, when a client could not be disconnected or the folder could not be set aside. When the deletion fails or is only partly done, the warning gives the path of what is left. A container that is stopped during a deletion can leave a folder named `.sambadrome-deleting-…`, which can be deleted by hand.
+The command line and the web UI use the same function of the service layer. Only the folder in the share's own storage is deleted. It first refuses what it can know: a storage that is gone, a storage whose disk is probably not mounted (see "At startup"), where the files are although the folder seems not to exist, a folder that another share uses (or one inside or above it), a mount point, a link and several spaces in a row. It then removes the share from `config.json`, applies, disconnects the clients and sets the folder aside, all under the lock. The slow deletion runs after the lock is released, so other changes do not wait for it. Before it starts, the audit log gets its first line, because interrupting the command does not stop the deletion but would keep the outcome from being written. The files are kept, with a warning, when a client could not be disconnected or the folder could not be set aside. When the deletion fails or is only partly done, the warning gives the path of what is left. A container that is stopped during a deletion can leave a folder named `.sambadrome-deleting-…`, which can be deleted by hand.
 
 ## Data model
 
@@ -236,6 +239,7 @@ The command line and the web UI use the same function of the service layer. It f
 - `revision` goes up by at least one every time the web UI or the CLI changes the file. Every form in the web UI sends the revision it was loaded from, and the change is refused if the file has another one, so that nobody overwrites a change made in another tab or with the CLI. A change that is rolled back also gets a new revision. A file without `revision` counts as revision 0.
 - `path` is relative to the share's storage (see below) and may have several levels. Absolute paths, `.` and `..`, control characters and `% " \ : * ? < > |` are rejected. Two shares may use the same folder, unless one of them is a Time Machine share. Folders are only compared within a storage: the same `path` in two storages is two folders.
 - `storage` is optional: the storage that the share's folder is in. A storage is a folder mounted in the container: `/shares`, with the name `shares`, or a folder directly below `/storage`, whose name is the name of the storage. The field is only written for a storage other than `shares`, so that a file without it still works with an older version. `"storage": "shares"` written by hand means the same as leaving it out, and the name has the same case as the mount. A version of Sambadrome from before 0.8 refuses a file with this field.
+- Storages are infrastructure and are therefore set in `compose.yaml`, not in the web UI: the data model only names them. A name follows the rule for share names, is unique without regard to case, and is not `shares` below `/storage`. Two storages that are the same folder on the host, or one inside the other, stop the container. An overlap that the kernel does not show, such as a mergerfs volume and one of its disks, cannot be found.
 - A storage that is gone, for example because its line was removed from `compose.yaml`, stops only its shares. The container starts and the other shares work. The affected ones are left out of `smb.conf` and kept in `config.json`, so they come back with the storage. The log names the storage and its shares. Such a share can be deleted, but not its files. With no storage at all, the container and the web UI start too.
 - `timeMachineGB` is only in a Time Machine share: its limit in whole GB (1000³ bytes, as macOS shows them), from 1 to 1,000,000. Such a share is never read-only, and its folder is not the folder of another share, or inside or above one. A version of Sambadrome from before 0.7 refuses a file with this field.
 - Sambadrome warns when the limit of a Time Machine share is larger than the free space and the share's backups together, when a new share's folder has other files than backups, and, on the page of the share, when Samba does not count a backup.
@@ -384,6 +388,8 @@ The command line and the web UI use the same function of the service layer. It f
 │   ├── cli/                     # argument parsing, password input and text output
 │   ├── startup.ts               # run by init-samba
 │   ├── startup-network.ts       # checks LAN_IP, DISCOVERY and SERVER_NAME at startup
+│   ├── startup-storage.ts       # run by init-samba: finds the storages in the mounts
+│   ├── storage.ts               # which mounts are storages, and whether two share files
 │   ├── network.ts               # LAN address, server name and discovery settings
 │   ├── errors.ts                # errors shown to the administrator
 │   ├── time.ts                  # times shown in the container's time zone
@@ -461,7 +467,8 @@ The threat model, what runs as root and the risks that remain are in [docs/secur
 
 - **Network:** Bind port 445 and the web UI to the host's LAN address only. With published ports, Docker bypasses host firewalls such as ufw, so the bind address is what keeps the ports off other interfaces. With host networking, Sambadrome does the binding itself (`LAN_IP`). Putting the web UI behind a reverse proxy with TLS (for example Caddy or Traefik) is recommended.
 - **Web UI access:** login, the first-run wizard with a setup token, sessions and password reset are described under [Authentication](#authentication).
-- **Input:** User and share names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks, `%`, `"` or `\`, which Samba would interpret. Share paths are restricted in the same way. This makes it impossible to inject lines into `smb.conf`.
+- **Input:** User, share and storage names must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`. Reserved names (`global`, `homes`, `printers`, `ipc$`) are rejected. Comments may not contain line breaks, `%`, `"` or `\`, which Samba would interpret. Share paths are restricted in the same way. This makes it impossible to inject lines into `smb.conf`.
+- **Storages:** `init-samba` finds them from the container's mounts and writes their names to a file that only root can change. `smbctl` takes the name of a storage, never its path, and works only inside the storages in that file, so the web process cannot add one (see [docs/security.md](docs/security.md#storages-that-share-files)).
 - **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
 - **Privileges:** the compose examples drop all of root's capabilities except the few that are needed (see [Deployment](#deployment)) and set `no-new-privileges`, and the web process has no capabilities at all.
 - **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers. An anonymous session gets no shares, user names or account details (`restrict anonymous = 2`), though it can find out whether a share with a guessed name exists. Samba does not limit password guessing (see [docs/security.md](docs/security.md#another-machine-on-the-lan)).
@@ -493,7 +500,9 @@ services:
     volumes:
       - ./config:/data/config
       - ./samba-state:/var/lib/samba
-      - ./shares:/shares
+      - ./shares:/shares   # the left side can be a folder on another disk
+      # - /mnt/disk1/files:/storage/files
+      # - /mnt/disk2/media:/storage/media   # another place for shares. See "Where the files are stored" in the README
     cap_drop:
       - ALL
     cap_add:   # the few of root's privileges that Sambadrome needs
@@ -521,7 +530,10 @@ With network discovery, use `compose.discovery.example.yaml` instead: it has `ne
 |---|---|---|
 | `./config` | `config.json`, `admin.json`, `session.key`, `audit.log` and `audit.log.1`. Owned by user ID 64000 (`webui`) and group `PGID`, with no access for others. | Yes |
 | `./samba-state` | Samba's `passdb.tdb` and related files | Yes |
-| `./shares` | The data itself, one subfolder per share | Yes |
+| `./shares` | The storage `shares`: the data itself, one subfolder per share | Yes |
+| `/mnt/disk2/media` | An optional further storage, mounted at `/storage/media` | When you choose to |
+
+Each folder that is mounted directly below `/storage` is a further storage, and the left side of `:/shares` can be a folder on another disk. `./shares:/shares` can be left out when there are other storages and no share is in it. The volumes use the short form, so that one disk that is not mounted does not stop the others. The README's section [Where the files are stored](README.md#where-the-files-are-stored) has the details.
 
 When a share is created for a folder that already exists, Sambadrome leaves the folder as it is and warns if `PUID`/`PGID` cannot use it.
 

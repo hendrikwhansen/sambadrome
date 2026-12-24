@@ -357,8 +357,8 @@ Open items for the owner:
 | 12.4 | done | 6468316 | 1 |
 | 12.5 | done | 5885edc | 1 |
 | 12.6 | done | b1e3825 | 1 |
-| 12.7 | in progress | | |
-| 12.8 | pending | | |
+| 12.7 | done | 66e7f24 | 1 |
+| 12.8 | in progress | | |
 | 12.9 | pending | | |
 
 ## Orchestration
@@ -1047,4 +1047,13 @@ Open items for the owner:
 - [note] Task 12.8's plan does not name the README's "Dashboard" bullet, so whoever runs 12.8 must be told to add the storages there.
 [open low] F1: with two disks that do not answer, one with shares and one without, the first load of the dashboard takes about two seconds, not one (src/routes/dashboard.ts)
 [open low] F2: the page of a share that is not available still says that its files are deleted with it, which they cannot be (src/views/share.eta)
+[note] Recorded, awaiting commit.
+
+## Task 12.8
+
+- [assumption] The README also says that several storages need 0.8.0 or later (or `edge`), and that `share del --delete-files` refuses when the storage is gone or its disk is probably not mounted.
+- [assumption] The plan's trial names `access list`, which does not exist; `share list` was used to compare the access before and after each move.
+- [ambiguity] "Mount a folder on the disk and not the disk itself" only stops anything with `create_host_path: false`, as Docker creates the folder with the short form. The README says so.
+[open low] F1: the advice to mount a folder on the disk only protects together with `create_host_path: false`, and a folder that Docker has already made must be removed first; the text only hints at it (README.md)
+[open low] F2: "Input" under "Security" reads as if the reserved share names were rejected for storages too (VISION.md)
 [note] Recorded, awaiting commit.

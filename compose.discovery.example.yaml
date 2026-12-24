@@ -17,7 +17,9 @@ services:
     volumes:
       - ./config:/data/config
       - ./samba-state:/var/lib/samba
-      - ./shares:/shares
+      - ./shares:/shares   # the left side can be a folder on another disk
+      # - /mnt/disk1/files:/storage/files
+      # - /mnt/disk2/media:/storage/media   # another place for shares. See "Where the files are stored" in the README
     cap_drop:
       - ALL
     cap_add:   # the few of root's privileges that Sambadrome needs

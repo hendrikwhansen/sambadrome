@@ -35,7 +35,7 @@ Tried in containers with Alpine 3.25 on Docker Desktop, while writing this epic:
 
 - **A root that is not mounted is dangerous.** Without a mount, root can create `/storage/typo` in the container's own layer. Files there are lost when the container is deleted. Only a real mount point may therefore count as a root.
 - **Two roots can be the same files.** With one volume at `/shares` and a folder in it at `/storage/media`, `/shares/media` and `/storage/media` were the same folder (same device and inode). `/proc/self/mountinfo` shows it: the same device number, and one path on the disk inside the other. Text comparison of the paths in the container does not.
-- **Docker creates a host folder that does not exist**, and mounts it empty. With `create_host_path: false` in the long form of a volume, Docker Desktop created it anyway. That setting has not been tried on Linux.
+- **Docker creates a host folder that does not exist**, and mounts it empty. With `create_host_path: false` in the long form of a volume, Docker Desktop created it anyway. On Linux with Docker 29, tried while planning, Docker refuses to start the container instead and creates nothing. After a reboot, the container then stays stopped, also when the disk is mounted later, so one missing disk takes all shares down.
 
 ## Scope
 
@@ -104,15 +104,15 @@ Tried in containers with Alpine 3.25 on Docker Desktop, while writing this epic:
 
 ## Done when
 
-- [ ] A `compose.yaml` and a `config.json` from before this epic work unchanged, and the web UI and the CLI ask nothing new.
-- [ ] With several roots, a share can be created in each of them in the web UI and with the CLI, and used with `smbclient`. The root must be chosen.
-- [ ] With only one root, also when it is not `/shares`, new shares use it without a question.
-- [ ] Files never end up in the container's own layer because a root is not mounted.
-- [ ] `smbctl` refuses every folder outside the roots, and the web process cannot add a root.
-- [ ] Roots that overlap on the host stop the container with a clear error.
-- [ ] When a root is gone, the other shares work, the affected ones are shown as unavailable, and they work again when the root is back.
-- [ ] Deleting a share with its files deletes only its own folder, in the right root.
-- [ ] The README describes another disk, several roots, backup of some of them, and a disk that is not mounted.
+- [x] A `compose.yaml` and a `config.json` from before this epic work unchanged, and the web UI and the CLI ask nothing new.
+- [x] With several roots, a share can be created in each of them in the web UI and with the CLI, and used with `smbclient`. The root must be chosen.
+- [x] With only one root, also when it is not `/shares`, new shares use it without a question.
+- [x] Files never end up in the container's own layer because a root is not mounted.
+- [x] `smbctl` refuses every folder outside the roots, and the web process cannot add a root.
+- [x] Roots that overlap on the host stop the container with a clear error.
+- [x] When a root is gone, the other shares work, the affected ones are shown as unavailable, and they work again when the root is back.
+- [x] Deleting a share with its files deletes only its own folder, in the right root.
+- [x] The README describes another disk, several roots, backup of some of them, and a disk that is not mounted.
 - [ ] VISION.md, `docs/security.md`, the README and CLAUDE.md are up to date.
 - [ ] Tests pass in CI.
 - [ ] Checked by hand on a Linux server with two disks, also with one of them not mounted when the container starts.
@@ -126,16 +126,17 @@ Settled by the owner:
 - What happens with several: the root is chosen when the share is created.
 - The default: as today, beside `compose.yaml`.
 
-Open, with a recommendation:
+Settled while planning:
 
-- Before or after v1.0? (Recommendation: before, as v0.8. It changes `compose.yaml`, `config.json` and what runs as root, which should be stable from v1.0. Epic 10 is written for this.)
-- Are the mounts below `/storage` enough, or should the roots also be listed in an environment variable? (Recommendation: only the mounts. There is then one place to change, and the two cannot disagree. The price is that a forgotten line is first noticed when a share needs it.)
-- The word and the path: "storage" and `/storage`? (Recommendation: yes. "Root" is already used for the user `root` everywhere in the code and the documents.)
-- Should a missing root stop the container, or only its shares? (Recommendation: only its shares. One broken disk should not take the others down.)
-- Can Sambadrome tell that a disk is not mounted on the host, when Docker has mounted an empty folder in its place? (To be tried on Linux. Possible signs are that every share's folder in the root is missing, or a marker file that Sambadrome writes in each root. At least, creating a share in such a root should give a warning.)
-- Should overlapping roots stop the container, or only give a warning? (Recommendation: stop it, as files could be lost.)
-- What should Sambadrome do with a disk that is mounted below `/shares` today? (Recommendation: keep it working as now, and describe `/storage` as the better way.)
-- Should the free space of the roots also be shown on the dashboard when there is only one? (Recommendation: yes if it is cheap, as it is useful there too.)
+- Before or after v1.0: before, as v0.8. It changes `compose.yaml`, `config.json` and what runs as root, which should be stable from v1.0.
+- Are the mounts below `/storage` enough: yes, only the mounts. There is then one place to change.
+- The word and the path: "storage" and `/storage`.
+- A missing root: it stops only its shares, not the container. Nothing mounted at all does not stop the container either.
+- A disk that is not mounted on the host: new shares are refused in a root when the folders of all its shares are missing. It cannot be found out for a root without shares. No marker file is written.
+- Overlapping roots: they stop the container. An overlap that the kernel does not show, such as a mergerfs volume and one of its disks, cannot be found.
+- A disk mounted below `/shares`: it keeps working, and `/storage` is described as the better way.
+- The free space on the dashboard: it is shown with one root too.
+- One missing disk must not take the others down, so the README's examples use the short form of a volume, and the long form with `create_host_path: false` is described as the stricter choice.
 
 ## References
 

@@ -4,7 +4,7 @@ This document is for anyone who wants to decide whether Sambadrome is safe enoug
 
 ## What Sambadrome protects
 
-- **The files in the shares:** only the users that have been given access to a share can read or write it over SMB.
+- **The files in the shares:** only the users that have been given access to a share can read or write it over SMB. The folders are in one or more storages: `/shares`, and each folder that `compose.yaml` mounts directly below `/storage`.
 - **The SMB passwords:** Samba keeps them as hashes on the volume `samba-state`. They are never in `config.json`, the logs or the audit log.
 - **The admin login:** whoever has it decides who reaches every share.
 - **The host:** a fault in Samba or in the web UI should not give more than the container has, which is kept small.
@@ -42,7 +42,7 @@ Sambadrome is made for a trusted LAN, never for the internet.
 **What remains:**
 
 - Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas. The limit of a Time Machine share is only what Samba tells the Mac. It does not stop a user from writing more.
-- Two shares may use the same folder, or one inside the other. Access to one then also reaches those files. This does not apply to a Time Machine share, which has its folder for itself.
+- Two shares may use the same folder in a storage, or one inside the other. Access to one then also reaches those files. This does not apply to a Time Machine share, which has its folder for itself.
 - They see the names of the other users and of the visible shares, and account details such as when a password was last set. They also see the name, comment and folder of a hidden share whose name they guess. A hidden share is not protected by being hidden, only by its list of users.
 - Users who can write can also store extra information with a file that a list of files does not show (named streams, kept in extended attributes).
 
@@ -60,11 +60,12 @@ The web UI and the command line look into the folder of a Time Machine share, wh
 
 Someone who can use Docker on the host is as powerful as root there. Sambadrome does not protect against that: they can run commands in the container, read the setup token in the log and reset the admin password.
 
-**What remains for you to protect:** `config` and `samba-state`, and every backup of them, must be kept from others. They hold the hash of the admin password, the key of the session cookies and the hashes of the SMB passwords. An SMB password hash is as good as the password for logging in over SMB. The files in `shares` can also be read by other accounts on the host, unless a folder above them keeps those accounts out.
+**What remains for you to protect:** `config` and `samba-state`, and every backup of them, must be kept from others. They hold the hash of the admin password, the key of the session cookies and the hashes of the SMB passwords. An SMB password hash is as good as the password for logging in over SMB. The files in the storages can also be read by other accounts on the host, unless a folder above them keeps those accounts out.
 
 ## What it expects
 
 - **The host** is kept up to date, and only the administrator can use Docker on it.
+- **The storages** are separate folders on the host: no two of them share files (see [Storages that share files](#storages-that-share-files)).
 - **The network:** `LAN_IP` is an address on a LAN whose devices you trust, and no port is ever opened to the internet. With host networking, the host's firewall applies to the ports.
 - **The reverse proxy:** the web UI is behind a proxy with TLS ([how to](../README.md#reverse-proxy-with-tls)), and `TRUSTED_PROXY` is set to that proxy alone, never to a network where others can connect.
 - **The image** is updated. Fixes for Samba come with a new image: pull it and create the container again. A build also upgrades the packages that come with Alpine's base image, so it has Alpine's fixes for all packages. There is no scheduled rebuild yet, so a fix from Alpine only arrives when a new image is built.
@@ -107,7 +108,7 @@ The web UI and the command line run as the user `webui`, without root. s6-overla
 |---|---|---|
 | `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders in a storage (`/shares`, or a folder mounted directly below `/storage`), deletes the folder of a deleted share (see below), disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
 | Service `smbctl` | Listens on a Unix socket and starts `smbctl` as root for the user ID 64000. It starts no other program. | The container, at start. |
-| `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. It also finds the storages in the container's mounts and writes their names to `/run/sambadrome-storage/names`, where only root can change them. `smbctl` accepts folders in those storages only. | The container, at start. |
+| `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. It also finds the storages in the container's mounts and writes their names to `/run/sambadrome-storage/names`, where only root can change them. `smbctl` accepts folders in those storages only. A storage name that cannot be used, or two storages that share files, stops the container. | The container, at start. |
 | `stage2-hook` | Adds the discovery services that `DISCOVERY` asks for. | The container, at start. |
 | `healthcheck` | Asks `smbd` and the web UI whether they answer. | Docker, every 30 seconds. |
 | Service `smbd` | Runs Samba, which serves each client as `shareowner`. | The container, at start. |
@@ -154,6 +155,10 @@ This is accepted: it could give itself access to every share anyway, it must wri
 ### Samba's module for Macs is used for every client
 
 Samba's modules `vfs_fruit` and `vfs_streams_xattr` handle the files of all shares, also when no Mac uses the server. It is more code that reads what SMB users send, and `vfs_fruit` had a serious fault in the past (CVE-2021-44142, fixed in Samba 4.15.5 and later). This is accepted: the settings must be the same for all shares, and turning them on and off with the first and last Time Machine share could make a Mac lose sight of information it has stored. Fixes come with a new image.
+
+### Storages that share files
+
+Deleting the files of a share must not delete files that belong to a share in another storage, and access to a share must not reach them. `init-samba` therefore compares the mounts of the storages, also those mounted inside them, at every start: two storages that are the same folder on the host, or one inside the other, stop the container. It reads this from `/proc/self/mountinfo`, so it finds only what the kernel shows there. It cannot find, for example, a mergerfs volume that is one storage while one of its disks is another, or two folders of one NFS mount where one is inside the other. Sambadrome then treats them as separate: a share in one can reach and delete the files of a share in the other. This is accepted: only the administrator can set up storages, in `compose.yaml`.
 
 ### A link that is put into a share folder on the host
 

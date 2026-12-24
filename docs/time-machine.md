@@ -36,6 +36,14 @@ docker exec sambadrome sambadrome access grant Mac-alice alice rw
 
 The folder of the share is `shares/Mac-alice`. Use it for this backup only.
 
+A backup can also be in another storage, such as on another disk (see [Where the files are stored](../README.md#where-the-files-are-stored), from 0.8.0). Choose it under "Storage" in the form, or add `--storage <name>` to the command:
+
+```sh
+docker exec sambadrome sambadrome share add Mac-alice --storage media --time-machine 500
+```
+
+The folder is then `Mac-alice` in that storage, such as `/mnt/disk2/media/Mac-alice` on the host. Use that path in place of `shares/Mac-alice` below. With several storages, the choice is required.
+
 - Several Macs can use one share. They then share the limit, and each user with read/write access can open and delete the others' backup files. With one share for each Mac, this cannot happen.
 - Time Machine is chosen when the share is created. An existing share cannot become a Time Machine share, and a Time Machine share cannot stop being one.
 - The folder cannot be used by another share, also not a folder inside or above it.
@@ -79,6 +87,8 @@ Samba only counts backups in folders whose name ends in `.sparsebundle`, and onl
 ls shares/Mac-alice
 ```
 
+For a share in another storage, list its folder there, such as `ls /mnt/disk2/media/Mac-alice`.
+
 If a folder has a permission that keeps you out, use `sudo`.
 
 ## Check that a backup can be restored
@@ -121,4 +131,8 @@ A version of Sambadrome from before 0.7 stops at startup as long as `config.json
 docker exec sambadrome sambadrome share del Mac-alice
 ```
 
-The files of the backups stay in the folder. If you delete the shares in the web UI, uncheck **Also delete the folder and all files in it** to keep them. To delete them too, see [Removing a Mac's backup from the server](#removing-a-macs-backup-from-the-server).
+The files of the backups stay in the folder.
+
+A version from before 0.8 also stops as long as `config.json` has a share with `storage`, which is every share in another storage than `shares`, with Time Machine or not. Delete those shares too, or [move them to `shares`](../README.md#moving-a-share-to-another-storage).
+
+If you delete the shares in the web UI, uncheck **Also delete the folder and all files in it** to keep them. To delete them too, see [Removing a Mac's backup from the server](#removing-a-macs-backup-from-the-server).

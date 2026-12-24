@@ -81,7 +81,7 @@ Then, in the web UI:
 2. **Shares**, "New share": create the share `Data` with the folder `data`.
 3. On the page of the share that opens, give `alice` read/write access.
 
-Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/Data` on macOS and Linux (use your own `LAN_IP`). The files are in `./shares/data`. Every change takes effect at once, without a restart.
+Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/Data` on macOS and Linux (use your own `LAN_IP`). The files are in `./shares/data` (see [Where the files are stored](#where-the-files-are-stored) to put them on another disk). Every change takes effect at once, without a restart.
 
 ### Using a fixed version
 
@@ -110,7 +110,7 @@ docker exec sambadrome sambadrome share add Mac-alice --time-machine 500   # for
 docker exec sambadrome sambadrome share del Data --delete-files
 ```
 
-It refuses, and keeps the share, when another share uses the folder, one inside it or one above it, when the folder or one below it is a mount point, or when the name of the folder has several spaces in a row. The files are deleted with the same rights as SMB users have (`PUID`/`PGID`), so files that belong to another account can be left. A warning then says where they are. A large folder takes a while, and the name of the share can be used again meanwhile. Interrupting the command, for example with Ctrl-C, does not stop the deletion. The audit log has a line when the deletion starts and another with the outcome, which is missing if the command was interrupted. If the container is stopped during a deletion, a folder named `.sambadrome-deleting-…` can be left where the share's folder was, and you can delete it by hand.
+It refuses, and keeps the share, when another share uses the folder, one inside it or one above it, when the folder or one below it is a mount point, when the name of the folder has several spaces in a row, or when the disk that the share is stored on is not mounted. The files are deleted with the same rights as SMB users have (`PUID`/`PGID`), so files that belong to another account can be left. A warning then says where they are. A large folder takes a while, and the name of the share can be used again meanwhile. Interrupting the command, for example with Ctrl-C, does not stop the deletion. The audit log has a line when the deletion starts and another with the outcome, which is missing if the command was interrupted. If the container is stopped during a deletion, a folder named `.sambadrome-deleting-…` can be left where the share's folder was, and you can delete it by hand.
 
 With `-it`, the command asks for the password twice. In a script, use `-i` and give the password as the first line on stdin, never as an argument:
 
@@ -132,13 +132,140 @@ alice  192.168.1.20  SMB3_11   off         Data   2026-12-21 14:03:05
 Open files: none
 ```
 
-It exits with 1 when `smbd` is not running or its status cannot be read. A failed command prints `error: …` on stderr and, for a known Samba error, `detail: …` with Samba's own text.
+It also warns on stderr about a storage that is gone or whose disk is probably not mounted (see [Where the files are stored](#where-the-files-are-stored)). It exits with 1 when `smbd` is not running or its status cannot be read. A failed command prints `error: …` on stderr and, for a known Samba error, `detail: …` with Samba's own text.
+
+## Where the files are stored
+
+The folders of shares are in a _storage_: a folder on the host that is mounted in the container. `./shares`, beside `compose.yaml`, is mounted at `/shares` and is the storage `shares`. You can put the files on another disk, or use several. That is set in `compose.yaml`, not in the web UI, and takes effect with `docker compose up -d`. Several storages need version 0.8.0 or later, or `edge`.
+
+### All files on another disk
+
+Only the left side of `:/shares` changes:
+
+```yaml
+volumes:
+  - ./config:/data/config
+  - ./samba-state:/var/lib/samba
+  - /mnt/disk1/shares:/shares
+```
+
+Move the files that you already have first, with the container stopped. Check that the disk is mounted, and run this in the folder where `compose.yaml` is:
+
+```sh
+docker compose down
+sudo rsync -aX ./shares/ /mnt/disk1/shares/
+# now change the line in compose.yaml
+docker compose up -d
+```
+
+`-a` keeps the owners and permissions, and `-X` the extended attributes. Keep the slashes at the end. When you have checked the files, you can delete `./shares`.
+
+### Several disks
+
+Each folder that is mounted directly below `/storage` is a storage, with the name of that folder:
+
+```yaml
+volumes:
+  - ./config:/data/config
+  - ./samba-state:/var/lib/samba
+  - ./shares:/shares                    # the storage "shares"
+  - /mnt/disk1/files:/storage/files     # the storage "files"
+  - /mnt/disk2/media:/storage/media     # the storage "media"
+```
+
+- The line `./shares:/shares` can be left out when there are other storages and no share is in `shares`.
+- A name is 1 to 32 letters (A-Z), digits, `-` or `_`, starts with a letter or digit, and is not `shares`. Capital and small letters are not told apart. A name that cannot be used stops the container, and `docker logs sambadrome` says which one.
+- Two storages must not share files: they cannot be the same folder on the host, or one inside the other. The container then stops. Some overlaps cannot be seen from the container, such as a mergerfs volume and one of its disks, or two folders of one NFS mount where one is inside the other. Do not set up such storages: deleting a share in one could delete the files of a share in the other.
+
+With several storages, you choose one for each new share: in the web UI with "Storage", and on the command line with `--storage`:
+
+```sh
+docker exec sambadrome sambadrome share add Films --storage media
+docker exec sambadrome sambadrome storage list
+```
+
+```text
+NAME    FOLDER          FREE    SHARES  STATE
+shares  /shares         120 GB  1       available
+files   /storage/files  1.4 TB  0       available
+media   /storage/media  3.2 TB  1       available
+```
+
+### Adding a storage later
+
+Make the folder on the disk, such as with `sudo mkdir /mnt/disk2/media`, add its line under `volumes:` in `compose.yaml`, and run `docker compose up -d`. The shares that you have stay where they are. From then on there are several storages, so the storage must be chosen for each new share.
+
+Removing a line makes the shares in that storage unavailable. Nothing is deleted, and they come back when you put the line back.
+
+### A disk mounted below `/shares`
+
+A line such as `- /mnt/disk2:/shares/disk2` also works, with a share in the folder `disk2/films`. `/storage` is the better way: Sambadrome shows the free space of each storage, asks which one a new share is to be in, and says when one is gone. If only folders below `/shares` are mounted, and not `/shares` itself, a new share must be inside one of them.
+
+### Backing up some of them
+
+A storage is a whole folder on the host, so you can back up some storages and leave out others without a list of shares to keep up to date. With [restic](https://restic.net), run this in the folder where `compose.yaml` is, to back up `shares` and `files`, but not `media` on `/mnt/disk2/media`:
+
+```sh
+sudo restic -r /mnt/backup/restic backup ./config ./samba-state ./shares /mnt/disk1/files
+```
+
+- Always include `config` and `samba-state`: the shares, the users and their passwords are there.
+- Leave out `./shares` when you have no `/shares` line.
+- A new share in a storage that is backed up is included by itself.
+
+### When a disk is not mounted
+
+If a disk is not mounted on the host when the container starts, it depends on the volume what Docker does:
+
+| Volume | When the disk is not mounted on the host |
+|---|---|
+| Short form, such as `/mnt/disk2/media:/storage/media` | Docker creates the empty folder `/mnt/disk2/media` on the system disk and mounts it. |
+| Long form with `create_host_path: false` and a folder on the disk | Docker refuses to start the container, and creates nothing. |
+
+With the short form, which the examples use, one missing disk does not stop the others. When a storage has shares and none of their folders exist, Sambadrome takes it that the disk is not mounted: it says so on the dashboard, on the pages of those shares, in the log and in `sambadrome status`, and it refuses new shares there, so that new files do not fill the system disk.
+
+**It cannot find this out** for a storage without shares, for a disk that is mounted below `/shares` while other shares in `shares` have their folders, or for a share whose folder is itself a mount point. A new share can then be made on the system disk, and its files are hidden when the disk is mounted again.
+
+To be safer:
+
+- Mount a folder on the disk, such as `/mnt/disk2/media`, and not the disk itself (`/mnt/disk2`). The folder is then only there when the disk is, unless Docker or something else creates it.
+- Create a share in a new storage right away, so that Sambadrome can tell when the disk is missing.
+- If you would rather have no shares at all than a container that runs without a disk, use the long form:
+
+  ```yaml
+  volumes:
+    - type: bind
+      source: /mnt/disk2/media
+      target: /storage/media
+      bind:
+        create_host_path: false
+  ```
+
+  The price: one missing disk takes all shares down. After a reboot without the disk, the container stays stopped, and `restart: unless-stopped` does not try again, also not when the disk is mounted later. Start it with `docker start sambadrome`. It only helps with a folder on the disk: the disk's own mount point (`/mnt/disk2`) is there also without the disk.
+
+The container does not see a disk that is mounted after it has started. After mounting the disk, run `docker restart sambadrome`.
+
+### File systems
+
+A storage needs a file system with owners, permissions and extended attributes. ext4, XFS, Btrfs and ZFS have them. FAT and exFAT do not: a new share cannot be created there, because its owner cannot be set ("Operation not permitted"). A network drive may refuse to change owners too.
+
+### Moving a share to another storage
+
+Sambadrome does not move shares, but you can do it by hand, and the access list is kept. This moves a share with the folder `films` from `shares` to the storage `media`. Run it in the folder where `compose.yaml` is:
+
+1. Stop the container: `docker compose down`.
+2. Copy the folder: `sudo rsync -aX ./shares/films/ /mnt/disk2/media/films/`. The new folder must not be there before. If the folder has several levels, such as `video/films`, first create the ones above it in the new storage.
+3. Edit `config/config.json` with `sudo`: add `"storage": "media",` after the `"path"` line of the share. To move a share to `shares`, remove its `"storage"` line instead.
+4. Start the container, with `docker compose up -d`, and check the files.
+5. Only then delete the old folder, with `sudo rm -r ./shares/films`.
+
+If another share uses the same folder, or one inside it, change that share too, or keep the old folder. If `config.json` is invalid, the container stops, and `docker logs sambadrome` says why.
 
 ## The web UI
 
 The user name is `admin`. The password is set the first time the web UI is opened, with the setup token that the container writes to its log. A new token is written each time the container starts, until the password is set.
 
-- **Dashboard:** shows whether `smbd` runs, the Samba version, the connections and the open files, and whether network discovery is on, with the server's name. The status refreshes every 10 seconds and does not keep your login alive. When `smbd` is not running, the dashboard says so and the rest of the page still works.
+- **Dashboard:** shows whether `smbd` runs, the Samba version, the connections and the open files, and whether network discovery is on, with the server's name. It shows the free space of the [storage](#where-the-files-are-stored), or with several storages the folder, free space, number of shares and state of each, and says when one is gone, when its disk is probably not mounted or when nothing is mounted at all. The status refreshes every 10 seconds and does not keep your login alive. When `smbd` is not running, the dashboard says so and the rest of the page still works.
 - **Audit log:** every change to users, shares and access (also one that was rolled back), every login, failed login and logout, the setup (also a wrong setup token), a changed or refused admin password, and `reset-admin` are written to `./config/audit.log` as JSON Lines, and the page "Audit log" shows them, newest first, with a filter by action and target and 50 entries per page. When the file reaches `AUDIT_LOG_MAX_MB` it is moved to `audit.log.1`, and the older `audit.log.1` is deleted. Times are shown in `TZ`. Passwords and the setup token are never written. If an entry cannot be written, the change stays made and a warning is shown.
 - **Errors:** known errors from Samba are explained in plain words, with Samba's own text in a closed "Details" element. The original text is also in the container's log.
 - **Changed in the meantime:** if shares or users have been changed since a page was opened, in another tab or on the command line, the page refuses to save and asks you to load it again. Nothing is overwritten.
@@ -320,19 +447,20 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 
 ## Good to know
 
-- `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the web UI and the command warn, and you fix it yourself with `sudo chown -R <PUID>:<PGID> shares/<folder>`.
+- `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the web UI and the command warn, and you fix it yourself with `sudo chown -R <PUID>:<PGID> <folder>`, in the storage's folder on the host (`./shares` for the storage `shares`).
 - When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, all connections to it are closed. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Clients normally reconnect by themselves.
 - A share's name and folder cannot be changed. Delete the share and create it again, and keep the files: in the web UI, uncheck "Also delete the folder and all files in it" on the page that confirms the deletion (on the command line, `share del` keeps them by itself). Access must be granted again.
 - Sambadrome uses Samba's settings for Macs on every share, so that a Mac's tags, icons and other extra information are stored with the file, in extended attributes. On ext4 that is limited to about 4 KB for each file, and the Mac may then say that the disk is full, although it is not. XFS and ZFS allow more. The contents of files are not affected. Existing `._` files are kept and stay visible.
 - Extra information is lost when files are copied on the server with a tool that leaves out extended attributes. Use `cp -a` or `rsync -aX`.
 - A `config.json` with a Time Machine share does not work with a version from before 0.7 (see [Back to an older version](docs/time-machine.md#back-to-an-older-version)).
+- A `config.json` with a share in another storage than `shares` does not work with a version from before 0.8: the container then stops.
 - `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart sambadrome` after you have edited it by hand. Do not edit `smb.conf`.
 - If `config.json` cannot be used, the container stops and says why in `docker logs sambadrome`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
 - The compose examples take away all of root's privileges except the few that are listed there, each with its reason (see [docs/security.md](docs/security.md#the-containers-privileges)). A `compose.yaml` from before keeps working. To get the same protection, copy `cap_drop`, `cap_add` and `security_opt` from the example and run `docker compose up -d`.
 - Stopping the container takes 1 to 3 seconds, and the exit code is then 0. Exit code 137 means that Docker killed it before it was done. If that happens on your server, give it more time with `stop_grace_period: 10s` in `compose.yaml`.
 - `docker ps` shows `healthy` when both Samba and the web UI answer, and `unhealthy` after three failed checks in a row, 30 seconds apart. `docker inspect -f '{{json .State.Health}}' sambadrome` shows which of them did not answer. Docker does not restart an unhealthy container by itself. The check says that the web UI answers, not that a login works.
 - When Sambadrome replaces another Samba server on the same address, Windows may still have the old login saved and be refused with "Access is denied". `cmdkey /list` shows the saved logins, and `cmdkey /delete:<server>` deletes the one for the server, with the address or name that you connect to. Windows then asks for the new login.
-- Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`.
+- Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`. For the files, see [Backing up some of them](#backing-up-some-of-them).
 
 ## License
 
