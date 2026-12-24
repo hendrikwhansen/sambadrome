@@ -114,7 +114,7 @@ Tried in containers with Alpine 3.25 on Docker Desktop, while writing this epic:
 - [x] Deleting a share with its files deletes only its own folder, in the right root.
 - [x] The README describes another disk, several roots, backup of some of them, and a disk that is not mounted.
 - [ ] VISION.md, `docs/security.md`, the README and CLAUDE.md are up to date.
-- [ ] Tests pass in CI.
+- [x] Tests pass in CI.
 - [ ] Checked by hand on a Linux server with two disks, also with one of them not mounted when the container starts.
 
 ## Questions to settle when planning

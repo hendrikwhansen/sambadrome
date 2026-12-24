@@ -6,6 +6,27 @@ Scope (current run): 12.* in tasks/, in support of the epic docs/epics/12-storag
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md) and 11.* (docs/epics/11-time-machine.md), all done.
 Branch: main
 
+## Summary (epic 12)
+
+All tasks but the release are done and pushed to `main`, and CI passed. They are not in a released version yet: v0.8.0 waits for epic 13.
+
+- 12.1 Find the storages at startup: done, 5d0132e
+- 12.2 `smbctl` with several storages: done, cb3becc
+- 12.3 The storage in `config.json`: done, dc0fc04
+- 12.4 Service layer and command line: done, 6468316
+- 12.5 A disk that is not mounted: done, 5885edc
+- 12.6 Choose the storage in the web UI: done, b1e3825
+- 12.7 Dashboard and unavailable shares: done, 66e7f24
+- 12.8 Guide and documents: done, e96f248
+- 12.9 Release v0.8.0: superseded by the release task of epic 13
+
+Open items for the owner:
+
+- **What runs as root was changed:** `init-samba` in 12.1 and `smbctl` in 12.2.
+- **The check by hand** on a Linux server with two disks is still to do, with v0.8.0.
+- **Open low findings:** 12.1 F1, 12.4 F1, 12.6 F1, 12.7 F1 and F2, 12.8 F1 and F2. They are described under each task below.
+- **Outside the repository:** a worker in 12.3 overwrote `%TEMP%\edit.py`, see "Task 12.3".
+
 ## Summary (delete a share's files, 04.10 to 04.12)
 
 The owner asked for this before v1.0. All three tasks are done and pushed to `main`. They are not in a released version yet: v0.7.1 does not have them.
@@ -259,6 +280,11 @@ Open items for the owner:
 - **01.3 F1 (fixed after the run):** the CI concurrency setting could cancel a pending run on `main`. Each push to `main` now has its own concurrency group, and `edge` is only moved when the commit is still the tip of `main`. Verified with actionlint only; not yet run on GitHub.
 - No assumptions, disagreements or rulings were recorded.
 
+## Task 12.9
+
+- [note] Nothing was released. Auto mode denied the command that creates and pushes the tag, and no other way was tried. CI had passed on e96f248 (run 51476107663).
+- [note] The owner then decided on 2026-12-24 that epic 13 also goes into v0.8.0. The release therefore moves to the release task of epic 13, and this task is superseded. The tag `v0.8.0` must not be put on e96f248.
+
 ## Progress
 
 | Task | Status | Commit | Review rounds |
@@ -358,8 +384,8 @@ Open items for the owner:
 | 12.5 | done | 5885edc | 1 |
 | 12.6 | done | b1e3825 | 1 |
 | 12.7 | done | 66e7f24 | 1 |
-| 12.8 | in progress | | |
-| 12.9 | pending | | |
+| 12.8 | done | e96f248 | 1 |
+| 12.9 | superseded, not run | | |
 
 ## Orchestration
 
