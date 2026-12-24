@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { auditRequest } from "../audit/record.ts";
 import { type AccessLevel, type Config, shareFolder } from "../config/schema.ts";
 import { ServiceError } from "../errors.ts";
-import { describeFolderSize, folderSize } from "../samba/folder-size.ts";
+import { describeFolderSize, folderSize, formatBytes } from "../samba/folder-size.ts";
 import type { Notice } from "../samba/notices.ts";
 import {
   addShare,
@@ -14,11 +14,12 @@ import {
   grantAccess,
   revokeAccess,
 } from "../samba/shares.ts";
-import { realFolder } from "../samba/storages.ts";
+import { freeSpaceIn, listStorages, realFolder, storageProblem } from "../samba/storages.ts";
 import { notCounted } from "../samba/time-machine.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
+import { NO_STORAGE } from "../storage.ts";
 import { makeChange } from "./changes.ts";
-import { formValue, sentValue } from "./forms.ts";
+import { formValue, sentence, sentValue } from "./forms.ts";
 
 interface NameParams {
   Params: { name: string };
@@ -54,6 +55,35 @@ async function deleteData(service: ServiceContext, config: Config, name: string)
   return { share, folder, holds: describeFolderSize(size), missing: size.state === "missing" };
 }
 
+/**
+ * What the form for a new share shows about the storages: those that are mounted, each with its
+ * free space or why it cannot be chosen. "closed" says why no share can be created at all.
+ */
+async function newShareData(service: ServiceContext, config: Config) {
+  const mounted = (await listStorages(service, config)).filter(
+    (storage) => storage.state !== "not-mounted",
+  );
+  // All at once, so that several slow disks do not each add a second.
+  const storages = await Promise.all(
+    mounted.map(async ({ name, folder, state, shares }) => {
+      if (state === "empty") {
+        const problem = `The disk is probably not mounted on the host, because the folders of all its shares are missing: ${shares.join(", ")}. Mount it and restart the container. If you deleted the folders yourself, delete the shares.`;
+        return { name, folder, space: undefined, problem };
+      }
+      // With one storage there is no choice, so the free space is not shown.
+      const free = mounted.length > 1 ? await freeSpaceIn(service, name) : undefined;
+      const space = free === undefined ? "free space not known" : `${formatBytes(free)} free`;
+      return { name, folder, space, problem: undefined };
+    }),
+  );
+  let closed: string | undefined;
+  if (mounted.length === 0) closed = sentence(NO_STORAGE);
+  else if (mounted.every((storage) => storage.state === "empty")) {
+    closed = mounted.map((storage) => sentence(storageProblem(storage) ?? "")).join("\n");
+  }
+  return { storages, closed };
+}
+
 /** The fields of share-fields.eta. A checkbox is only sent when it is checked. */
 function shareFields(request: FastifyRequest) {
   return {
@@ -72,13 +102,16 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
 
   // A share name cannot start with "_", so this is never the page of a share.
   app.get("/shares/_new", async (_request, reply) => {
-    const { revision } = await service.store.load();
-    return reply.page("share-new", { revision });
+    const config = await service.store.load();
+    const data = await newShareData(service, config);
+    return reply.page("share-new", { ...data, revision: config.revision });
   });
 
   app.post("/shares", (request, reply) => {
     const name = formValue(request, "name");
     const path = formValue(request, "path");
+    // Only there when there are several storages.
+    const storage = formValue(request, "storage");
     const { comment, hidden, readOnly } = shareFields(request);
     const timeMachine = formValue(request, "timeMachine") !== "";
     // Without the check mark the field cannot be seen, so what is in it is ignored.
@@ -90,6 +123,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
           name,
           // Left empty, the folder gets the name of the share.
           path: path || undefined,
+          storage: storage || undefined,
           comment,
           browseable: !hidden,
           readOnly,
@@ -101,7 +135,17 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
       form: {
         url: "/shares/_new",
         view: "share-new",
-        data: () => ({ name, path, comment, hidden, readOnly, timeMachine, timeMachineGB }),
+        data: async (config) => ({
+          ...(await newShareData(service, config)),
+          name,
+          storage,
+          path,
+          comment,
+          hidden,
+          readOnly,
+          timeMachine,
+          timeMachineGB,
+        }),
       },
     });
   });

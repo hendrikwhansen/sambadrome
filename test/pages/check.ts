@@ -102,6 +102,11 @@ class Visitor {
     );
   }
 
+  /** Runs a script in the page that is open, also in one without JavaScript. */
+  async evaluate(script: string): Promise<void> {
+    await this.#chrome.evaluate(script);
+  }
+
   /** Clicks the element on the page that is open, also on one without JavaScript. */
   async click(selector: string): Promise<void> {
     await this.#chrome.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -289,6 +294,38 @@ async function administrator(visitor: Visitor, web: TestWeb): Promise<void> {
   await visitor.page("/", "closed", 503);
 }
 
+/** The form for a new share with several storages, with a disk that is not mounted, and with none. */
+async function severalStorages(visitor: Visitor, web: TestWeb): Promise<void> {
+  const { service } = web;
+  const before = { storages: service.storages, folderMissing: service.folderMissing };
+  const long = "a-storage-name-of-32-letters-123";
+  const files = join(web.dir, "files");
+  service.storages = [
+    ...before.storages,
+    { name: "files", dir: files },
+    { name: long, dir: join(web.dir, long) },
+  ];
+  await visitor.page("/shares/_new", "share-new-storages");
+  await visitor.open("/shares/_new");
+  // "required" would stop the browser from sending the form without a choice.
+  await visitor.evaluate(
+    `for (const radio of document.querySelectorAll("[type=radio]")) radio.required = false`,
+  );
+  await visitor.submit("/shares", { name: "Stored" }, { status: 422, url: "/shares" });
+  await visitor.judge("share-new-storages-refused");
+  const fields = { name: "Stored", storage: "files" };
+  const text = await visitor.submit("/shares", fields, { url: "/shares/Stored" });
+  expect("a share in a storage", text, "Share 'Stored' was created.");
+  expect("its storage", JSON.stringify(await lastShare(web)), '"storage":"files"');
+
+  // The new share is now the only one in "files", so its disk can seem to be missing.
+  service.folderMissing = async (dir) => dir === files;
+  await visitor.page("/shares/_new", "share-new-storages-not-mounted");
+  service.storages = [];
+  await visitor.page("/shares/_new", "share-new-no-storage");
+  Object.assign(service, before);
+}
+
 /** Every page with data. */
 async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   web.service.output(
@@ -304,6 +341,7 @@ async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   await visitor.refresh();
   await visitor.page("/shares", "shares");
   await visitor.page("/shares/_new", "share-new");
+  await severalStorages(visitor, web);
   await visitor.page("/shares/Data", "share");
   await visitor.page(`/shares/${LONG_SHARE}`, "share-long");
   await visitor.page("/shares/Backup", "share-nobody");

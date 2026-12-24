@@ -111,7 +111,7 @@
         problems.push(...textProblem(parentElement, data));
       }
       for (const field of document.querySelectorAll(
-        "input:not([type=hidden], [type=checkbox]), select",
+        "input:not([type=hidden], [type=checkbox], [type=radio]), select",
       )) {
         if (!visible(field)) continue;
         if (field.localName === "input" && field.value === "" && field.placeholder !== "") {
@@ -217,8 +217,13 @@
       start.remove();
       // A page with nothing to reach (focusable is 0) is fine; one where Tab reaches nothing is not.
       if (seen.size === 0 && focusable > 0) return ["Tab reaches nothing"];
+      // Tab reaches one radio button of a group, and the arrow keys the others.
+      const reached = (element) =>
+        seen.has(element) ||
+        (element.type === "radio" &&
+          [...seen].some((other) => other.name === element.name && other.form === element.form));
       for (const element of document.querySelectorAll(FOCUSABLE)) {
-        if (visible(element) && !element.disabled && !seen.has(element)) {
+        if (visible(element) && !element.disabled && !reached(element)) {
           problems.push(`${focusName(element)} cannot be reached with Tab`);
         }
       }

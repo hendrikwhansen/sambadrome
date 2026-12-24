@@ -1,0 +1,16 @@
+<%
+/*
+ * The storage of a new share, when there are several: a radio button for each, with its folder and
+ * free space. Nothing is chosen beforehand. One whose disk is probably not mounted is disabled.
+ */
+%>
+<div class="row<%= it.errors?.storage ? " invalid" : "" %>" role="radiogroup" aria-labelledby="storage-label"<% if (it.errors?.storage) { %> aria-describedby="storage-error" aria-invalid="true"<% } %>>
+<span class="label" id="storage-label">Storage</span>
+<div>
+<% for (const { name, folder, space, problem } of it.storages) { %>
+<div class="check"><input type="radio" id="in-<%= name %>" name="storage" value="<%= name %>" required aria-describedby="hint-in-<%= name %>"<% if (problem) { %> disabled<% } else if (it.storage === name) { %> checked<% } %>><label for="in-<%= name %>"><%= name %></label><small class="hint" id="hint-in-<%= name %>"><span class="mono"><%= folder %></span><%= problem ? `. ${problem}` : `, ${space}` %></small></div>
+<% } %>
+<% if (it.errors?.storage) { %><small class="err" id="storage-error"><%= it.errors.storage %></small><% } %>
+<small class="hint">Where the files are stored. It cannot be changed later.</small>
+</div>
+</div>

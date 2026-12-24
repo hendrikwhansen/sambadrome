@@ -388,7 +388,7 @@ body.app {
   color: var(--on-primary);
   font-weight: 500;
 }
-.app :is(input:not([type="checkbox"]), select),
+.app :is(input:not([type="checkbox"], [type="radio"]), select),
 .prefix {
   width: 100%;
   min-height: 36px;
@@ -448,7 +448,7 @@ body.app {
   color: var(--bad);
   font-size: 13px;
 }
-.app input[type="checkbox"] {
+.app input:is([type="checkbox"], [type="radio"]) {
   width: 18px;
   height: 18px;
   margin: 1px 0 0;
@@ -816,7 +816,7 @@ form:has(#deleteFiles:checked) .with-files {
   .seg button {
     min-height: 36px;
   }
-  .app :is(input:not([type="checkbox"]), select) {
+  .app :is(input:not([type="checkbox"], [type="radio"]), select) {
     min-height: 44px;
     font-size: 16px;
   }

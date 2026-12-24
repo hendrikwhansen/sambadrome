@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { docker, Stack, startWithMounts } from "./harness.ts";
+import { Browser, docker, Stack, startWithMounts } from "./harness.ts";
 
 // Finding the storages at startup (see compose.storage.yaml).
 
@@ -438,5 +438,36 @@ describe("a config.json without storage", () => {
     const put = await stack.smb("Data", LOGIN, "put /etc/hostname a.txt");
     assert.equal(put.code, 0, put.stdout);
     assert.equal(await readConfig(stack), text);
+  });
+});
+
+describe("a new share in the web UI, with several storages", () => {
+  const stack = new Stack("compose.storage.yaml");
+  before(async () => {
+    await stack.up();
+    await addAlice(stack);
+  });
+  after(() => stack.destroy());
+
+  it("is made in the chosen storage, and can be used", async () => {
+    const [, token = ""] = /setup token: ([0-9a-f]{32})/.exec(await stack.logs()) ?? [];
+    const browser = new Browser(stack);
+    await browser.get("/setup");
+    const password = "admin first pw+1";
+    const done = await browser.post("/setup", { token, password, repeat: password });
+    assert.equal(done.status, 303, "setup");
+
+    const form = await browser.get("/shares/_new");
+    assert.match(form.body, /id="in-files" name="storage" value="files" required/);
+    const refused = await browser.post("/shares", { name: "Web" });
+    assert.equal(refused.status, 422, refused.body);
+    const created = await browser.post("/shares", { name: "Web", storage: "files" });
+    assert.equal(created.status, 303, created.body);
+
+    const granted = await stack.samba("sambadrome", "access", "grant", "Web", "alice", "rw");
+    assert.equal(granted.code, 0, granted.stderr);
+    const put = await stack.smb("Web", LOGIN, "put /etc/hostname a.txt");
+    assert.equal(put.code, 0, put.stdout);
+    assert.equal((await stack.client("test", "-e", "/storage/files/Web/a.txt")).code, 0);
   });
 });

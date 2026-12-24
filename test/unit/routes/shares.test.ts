@@ -1078,15 +1078,190 @@ describe("a share in another storage", () => {
   });
 });
 
+/** The radio buttons of the form, in their order. */
+const radios = (body: string) =>
+  [...body.matchAll(/<input type="radio"[^>]*>/g)].map(([input]) => input);
+
+/** What the hint of a storage says, without the markup. */
+const storageHint = (body: string, name: string) =>
+  new RegExp(`id="hint-in-${name}">(.*?)</small>`).exec(body)?.[1]?.replace(/<[^>]*>/g, "");
+
+/** Mounts another storage beside those of the test. */
+function mount(web: TestWeb, name: string): void {
+  web.service.storages = [...web.service.storages, { name, dir: join(web.dir, name) }];
+}
+
+describe("a new share with one storage", () => {
+  it("has no choice, and shows the folder of /shares", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/_new");
+      assert.doesNotMatch(body, /name="storage"|type="radio"/);
+      assert.match(body, /<span id="path-prefix">\/shares\/<\/span>/);
+    });
+  });
+
+  it("shows the folder of another storage when that is the only one", async () => {
+    await start(
+      async (browser, web) => {
+        web.service.storages = [{ name: "files", dir: join(web.dir, "files") }];
+        const { body } = await browser.get("/shares/_new");
+        assert.doesNotMatch(body, /name="storage"|type="radio"/);
+        assert.match(body, /<span id="path-prefix">\/storage\/files\/<\/span>/);
+        const created = await browser.post("/shares", { name: "New" });
+        assert.equal(created.status, 303);
+        assert.equal((await share(web, "New"))?.storage, "files");
+      },
+      { ...config, shares: [] },
+    );
+  });
+});
+
 describe("a new share with several storages", () => {
-  it("says why it was not created, until the form has a field for the storage", async () => {
+  it("has a required choice with the folder and free space of each, and none is chosen", async () => {
     await start(async (browser, web) => {
-      web.service.storages = [...web.service.storages, { name: "media", dir: "/storage/media" }];
+      mount(web, "media");
+      web.service.freeBytes = async (folder) =>
+        folder === web.service.sharesDir ? 1_800_000_000_000 : 512_000_000_000;
+      const { body } = await browser.get("/shares/_new");
+      assert.match(body, /role="radiogroup" aria-labelledby="storage-label">/);
+      const found = radios(body);
+      assert.equal(found.length, 2);
+      for (const input of found) {
+        assert.match(input, / name="storage" .* required /);
+        assert.doesNotMatch(input, / checked| disabled/);
+      }
+      assert.match(body, /<label for="in-media">media<\/label>/);
+      assert.equal(storageHint(body, "shares"), "/shares, 1.8 TB free");
+      assert.equal(storageHint(body, "media"), "/storage/media, 512 GB free");
+      assert.doesNotMatch(body, /path-prefix/);
+      assert.match(body, /In the storage that you choose, such as data or media\/films\./);
+      assert.equal(formFields(body, "/shares").storage, undefined);
+    });
+  });
+
+  it("shows an error at the choice without a valid one, and keeps what was typed", async () => {
+    await start(async (browser, web) => {
+      mount(web, "media");
       await browser.get("/shares/_new");
-      const page = await browser.post("/shares", { name: "New" });
-      assert.equal(page.status, 422);
-      assert.match(page.body, /There are several storages, .*: shares, media/);
+      const typed = { name: "New", path: "some/folder", comment: "Text" };
+      for (const [storage, reason] of [
+        ["", /There are several storages, .*: shares, media\./],
+        ["nothing", /There is no such storage\. .*: shares, media\./],
+      ] as const) {
+        const page = await browser.post("/shares", { ...typed, storage });
+        assert.equal(page.status, 422);
+        const error = /<small class="err" id="storage-error">(.*?)<\/small>/.exec(page.body)?.[1];
+        assert.match(error ?? "", reason);
+        assert.equal(page.body.split(error ?? "").length, 2, "only at the choice");
+        assert.match(page.body, /aria-describedby="storage-error" aria-invalid="true"/);
+        const kept = formFields(page.body, "/shares");
+        assert.deepEqual([kept.name, kept.path, kept.comment], Object.values(typed));
+      }
+      // As a browser sends it without a choice: with no field at all.
+      assert.equal((await browser.post("/shares", typed)).status, 422);
       assert.equal(await share(web, "New"), undefined);
+      assert.deepEqual(web.service.commands(), []);
+    });
+  });
+
+  it("is stored with the chosen one, which stays chosen after another error", async () => {
+    await start(async (browser, web) => {
+      mount(web, "media");
+      await browser.get("/shares/_new");
+      const refused = await browser.post("/shares", { name: "a b", storage: "media" });
+      assert.equal(refused.status, 422);
+      assert.equal(formFields(refused.body, "/shares").storage, "media");
+      const created = await browser.post("/shares", { name: "New", storage: "media" });
+      assert.equal(created.status, 303);
+      assert.equal((await share(web, "New"))?.storage, "media");
+    });
+  });
+
+  it("says when the free space is not known", async () => {
+    await start(async (browser, web) => {
+      mount(web, "media");
+      web.service.freeBytes = async () => {
+        throw new Error("no answer");
+      };
+      const { body } = await browser.get("/shares/_new");
+      assert.equal(storageHint(body, "media"), "/storage/media, free space not known");
+    });
+  });
+
+  it("waits about a second for disks that never answer, not one for each", async () => {
+    await start(async (browser, web) => {
+      // Their own folders: a disk without an answer is not asked again.
+      web.service.storages = [];
+      mount(web, "slow");
+      mount(web, "slower");
+      web.service.freeBytes = () => new Promise<number>(() => {});
+      const started = Date.now();
+      const { body } = await browser.get("/shares/_new");
+      const took = Date.now() - started;
+      assert.ok(took < 1800, `${took} ms`);
+      assert.equal(storageHint(body, "slow"), "/storage/slow, free space not known");
+      assert.equal(storageHint(body, "slower"), "/storage/slower, free space not known");
+    });
+  });
+});
+
+describe("a new share and a disk that is probably not mounted", () => {
+  const films: Share = { ...data, name: "Films", path: "films", storage: "media" };
+  const withFilms: Config = { ...config, shares: [data, films] };
+
+  /** The folders of the shares in these storages are missing. */
+  function missing(web: TestWeb, ...names: string[]): void {
+    const gone = web.service.storages.filter((storage) => names.includes(storage.name));
+    web.service.folderMissing = async (dir) => gone.some((storage) => storage.dir === dir);
+  }
+
+  it("cannot be chosen, and is refused when it is sent all the same", async () => {
+    await start(async (browser, web) => {
+      mount(web, "media");
+      missing(web, "media");
+      const { body } = await browser.get("/shares/_new");
+      const [shares, media] = radios(body);
+      assert.doesNotMatch(shares ?? "", / disabled/);
+      assert.match(media ?? "", / disabled>/);
+      assert.equal(
+        storageHint(body, "media"),
+        "/storage/media. The disk is probably not mounted on the host, because the folders of all its shares are missing: Films. Mount it and restart the container. If you deleted the folders yourself, delete the shares.",
+      );
+      const page = await browser.post("/shares", { name: "New", storage: "media" });
+      assert.equal(page.status, 409);
+      assert.match(page.body, /role="alert"><strong>The disk of the storage &#39;media&#39;/);
+      assert.equal(formFields(page.body, "/shares").storage, undefined);
+      assert.equal(await share(web, "New"), undefined);
+    }, withFilms);
+  });
+
+  it("closes the form when no other storage is left", async () => {
+    await start(async (browser, web) => {
+      mount(web, "media");
+      missing(web, "shares", "media");
+      const { status, body } = await browser.get("/shares/_new");
+      assert.equal(status, 200);
+      assert.doesNotMatch(body, /action="\/shares"/);
+      assert.match(
+        body,
+        /<p role="alert">The disk of the storage &#39;shares&#39; \(\/shares\) is/,
+      );
+      assert.match(body, /The disk of the storage &#39;media&#39; \(\/storage\/media\) is/);
+      assert.match(body, /<a href="\/shares" class="btn">Back to the shares<\/a>/);
+    }, withFilms);
+  });
+
+  it("is said in place of the form when there is no storage at all", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/_new");
+      web.service.storages = [];
+      const sent = await browser.post("/shares", { name: "New" });
+      assert.equal(sent.status, 409);
+      assert.equal(await share(web, "New"), undefined);
+      const { body } = await browser.get("/shares/_new");
+      assert.doesNotMatch(body, /action="\/shares"/);
+      assert.match(body, /<p role="alert">Nothing is mounted at \/shares or below \/storage, /);
+      assert.match(body, /<a href="\/shares" class="btn">Back to the shares<\/a>/);
     });
   });
 });

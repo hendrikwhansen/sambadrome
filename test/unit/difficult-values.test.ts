@@ -253,6 +253,22 @@ describe("difficult values", () => {
     });
   });
 
+  it("the storage of the form, with two storages", async () => {
+    await withWeb(async ({ app, service, dir }) => {
+      service.storages = [...service.storages, { name: "media", dir: join(dir, "media") }];
+      const browser = new Browser(app);
+      await browser.logIn();
+      await service.store.save(initial());
+      await browser.get("/shares/_new");
+      for (const given of DIFFICULT_VALUES) {
+        const page = await browser.post("/shares", { name: "New", storage: given.value });
+        assert.equal(page.status, 422, given.what);
+      }
+      assert.deepEqual(service.calls, []);
+      assert.deepEqual(await service.store.load(), initial());
+    });
+  });
+
   it("--storage, with two storages", async () => {
     const service = await context(initial());
     try {

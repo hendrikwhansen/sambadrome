@@ -355,8 +355,8 @@ Open items for the owner:
 | 12.2 | done | cb3becc | 1 |
 | 12.3 | done | dc0fc04 | 2 |
 | 12.4 | done | 6468316 | 1 |
-| 12.5 | in progress | | |
-| 12.6 | pending | | |
+| 12.5 | done | 5885edc | 1 |
+| 12.6 | in progress | | |
 | 12.7 | pending | | |
 | 12.8 | pending | | |
 | 12.9 | pending | | |
@@ -1030,4 +1030,12 @@ Open items for the owner:
 ## Task 12.5
 
 [assumption] VISION.md says that the log and `status` report a disk that is probably not mounted, and does not mention the dashboard yet; 12.7 adds that.
+[note] Recorded, awaiting commit.
+
+## Task 12.6
+
+- [assumption] A storage that cannot be chosen is never shown as checked, also when it was the one that was sent: a checked, disabled button would satisfy `required` in the browser and send nothing.
+- [assumption] With one storage the free space is not asked for, because it is not shown.
+- [assumption] When a sent form finds that no storage can take a share, the page has both the error of the refused change at the top and the message in place of the form.
+[open low] F1: a form sent when there is no storage any more shows the same sentence twice, at the top and in place of the form (src/views/share-new.eta)
 [note] Recorded, awaiting commit.

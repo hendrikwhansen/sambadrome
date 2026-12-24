@@ -107,7 +107,7 @@ body { margin: 0; display: flex; flex-direction: column; background: #7d8187; }
 .seg button { min-height: 24px; padding: 1px 10px; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); font-weight: 500; }
-.app :is(input:not([type="checkbox"]), select), .prefix { width: 100%; min-height: 36px; padding: 6px 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
+.app :is(input:not([type="checkbox"], [type="radio"]), select), .prefix { width: 100%; min-height: 36px; padding: 6px 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
 .app input::placeholder { color: var(--muted); opacity: 1; }
 .app input[readonly] { background: var(--raised); color: var(--muted); }
 .app .prefix { display: flex; padding: 0; overflow: hidden; }
@@ -120,7 +120,7 @@ body { margin: 0; display: flex; flex-direction: column; background: #7d8187; }
 /* A unit after the field, such as GB. */
 .app .suffix span { border-right: 0; border-left: 1px solid var(--line); }
 .err { color: var(--bad); font-size: 13px; }
-.app input[type="checkbox"] { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+.app input:is([type="checkbox"], [type="radio"]) { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
 
 /* A form is a panel with the label on the left and the field on the right. */
 .row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 6px 24px; padding: 18px 16px; border-top: 1px solid var(--line); }
@@ -185,7 +185,7 @@ form:has(#deleteFiles:checked) .with-files { display: inline; }
   .figs, .facts { grid-template-columns: 1fr 1fr; }
   .btn { min-height: 44px; }
   .btn.small, .seg button { min-height: 36px; }
-  .app :is(input:not([type="checkbox"]), select) { min-height: 44px; font-size: 16px; }
+  .app :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: 44px; font-size: 16px; }
   .stack thead { display: none; }
   .stack tr { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
   .stack tr:first-child { border-top: 0; }
@@ -283,12 +283,16 @@ ${none ? "" : `<div class="row"><span class="label">Files</span><div>
 ${bad ? `<p class="err">Type 'Data' exactly as it is written here, or uncheck the box to keep the files. Nothing was deleted.</p>` : ""}<p class="hint">The name is Data. Capital and small letters count.</p></div></div>`}
 <footer>${go("share", "Cancel", "btn")}<button type="button" class="btn danger"><span>Delete the share<span class="with-files"> and its files</span></span></button></footer></form>`,
 
-  create: (bad) => `
+  create: (bad, none) => `
 ${head("New share", "", go("shares", "Shares", "back"))}
 <form class="panel">
 <div class="row"><label for="n">Name</label><div><input id="n" value="${bad ? "Films" : ""}" autocomplete="off"><p class="hint">Letters, digits, - and _. It cannot be changed later.</p></div></div>
-<div class="row ${bad ? "invalid" : ""}"><label for="f">Folder</label><div><div class="prefix"><span class="mono">/shares/</span><input id="f" value="${bad ? "../films" : ""}" placeholder="same as the name" autocomplete="off"></div>
-${bad ? `<p class="err">The folder must not contain . or ..</p>` : ""}<p class="hint">Leave it empty to use the name of the share. A folder that exists is used as it is.</p></div></div>
+<div class="row ${bad ? "invalid" : ""}" role="radiogroup" aria-labelledby="storage-label"><span class="label" id="storage-label">Storage</span><div>
+<div class="check"><input type="radio" id="in-shares" name="storage"><label for="in-shares">shares</label><p class="hint"><span class="mono">/shares</span>, 1.8 TB free</p></div>
+<div class="check"><input type="radio" id="in-media" name="storage"${none ? " disabled" : ""}><label for="in-media">media</label><p class="hint"><span class="mono">/storage/media</span>${none ? ". The disk is probably not mounted on the host, because the folders of all its shares are missing: Films. Mount it and restart the container. If you deleted the folders yourself, delete the shares." : ", 512 GB free"}</p></div>
+${bad ? `<p class="err">There are several storages, so say which one the share is to be in: shares, media.</p>` : ""}<p class="hint">Where the files are stored. It cannot be changed later.</p></div></div>
+<div class="row ${bad ? "invalid" : ""}"><label for="f">Folder</label><div><input id="f" value="${bad ? "../films" : ""}" placeholder="same as the name" autocomplete="off">
+${bad ? `<p class="err">The folder must not contain . or ..</p>` : ""}<p class="hint">In the storage that you choose. Leave it empty to use the name of the share. A folder that exists is used as it is.</p></div></div>
 <div class="row"><label for="c">Comment</label><div><input id="c" autocomplete="off"><p class="hint">Optional. Shown to the clients.</p></div></div>
 <div class="row"><span class="label">Options</span><div>
 <div class="check"><input type="checkbox" id="h"><label for="h">Hidden</label><p class="hint">Not in the list of shares, but clients can still connect by name.</p></div>
