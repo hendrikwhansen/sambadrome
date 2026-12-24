@@ -3,7 +3,9 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Config } from "../config/schema.ts";
 import { detailOf, messageOf } from "../errors.ts";
 import { protocolNames } from "../network.ts";
+import { formatBytes } from "../samba/folder-size.ts";
 import { connectionCells, openFileCells, readStatus } from "../samba/status.ts";
+import { freeSpaceIn, listStorages, storageProblems } from "../samba/storages.ts";
 import type { ServiceContext } from "../samba/transaction.ts";
 import type { Settings } from "../settings.ts";
 import { localTime } from "../time.ts";
@@ -11,6 +13,23 @@ import { sentence } from "./forms.ts";
 
 /** Network discovery as the dashboard shows it. Undefined when it is off. */
 type Discovery = { name: string; address: string | undefined; protocols: string } | undefined;
+
+/** The storages with their free space, and what is wrong with them. */
+async function storagePart(service: ServiceContext, config: Config) {
+  const states = await listStorages(service, config);
+  // All at once, so that several slow disks do not each add a second.
+  const storages = await Promise.all(
+    states.map(async ({ name, folder, state, shares }) => {
+      let free = "–";
+      if (state === "available") {
+        const bytes = await freeSpaceIn(service, name);
+        free = bytes === undefined ? "Not known" : formatBytes(bytes);
+      }
+      return { name, folder, free, shares: shares.length, state };
+    }),
+  );
+  return { storages, storageProblems: storageProblems(states).map(sentence) };
+}
 
 /**
  * The data for status.eta: Samba's status, the numbers of shares and users, and the server. A
@@ -25,17 +44,21 @@ async function statusPart(
 ) {
   const updated = localTime(new Date());
   let config = loaded;
+  let storage: Awaited<ReturnType<typeof storagePart>> = { storages: [], storageProblems: [] };
   try {
     config ??= await service.store.load();
     const counts = { shares: config.shares.length, users: config.users.length };
+    // Before Samba's status, so that it is there also when the status cannot be read.
+    storage = await storagePart(service, config);
     const status = await readStatus(service.smbctl, config);
-    if (!status.running) return { running: false, ...counts, discovery, updated };
+    if (!status.running) return { running: false, ...counts, ...storage, discovery, updated };
     return {
       running: true,
       version: status.version,
       connections: status.connections.map(connectionCells),
       openFiles: status.openFiles.map(openFileCells),
       ...counts,
+      ...storage,
       discovery,
       updated,
     };
@@ -54,6 +77,7 @@ async function statusPart(
       detailId,
       shares: config?.shares.length,
       users: config?.users.length,
+      ...storage,
       discovery,
       updated,
     };

@@ -1265,3 +1265,54 @@ describe("a new share and a disk that is probably not mounted", () => {
     });
   });
 });
+
+describe("a share that is not available", () => {
+  const films: Share = { ...data, name: "Films", path: "films", storage: "media" };
+  const withFilms: Config = { ...config, shares: [data, films] };
+
+  for (const [what, prepare, reason] of [
+    [
+      "whose storage is gone",
+      () => {},
+      /^The storage &#39;media&#39; is gone: nothing is mounted at \/storage\/media\. .*up -d&#39;\.$/,
+    ],
+    [
+      "whose disk is probably not mounted",
+      (web: TestWeb) => {
+        mount(web, "media");
+        const dir = join(web.dir, "media");
+        web.service.folderMissing = async (asked) => asked === dir;
+      },
+      /^The disk of the storage &#39;media&#39; \(\/storage\/media\) is probably not mounted on the host, .*: Films\. /,
+    ],
+  ] as const) {
+    it(`is said in the list and on its page, ${what}`, async () => {
+      await start(async (browser, web) => {
+        prepare(web);
+        const list = (await browser.get("/shares")).body;
+        const rows = [...list.matchAll(/<tr><th scope="row">.*?<\/tr>/g)].map(([row]) => row);
+        assert.doesNotMatch(rows[0] ?? "", /Not available/);
+        assert.match(
+          rows[1] ?? "",
+          /<td class="end"><span class="tags"><span class="tag warn">Not available<\/span><\/span>/,
+        );
+
+        const message =
+          /<div class="msg bad">.*?<p><strong>The share is not available\.<\/strong> (.*?)<\/p>/s;
+        const page = (await browser.get("/shares/Films")).body;
+        assert.match(message.exec(page)?.[1] ?? "", reason);
+        assert.doesNotMatch((await browser.get("/shares/Data")).body, /not available/);
+        // The access list works as usual, also on the page that comes back with an error.
+        const refused = await browser.post("/shares/Films/access", { user: "bob", level: "x" });
+        assert.match(message.exec(refused.body)?.[1] ?? "", reason);
+
+        const confirm = (await browser.get("/shares/Films/delete")).body;
+        assert.match(confirm, /Sambadrome cannot delete them, because /);
+        assert.doesNotMatch(confirm, /deleteFiles|confirmName/);
+        const deleted = await browser.post("/shares/Films/delete");
+        assert.equal(deleted.status, 303, deleted.body);
+        assert.equal(await share(web, "Films"), undefined);
+      }, withFilms);
+    });
+  }
+});

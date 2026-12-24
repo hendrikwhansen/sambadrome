@@ -5,6 +5,9 @@
  * so that htmx keeps the keyboard focus on them. Nothing here is a form or a button.
  */
 const count = (value) => value ?? "–";
+// One storage that works is only a line under "Server". Anything else gets a panel of its own.
+const [first] = it.storages;
+const sole = it.storages.length === 1 && first.state === "available" ? first : undefined;
 %>
 <section id="status" class="group" hx-get="/status" hx-trigger="every 10s" hx-swap="outerHTML">
 <% if (it.error !== undefined) { %>
@@ -12,6 +15,9 @@ const count = (value) => value ?? "–";
 <% if (it.detail) { %><details id="<%= it.detailId %>" hx-preserve><summary>Details</summary><pre><code><%= it.detail %></code></pre></details><% } %></div></div>
 <% } else if (!it.running) { %>
 <div class="msg bad"><%~ include("./icon", { icon: "bad" }) %><p><strong>Samba is not running.</strong> Clients cannot connect. Look in the container's log for the reason, or restart the container.</p></div>
+<% } %>
+<% for (const problem of it.storageProblems) { %>
+<div class="msg bad"><%~ include("./icon", { icon: "bad" }) %><p><%= problem %></p></div>
 <% } %>
 <div class="figs">
 <a href="/shares" class="fig" id="fig-shares"><span><%~ include("./icon", { icon: "folder" }) %>Shares</span><b><%= count(it.shares) %></b></a>
@@ -30,8 +36,24 @@ const count = (value) => value ?? "–";
 <% } else { %>
 <div><dt>Discovery</dt><dd>Off</dd></div>
 <% } %>
+<% if (sole) { %>
+<div><dt>Free space</dt><dd><%= sole.free %></dd></div>
+<% } %>
 </dl>
 </section>
+<% if (!sole && it.storages.length > 0) { %>
+<section class="panel">
+<header><h2>Storage</h2></header>
+<div class="scroll"><table class="stack">
+<thead><tr><th scope="col">Name</th><th scope="col">Folder</th><th scope="col">Free space</th><th scope="col">Shares</th><th scope="col">State</th></tr></thead>
+<tbody>
+<% for (const storage of it.storages) { %>
+<tr><th scope="row"><%= storage.name %></th><td class="mono muted"><%= storage.folder %></td><td data-label="Free space"><%= storage.free %></td><td data-label="Shares"><%= storage.shares %></td><td class="end"><% if (storage.state === "available") { %><span class="tag ok">Available</span><% } else if (storage.state === "not-mounted") { %><span class="tag bad">Not mounted</span><% } else { %><span class="tag bad">Disk not mounted?</span><% } %></td></tr>
+<% } %>
+</tbody>
+</table></div>
+</section>
+<% } %>
 <% if (it.running) { %>
 <section class="panel">
 <header><h2>Connections</h2></header>

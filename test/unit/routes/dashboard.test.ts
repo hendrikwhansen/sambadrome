@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, it, mock } from "node:test";
-import { emptyConfig } from "../../../src/config/schema.ts";
+import { emptyConfig, type Share } from "../../../src/config/schema.ts";
+import { askDisk } from "../../../src/samba/disk.ts";
 import { EMPTY_STATUS, SAMPLE_STATUS } from "../samba/status-sample.ts";
-import { Browser, withWeb } from "../web.ts";
+import { Browser, type TestWeb, withWeb } from "../web.ts";
 
 const NOW = "2026-01-01T00:00:00.000Z";
 const HX = { "hx-request": "true" };
@@ -394,4 +395,229 @@ describe("status", () => {
       assert.match(log(), /"path":"\/"/);
     });
   });
+});
+
+describe("storages on the dashboard", () => {
+  const share = (name: string, storage?: string): Share => ({
+    name,
+    path: name,
+    comment: "",
+    browseable: true,
+    readOnly: false,
+    access: [],
+    ...(storage === undefined ? {} : { storage }),
+  });
+
+  /** What smbctl says about Samba: it runs, it does not, or its status cannot be read. */
+  const SAMBA = [
+    ["running", () => {}],
+    ["stopped", (web: TestWeb) => web.service.fail("status", 4, "smbd is not running")],
+    ["unreadable", (web: TestWeb) => web.service.fail("status", 1, "Connection refused")],
+  ] as const;
+
+  /**
+   * Loads the page and its refresh with these shares, with Samba in each of its states, and gives
+   * the HTML of each to "check".
+   */
+  async function everywhere(
+    shares: Share[],
+    prepare: (web: TestWeb) => void,
+    check: (body: string, shown: string, what: string) => void,
+  ): Promise<void> {
+    for (const [samba, fail] of SAMBA) {
+      await withWeb(async (web) => {
+        await web.store.save({ ...emptyConfig(), shares });
+        prepare(web);
+        fail(web);
+        const browser = new Browser(web.app);
+        await browser.logIn();
+        for (const url of ["/", "/status"]) {
+          const { status, body } = await browser.get(url, HX);
+          assert.equal(status, 200, `${samba} ${url}`);
+          check(body, text(body), `${samba} ${url}`);
+        }
+      });
+    }
+  }
+
+  /** Mounts another storage beside those of the test. */
+  const mount = (web: TestWeb, name: string): void => {
+    web.service.storages = [...web.service.storages, { name, dir: join(web.dir, name) }];
+  };
+
+  /** The rows of the panel "Storage", each as the texts of its cells. */
+  const rows = (body: string): string[][] => {
+    const panel = /<h2>Storage<\/h2>[\s\S]*?<\/section>/.exec(body)?.[0] ?? "";
+    return [...panel.matchAll(/<tr><th scope="row">([\s\S]*?)<\/tr>/g)].map(([, row = ""]) =>
+      row.split(/<\/t[hd]>/).map((cell) => cell.replace(/<[^>]*>/g, "")),
+    );
+  };
+
+  /** The messages in red that are about a storage, without the markup. */
+  const messages = (body: string): string[] =>
+    [
+      ...body.matchAll(
+        /<div class="msg bad">(?:(?!<\/p>)[\s\S])*?<p>((?:(?!<\/p>)[\s\S])*)<\/p><\/div>/g,
+      ),
+    ]
+      .map(([, message = ""]) => text(message))
+      .filter((message) => !/Samba is not running|status could not be read/.test(message));
+
+  it("shows the free space of the only storage under Server", async () => {
+    const prepare = (web: TestWeb) => {
+      web.service.freeBytes = async () => 512_000_000_000;
+    };
+    await everywhere([share("Data")], prepare, (body, shown, what) => {
+      assert.match(shown, / Discovery Off Free space 512 GB /, what);
+      assert.doesNotMatch(body, /<h2>Storage<\/h2>/, what);
+      assert.deepEqual(messages(body), [], what);
+    });
+  });
+
+  it("shows every storage in a panel when there are several", async () => {
+    const prepare = (web: TestWeb) => {
+      mount(web, "media");
+      mount(web, "slow");
+      web.service.freeBytes = async (folder) => {
+        if (folder.endsWith("slow")) throw new Error("no answer");
+        return folder.endsWith("media") ? 512_000_000_000 : 1_800_000_000_000;
+      };
+    };
+    const shares = [share("Data"), share("Films", "media"), share("Music", "media")];
+    await everywhere(shares, prepare, (body, shown, what) => {
+      assert.deepEqual(
+        rows(body),
+        [
+          ["shares", "/shares", "1.8 TB", "1", "Available", ""],
+          ["media", "/storage/media", "512 GB", "2", "Available", ""],
+          ["slow", "/storage/slow", "Not known", "0", "Available", ""],
+        ],
+        what,
+      );
+      assert.match(body, /<td data-label="Free space">512 GB<\/td><td data-label="Shares">2</);
+      assert.doesNotMatch(shown, /Discovery Off Free space/, what);
+      assert.deepEqual(messages(body), [], what);
+    });
+  });
+
+  it("says that the free space of the only storage is not known", async () => {
+    const prepare = (web: TestWeb) => {
+      web.service.freeBytes = async () => {
+        throw new Error("no answer");
+      };
+    };
+    await everywhere([], prepare, (_body, shown, what) => {
+      assert.match(shown, / Free space Not known /, what);
+    });
+  });
+
+  it("says that a storage is gone", async () => {
+    await everywhere(
+      [share("Data"), share("Films", "media")],
+      () => {},
+      (body, _shown, what) => {
+        assert.deepEqual(rows(body)[1], ["media", "/storage/media", "–", "1", "Not mounted", ""]);
+        assert.match(body, /<span class="tag bad">Not mounted<\/span>/, what);
+        assert.deepEqual(
+          messages(body),
+          [
+            "The storage 'media' is gone: nothing is mounted at /storage/media. These shares cannot be used until it is back: Films. Mount its folder again in compose.yaml and run 'docker compose up -d'.",
+          ],
+          what,
+        );
+      },
+    );
+  });
+
+  it("says that a disk is probably not mounted, also with only one storage", async () => {
+    const prepare = (web: TestWeb) => {
+      web.service.folderMissing = async () => true;
+    };
+    await everywhere([share("Data")], prepare, (body, shown, what) => {
+      assert.deepEqual(
+        rows(body),
+        [["shares", "/shares", "–", "1", "Disk not mounted?", ""]],
+        what,
+      );
+      assert.doesNotMatch(shown, /Discovery Off Free space/, what);
+      const [message = "", ...more] = messages(body);
+      assert.match(
+        message,
+        /^The disk of the storage 'shares' \(\/shares\) is probably not /,
+        what,
+      );
+      assert.match(message, /Mount the disk and restart the container\./, what);
+      assert.deepEqual(more, [], what);
+    });
+  });
+
+  it("says that nothing is mounted", async () => {
+    const prepare = (web: TestWeb) => {
+      web.service.storages = [];
+    };
+    await everywhere([], prepare, (body, shown, what) => {
+      const [message = "", ...more] = messages(body);
+      assert.match(message, /^Nothing is mounted at \/shares or below \/storage, .*up -d'\.$/);
+      assert.deepEqual(more, [], what);
+      assert.doesNotMatch(body, /<h2>Storage<\/h2>/, what);
+      assert.doesNotMatch(shown, /Free space/, what);
+    });
+    await everywhere([share("Data")], prepare, (body, _shown, what) => {
+      assert.equal(messages(body).length, 2, what);
+      assert.deepEqual(rows(body), [["shares", "/shares", "–", "1", "Not mounted", ""]], what);
+    });
+  });
+
+  it("shows nothing about storages when config.json cannot be read", async () => {
+    await withWeb(async ({ app, dir }) => {
+      const browser = new Browser(app);
+      await browser.logIn();
+      await writeFile(join(dir, "config.json"), "{");
+      const { status, body } = await browser.get("/status", HX);
+      assert.equal(status, 200);
+      assert.match(body, /Samba's status could not be read\./);
+      assert.doesNotMatch(body, /Free space|<h2>Storage<\/h2>|Nothing is mounted/);
+    });
+  });
+
+  // A disk stays unanswered for the rest of the process, so each test has a "dir" of its own.
+  for (const [what, shares] of [
+    ["a disk with a share", [share("Data")]],
+    ["a disk without shares", []],
+  ] as const) {
+    it(`waits about a second, once, for ${what} that never answers`, async () => {
+      await withWeb(async (web) => {
+        await web.store.save({ ...emptyConfig(), shares: [...shares] });
+        web.service.storages = [{ name: "shares", dir: join(web.dir, "slow") }];
+        const never = <T>() => new Promise<T>(() => {});
+        const asked: string[] = [];
+        // As containerService does it.
+        web.service.folderMissing = async (dir, folder) =>
+          (await askDisk(dir, `folder ${folder}`, () => {
+            asked.push("folder");
+            return never<boolean>();
+          })) === true;
+        web.service.freeBytes = () => {
+          asked.push("free");
+          return never<number>();
+        };
+        const browser = new Browser(web.app);
+        await browser.logIn();
+        const timed = async () => {
+          const started = performance.now();
+          const { body } = await browser.get("/");
+          assert.match(text(body), / Free space Not known /);
+          assert.deepEqual(messages(body), []);
+          return performance.now() - started;
+        };
+        const expected = shares.length > 0 ? ["folder"] : ["free"];
+        const first = await timed();
+        assert.ok(first > 900 && first < 1800, `${first} ms`);
+        assert.deepEqual(asked, expected);
+        const second = await timed();
+        assert.ok(second < 500, `${second} ms`);
+        assert.deepEqual(asked, expected);
+      });
+    });
+  }
 });

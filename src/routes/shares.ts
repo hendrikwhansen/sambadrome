@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { auditRequest } from "../audit/record.ts";
-import { type AccessLevel, type Config, shareFolder } from "../config/schema.ts";
+import { type AccessLevel, type Config, shareFolder, storageOf } from "../config/schema.ts";
 import { ServiceError } from "../errors.ts";
 import { describeFolderSize, folderSize, formatBytes } from "../samba/folder-size.ts";
 import type { Notice } from "../samba/notices.ts";
@@ -35,8 +35,14 @@ async function shareData(service: ServiceContext, config: Config, name: string) 
   const others = config.users
     .map((user) => user.name)
     .filter((user) => !share.access.some((entry) => entry.user === user));
+  // Only with the shares in its storage, so that no other disk is asked.
+  const storage = storageOf(share);
+  const shares = config.shares.filter((other) => storageOf(other) === storage);
+  const state = (await listStorages(service, { shares })).find(({ name }) => name === storage);
+  const problem = state && storageProblem(state);
+  const unavailable = problem && sentence(problem);
   const uncounted = await notCounted(service, share);
-  return { share, folder: shareFolder(share), access, others, uncounted };
+  return { share, folder: shareFolder(share), access, others, unavailable, uncounted };
 }
 
 /**
@@ -96,7 +102,15 @@ function shareFields(request: FastifyRequest) {
 export function shareRoutes(app: FastifyInstance, service: ServiceContext): void {
   app.get("/shares", async (_request, reply) => {
     const config = await service.store.load();
-    const shares = config.shares.map((share) => ({ ...share, folder: shareFolder(share) }));
+    const storages = await listStorages(service, config);
+    const usable = new Set(
+      storages.filter(({ state }) => state === "available").map(({ name }) => name),
+    );
+    const shares = config.shares.map((share) => ({
+      ...share,
+      folder: shareFolder(share),
+      unavailable: !usable.has(storageOf(share)),
+    }));
     return reply.page("shares", { shares });
   });
 

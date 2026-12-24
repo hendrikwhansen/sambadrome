@@ -128,6 +128,21 @@ async function readConfig(stack: Stack): Promise<string> {
   return read.stdout;
 }
 
+const ADMIN_PASSWORD = "admin first pw+1";
+
+/** Sets the password of the web UI, with the token from the log. */
+async function setUpAdmin(stack: Stack): Promise<void> {
+  const [, token = ""] = /setup token: ([0-9a-f]{32})/.exec(await stack.logs()) ?? [];
+  const browser = new Browser(stack);
+  await browser.get("/setup");
+  const done = await browser.post("/setup", {
+    token,
+    password: ADMIN_PASSWORD,
+    repeat: ADMIN_PASSWORD,
+  });
+  assert.equal(done.status, 303, "setup");
+}
+
 async function addAlice(stack: Stack): Promise<void> {
   const added = await stack.sambaInput("secret123\n", "sambadrome", "user", "add", "alice");
   assert.equal(added.code, 0, added.stderr);
@@ -138,6 +153,7 @@ describe("shares in several storages", () => {
   before(async () => {
     await stack.up();
     await addAlice(stack);
+    await setUpAdmin(stack);
     const config = JSON.parse(await readConfig(stack));
     config.shares = SHARES.map(({ name, storage }) => ({
       name,
@@ -175,6 +191,20 @@ describe("shares in several storages", () => {
   const shareNames = async (): Promise<string[]> =>
     JSON.parse(await readConfig(stack)).shares.map((share: { name: string }) => share.name);
 
+  /** The dashboard as the administrator reads it. */
+  const dashboard = async (): Promise<string> => {
+    const browser = new Browser(stack);
+    await browser.get("/login");
+    const login = await browser.post("/login", { password: ADMIN_PASSWORD });
+    assert.equal(login.status, 303, login.body);
+    const page = await browser.get("/");
+    assert.equal(page.status, 200, page.body);
+    return page.body
+      .replace(/<[^>]*>/g, " ")
+      .replaceAll("&#39;", "'")
+      .replace(/\s+/g, " ");
+  };
+
   /** The files in the three folders, seen from the client container, which keeps all volumes. */
   const files = async (): Promise<string[]> => {
     const found = await stack.client("find", ...SHARES.map((s) => s.folder), "-type", "f");
@@ -208,6 +238,10 @@ describe("shares in several storages", () => {
       /warning: the storage 'media' is gone: nothing is mounted at \/storage\/media\. These shares cannot be used until it is back: C\./,
     );
     assert.doesNotMatch(log, /does not exist/);
+    assert.match(
+      await dashboard(),
+      /The storage 'media' is gone: nothing is mounted at \/storage\/media\. These shares cannot be used until it is back: C\./,
+    );
     const del = await stack.samba("sambadrome", "share", "del", "C", "--delete-files");
     assert.notEqual(del.code, 0);
     assert.match(del.stderr, /nothing is mounted at \/storage\/media/);
@@ -219,6 +253,7 @@ describe("shares in several storages", () => {
     const health = await stack.samba("/usr/local/bin/healthcheck");
     assert.equal(health.code, 0, health.stdout);
     assert.deepEqual(await smbPaths(), []);
+    assert.match(await dashboard(), /Nothing is mounted at \/shares or below \/storage, /);
     const log = await stack.logs();
     for (const { name, storage = "shares" } of SHARES) {
       assert.match(
@@ -450,12 +485,10 @@ describe("a new share in the web UI, with several storages", () => {
   after(() => stack.destroy());
 
   it("is made in the chosen storage, and can be used", async () => {
-    const [, token = ""] = /setup token: ([0-9a-f]{32})/.exec(await stack.logs()) ?? [];
+    await setUpAdmin(stack);
     const browser = new Browser(stack);
-    await browser.get("/setup");
-    const password = "admin first pw+1";
-    const done = await browser.post("/setup", { token, password, repeat: password });
-    assert.equal(done.status, 303, "setup");
+    await browser.get("/login");
+    await browser.post("/login", { password: ADMIN_PASSWORD });
 
     const form = await browser.get("/shares/_new");
     assert.match(form.body, /id="in-files" name="storage" value="files" required/);

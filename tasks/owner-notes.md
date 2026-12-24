@@ -356,8 +356,8 @@ Open items for the owner:
 | 12.3 | done | dc0fc04 | 2 |
 | 12.4 | done | 6468316 | 1 |
 | 12.5 | done | 5885edc | 1 |
-| 12.6 | in progress | | |
-| 12.7 | pending | | |
+| 12.6 | done | b1e3825 | 1 |
+| 12.7 | in progress | | |
 | 12.8 | pending | | |
 | 12.9 | pending | | |
 
@@ -1038,4 +1038,13 @@ Open items for the owner:
 - [assumption] With one storage the free space is not asked for, because it is not shown.
 - [assumption] When a sent form finds that no storage can take a share, the page has both the error of the refused change at the top and the message in place of the form.
 [open low] F1: a form sent when there is no storage any more shows the same sentence twice, at the top and in place of the form (src/views/share-new.eta)
+[note] Recorded, awaiting commit.
+
+## Task 12.7
+
+- [note] The README's "Dashboard" bullet does not mention the storages yet; 12.8 documents them.
+- [note] In the session's scratchpad, the worker emptied a helper script named `edit.py` that an earlier worker of this run had left there. It had already been run; nothing in the repository is affected.
+- [note] Task 12.8's plan does not name the README's "Dashboard" bullet, so whoever runs 12.8 must be told to add the storages there.
+[open low] F1: with two disks that do not answer, one with shares and one without, the first load of the dashboard takes about two seconds, not one (src/routes/dashboard.ts)
+[open low] F2: the page of a share that is not available still says that its files are deleted with it, which they cannot be (src/views/share.eta)
 [note] Recorded, awaiting commit.

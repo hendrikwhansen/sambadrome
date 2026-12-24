@@ -1,5 +1,8 @@
 <% layout("./layout", { title: `Share ${it.share.name}`, heading: it.share.name, back: { url: "/shares", text: "Shares" } }) %>
 <% block("actions", () => { %><a href="/shares/<%= it.share.name %>/edit" class="btn" aria-label="Edit the share">Edit</a><% }) %>
+<% if (it.unavailable) { %>
+<div class="msg bad"><%~ include("./icon", { icon: "bad" }) %><p><strong>The share is not available.</strong> <%= it.unavailable %></p></div>
+<% } %>
 <% if (it.uncounted) { %>
 <div class="msg warn"><%~ include("./icon", { icon: "warn" }) %><div><p>Warning: the limit does not work for the backup <span class="mono"><%= it.uncounted %></span>, because Samba does not count it. It can grow until the disk is full. Keep an eye on the free space on the server.</p></div></div>
 <% } %>

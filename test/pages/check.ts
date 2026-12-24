@@ -326,6 +326,38 @@ async function severalStorages(visitor: Visitor, web: TestWeb): Promise<void> {
   Object.assign(service, before);
 }
 
+/** The dashboard and the pages of a share with storages in every state. */
+async function storageStates(visitor: Visitor, web: TestWeb): Promise<void> {
+  const { service } = web;
+  const before = { storages: service.storages, folderMissing: service.folderMissing };
+  const long = "a-storage-name-of-32-letters-123";
+  const files = join(web.dir, "files");
+  // "files" has the share that severalStorages() made.
+  const several = [
+    ...before.storages,
+    { name: "files", dir: files },
+    { name: long, dir: join(web.dir, long) },
+  ];
+  service.storages = several;
+  await visitor.page("/", "dashboard-storages");
+
+  service.storages = several.filter((storage) => storage.name !== "files");
+  await visitor.page("/", "dashboard-storage-gone");
+  await visitor.page("/shares", "shares-storage-gone");
+  await visitor.page("/shares/Stored", "share-storage-gone");
+  await visitor.page("/shares/Stored/delete", "share-delete-storage-gone");
+
+  // Every disk with shares, so that the message also has the longest name of a share.
+  service.storages = several;
+  service.folderMissing = async () => true;
+  await visitor.page("/", "dashboard-disk-not-mounted");
+  service.folderMissing = before.folderMissing;
+
+  service.storages = [];
+  await visitor.page("/", "dashboard-no-storage");
+  Object.assign(service, before);
+}
+
 /** Every page with data. */
 async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   web.service.output(
@@ -342,6 +374,7 @@ async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   await visitor.page("/shares", "shares");
   await visitor.page("/shares/_new", "share-new");
   await severalStorages(visitor, web);
+  await storageStates(visitor, web);
   await visitor.page("/shares/Data", "share");
   await visitor.page(`/shares/${LONG_SHARE}`, "share-long");
   await visitor.page("/shares/Backup", "share-nobody");
