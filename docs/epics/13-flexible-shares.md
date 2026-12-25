@@ -140,7 +140,7 @@ It can be taken up again if somebody has a device that needs it, such as one tha
 - [x] A Time Machine share from before this epic works unchanged, with its limit.
 - [x] A client that only knows SMB 2.0.2 can use the shares, and no client can use SMB 1 on any share.
 - [x] VISION.md, `docs/security.md`, `docs/time-machine.md` and the README are up to date.
-- [ ] Tests pass in CI.
+- [x] Tests pass in CI.
 - [ ] Checked by hand with a real printer or scanner that only knows SMB 2.0.2, and saves to a share with a user name and password.
 - [ ] Checked by hand with a real Mac and Windows on the same share: the Mac completes a backup, and Windows saves and opens files meanwhile, with and without a limit.
 

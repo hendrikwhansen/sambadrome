@@ -391,8 +391,8 @@ Open items for the owner:
 | 13.3 | done | ac52cb4 | 1 |
 | 13.4 | done | 7d5bc10 | 1 |
 | 13.5 | done | 9cf5065 | 1 |
-| 13.6 | in progress | | |
-| 13.7 | pending | | |
+| 13.6 | done | c02b9ba | 1 |
+| 13.7 | in progress | | |
 
 ## Orchestration
 
@@ -1125,4 +1125,53 @@ Open items for the owner:
 - [assumption] "Back to an older version" in the guide also says that going back to before 0.7 is enough with Time Machine turned off, and two open low findings that sat in the texts read here were fixed: 13.2 F1 (the non-goals) and 13.5 F1 (docs/security.md).
 
 [open low] F1: "Goals" says that only those whose access is reduced are disconnected, but turning Time Machine off closes all connections to the share (VISION.md)
+[note] Recorded, awaiting commit.
+
+## Task 13.7
+
+Version 0.8.0 is ready for you to publish. Nothing was tagged or published.
+
+- **Commit:** `c02b9baccec9eebb718e14544877167ed053ac5f` ("Describe scanners and optional Time Machine limits (task 13.6)"). No later commit on `origin/main` changes `src`, `public`, `rootfs`, `Dockerfile`, `package.json` or `package-lock.json`. Do not put the tag on `e96f248`.
+- **CI:** passed on that commit, https://github.com/hendrikwhansen/sambadrome/actions/runs/51801190328.
+- **Image:** `ghcr.io/hendrikwhansen/sambadrome:sha-c02b9ba`, digest `sha256:02ec9e5982cf6d9bea5c029725a91bcc9cdf294135006bc34c696a4b0ea7d83d`, for `linux/amd64` and `linux/arm64`. It was pulled with an empty `DOCKER_CONFIG` (no login).
+- **Smoke test:** passed on `linux/amd64` and on `linux/arm64` (with QEMU in Docker Desktop).
+
+**Publish it** (Git Bash, from the root of the repository):
+
+```sh
+git tag v0.8.0 c02b9baccec9eebb718e14544877167ed053ac5f
+git push origin refs/tags/v0.8.0
+```
+
+A published version is public at once and is never overwritten, so a mistake means a new version number. If the release run fails, do not move or delete the tag before the reason is known.
+
+**Follow it.** The second command takes the `databaseId` that the first one prints:
+
+```sh
+gh run list --workflow release.yml --branch v0.8.0 --json databaseId,status,conclusion,url
+gh run watch <databaseId> --exit-status
+```
+
+**Check it afterwards.** The digest must be the one above, and both smoke tests must end with `Smoke test passed`:
+
+```sh
+(
+  set -e
+  export DOCKER_CONFIG="$(cygpath -m "$(mktemp -d)")"
+  image=ghcr.io/hendrikwhansen/sambadrome:0.8.0
+  docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}'
+  docker buildx imagetools inspect "$image" | grep 'Platform:'
+  docker pull --platform linux/amd64 "$image"
+  docker pull --platform linux/arm64 "$image"
+  sh test/smoke-test.sh "$image" linux/amd64
+  sh test/smoke-test.sh "$image" linux/arm64
+)
+```
+
+**Then** change `0.7.1` to `0.8.0` in `README.md`, "Using a fixed version".
+
+**What v0.8.0 has:** epic 12 (several storages), epic 13 (Time Machine as a setting on any share, also without a limit, and SMB 2.0.2) and tasks 04.10 to 04.12 (delete a share's files with the share). A version from before 0.8 refuses a `config.json` that uses `storage` or `timeMachine`.
+
+The checks by hand in epics 12 and 13 are still to do.
+
 [note] Recorded, awaiting commit.
