@@ -23,7 +23,7 @@ All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner
 Open items for the owner:
 
 - **What runs as root was changed:** `smbctl` in 13.1 and 13.2. The commit messages call it out.
-- **Checks by hand:** a printer or scanner that only knows SMB 2.0.2, a Mac and Windows on the same share (epic 13), and a server with two disks (epic 12).
+- **Checks by hand:** a Mac and Windows on the same share (epic 13), and a server with two disks (epic 12). The owner has checked a real scanner that only knows SMB 2.0.2 with version 0.8.0, and it works.
 - **Look at the design:** the new parts of the web UI and of `docs/design/mockups.html` from 13.2, 13.4 and 13.5 were not approved beforehand.
 - **CLAUDE.md:** the text is in `tasks/13-overview.md` under "For the owner".
 - **Low findings:** 13.2 F1 and 13.5 F1 were fixed in 13.6, and 13.3 F1, 13.4 F1 and 13.6 F1 in 13.8.
