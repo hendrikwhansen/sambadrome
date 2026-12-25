@@ -2,8 +2,8 @@
 
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
-Scope (current run): 12.* in tasks/, in support of the epic docs/epics/12-storage-roots.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md) and 11.* (docs/epics/11-time-machine.md), all done.
+Scope (current run): 13.* in tasks/, in support of the epic docs/epics/13-flexible-shares.md and the vision described in VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md), 11.* (docs/epics/11-time-machine.md) and 12.* (docs/epics/12-storage-roots.md), all done.
 Branch: main
 
 ## Summary (epic 12)
@@ -386,6 +386,13 @@ Open items for the owner:
 | 12.7 | done | 66e7f24 | 1 |
 | 12.8 | done | e96f248 | 1 |
 | 12.9 | superseded, not run | | |
+| 13.1 | in progress | | |
+| 13.2 | pending | | |
+| 13.3 | pending | | |
+| 13.4 | pending | | |
+| 13.5 | pending | | |
+| 13.6 | pending | | |
+| 13.7 | pending | | |
 
 ## Orchestration
 
@@ -1082,4 +1089,9 @@ Open items for the owner:
 - [ambiguity] "Mount a folder on the disk and not the disk itself" only stops anything with `create_host_path: false`, as Docker creates the folder with the short form. The README says so.
 [open low] F1: the advice to mount a folder on the disk only protects together with `create_host_path: false`, and a folder that Docker has already made must be removed first; the text only hints at it (README.md)
 [open low] F2: "Input" under "Security" reads as if the reserved share names were rejected for storages too (VISION.md)
+[note] Recorded, awaiting commit.
+
+## Task 13.1
+
+- [note] `global_section` in `smbctl` (runs as root) was changed, from `SMB2_10` to `SMB2_02`. The commit message must call this out.
 [note] Recorded, awaiting commit.

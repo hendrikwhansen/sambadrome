@@ -7,6 +7,7 @@ import { runInImage, Stack } from "./harness.ts";
 const stack = new Stack();
 const base = renderSmbConf(emptyConfig());
 const lastGlobalLine = "   fruit:veto_appledouble = no\n";
+const minProtocol = "   server min protocol = SMB2_02\n";
 
 before(() => stack.up());
 after(() => stack.destroy());
@@ -71,6 +72,27 @@ describe("smbctl apply", () => {
         "an extra line in [global]",
         () => base.replace(lastGlobalLine, `${lastGlobalLine}   x = y\n`),
       ],
+      ...["NT1", "SMB2_10", "SMB3"].map((value): [string, () => string, RegExp] => [
+        `server min protocol = ${value}`,
+        () => base.replace(minProtocol, `   server min protocol = ${value}\n`),
+        /unexpected \[global\] section/,
+      ]),
+      [
+        "[global] without server min protocol",
+        () => base.replace(minProtocol, ""),
+        /unexpected \[global\] section/,
+      ],
+      [
+        "server min protocol twice",
+        () => base.replace(minProtocol, `${minProtocol}${minProtocol}`),
+        /unexpected \[global\] section/,
+      ],
+      [
+        "map to guest = Bad User",
+        () => base.replace("map to guest = never", "map to guest = Bad User"),
+        /unexpected \[global\] section/,
+      ],
+      ["guest ok in a share", () => withShare(share("   guest ok = yes")), /setting not allowed/],
       ["a root preexec line", () => withShare(share("   root preexec = id"))],
       ["a second [global] section", () => withShare("\n[global]\n   workgroup = X\n")],
       ["a share without valid users", () => withShare("\n[docs]\n   path = /shares/docs\n")],

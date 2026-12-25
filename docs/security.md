@@ -24,7 +24,7 @@ Sambadrome is made for a trusted LAN, never for the internet.
 
 `wsdd` also uses one random UDP port on the LAN address. Other shares, hidden shares and users are not announced, and SMB does not list shares or users without a login. Discovery needs host networking: see [What host networking means](../README.md#what-host-networking-means).
 
-**What stops it:** there is no guest access to any share, and without a valid user name and password SMB gives no user names, no list of shares and no account details, also not about a hidden share whose name is known (`restrict anonymous = 2`). SMB is at least version 2.1, a new installation can only be claimed with the setup token from the container's log, and wrong passwords in the web UI are limited (10 in 15 minutes from one address, 100 in total).
+**What stops it:** there is no guest access to any share, and without a valid user name and password SMB gives no user names, no list of shares and no account details, also not about a hidden share whose name is known (`restrict anonymous = 2`). SMB is at least version 2.0.2 and SMB 1 is refused, a new installation can only be claimed with the setup token from the container's log, and wrong passwords in the web UI are limited (10 in 15 minutes from one address, 100 in total).
 
 **What remains:**
 
@@ -32,7 +32,7 @@ Sambadrome is made for a trusted LAN, never for the internet.
 - **Anyone who reaches port 445 can still learn some things without a password:** that there is a Samba server, its host name and workgroup, the SMB versions it speaks and its clock. Samba still accepts an anonymous session, but refuses to connect it to anything. It does answer differently for a share that exists than for one that does not, so **somebody who guesses the name of a share, hidden or not, learns that it exists**, but nothing else about it. Do not put anything secret in the name of a share.
 - **SMB passwords can be guessed without limit.** The limit on wrong passwords is for the web UI only: Samba does not lock an account, and SMB logins are not in the audit log. A guesser from outside must also guess the user names, but they are not meant as secrets, so SMB users need long passwords.
 - Without a reverse proxy, the admin password and the session cookie are sent unencrypted.
-- SMB encryption is not demanded, and neither is signing: it is up to the client.
+- SMB encryption is not demanded, and neither is signing: it is up to the client. A client that only knows SMB 2.0.2 or 2.1 cannot encrypt. SMB 2.0.2 signs in the same way as 2.1 (HMAC-SHA256). A newer client still uses the newest version that both sides know.
 - Somebody can block new logins to the web UI for everyone for 15 minutes, with 100 wrong attempts from several addresses, and can do it again.
 
 ### An SMB user

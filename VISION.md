@@ -253,7 +253,7 @@ The command line and the web UI use the same function of the service layer. Only
 ```ini
 [global]
    server role = standalone server
-   server min protocol = SMB2_10
+   server min protocol = SMB2_02
    smb ports = 445
    disable netbios = yes
    map to guest = never
@@ -471,7 +471,7 @@ The threat model, what runs as root and the risks that remain are in [docs/secur
 - **Storages:** `init-samba` finds them from the container's mounts and writes their names to a file that only root can change. `smbctl` takes the name of a storage, never its path, and works only inside the storages in that file, so the web process cannot add one (see [docs/security.md](docs/security.md#storages-that-share-files)).
 - **Commands:** Always `execFile` with an argument list, never a shell. Passwords are sent via stdin. `smbctl` validates its arguments again.
 - **Privileges:** the compose examples drop all of root's capabilities except the few that are needed (see [Deployment](#deployment)) and set `no-new-privileges`, and the web process has no capabilities at all.
-- **SMB:** at least SMB 2.1, no guest access, no NetBIOS and no printers. An anonymous session gets no shares, user names or account details (`restrict anonymous = 2`), though it can find out whether a share with a guessed name exists. Samba does not limit password guessing (see [docs/security.md](docs/security.md#another-machine-on-the-lan)).
+- **SMB:** at least SMB 2.0.2, which older scanners need, and never SMB 1; no guest access, no NetBIOS and no printers. An anonymous session gets no shares, user names or account details (`restrict anonymous = 2`), though it can find out whether a share with a guessed name exists. Samba does not limit password guessing (see [docs/security.md](docs/security.md#another-machine-on-the-lan)).
 - **Host networking:** Docker no longer limits which interfaces the ports are on. With `LAN_IP`, Sambadrome binds `smbd` and the web UI to that address itself, and the host's firewall applies to the ports, unlike with published ports. `smbctl apply` demands the address that `init-samba` has checked, so the web UI cannot change the binding. `wsdd` runs as the user `wsdd`, and Avahi drops root by itself. Avahi's socket is on every address, but it only answers on the LAN interface (see [Network discovery and Docker networking](#network-discovery-and-docker-networking)).
 - **Audit log:** who did what and when, but never passwords.
   - **Format:** JSON Lines in `/data/config/audit.log` (mode `0640`, owner and mode put back by `init-samba` at every start). Fields: `time` (UTC, ISO 8601), `actor` (`admin` or `cli`), `source` (`web` or `cli`), `address` (web only), `action`, `target`, `level`, `files` (for `share.del`: `deleted`, `kept` or `partly`; a deletion of files also writes a line with `deleting` before the slow step, so that an interrupted one is in the log; older lines have none), `result`, `error` and `original` (Samba's own error text).
