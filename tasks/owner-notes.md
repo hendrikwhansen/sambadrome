@@ -19,14 +19,15 @@ All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner
 - 13.7 Prepare release v0.8.0: done, 937f5ce (superseded by 13.9)
 - 13.8 Open low findings: done, f6bef4b
 - 13.9 Prepare release v0.8.0 again: done, 2f4a69f
+- 13.10 Older open low findings: done, 15568dd (after v0.8.0, so it is in the next version)
 
 Open items for the owner:
 
-- **What runs as root was changed:** `smbctl` in 13.1 and 13.2. The commit messages call it out.
+- **What runs as root was changed:** `smbctl` in 13.1, 13.2 and 13.10. The commit messages call it out.
 - **Checks by hand:** a Mac and Windows on the same share (epic 13), and a server with two disks (epic 12). The owner has checked a real scanner that only knows SMB 2.0.2 with version 0.8.0, and it works.
 - **Look at the design:** the new parts of the web UI and of `docs/design/mockups.html` from 13.2, 13.4 and 13.5 were not approved beforehand.
 - **CLAUDE.md:** the text is in `tasks/13-overview.md` under "For the owner".
-- **Low findings:** 13.2 F1 and 13.5 F1 were fixed in 13.6, and 13.3 F1, 13.4 F1 and 13.6 F1 in 13.8.
+- **Low findings:** 13.2 F1 and 13.5 F1 were fixed in 13.6, and 13.3 F1, 13.4 F1 and 13.6 F1 in 13.8. The 13 older ones were closed in 13.10.
 - **Assumptions:** see "Task 13.3", "Task 13.6" and "Task 13.8". There were no disagreements or rulings.
 
 ## Summary (epic 12)
@@ -47,7 +48,7 @@ Open items for the owner:
 
 - **What runs as root was changed:** `init-samba` in 12.1 and `smbctl` in 12.2.
 - **The check by hand** on a Linux server with two disks is still to do, with v0.8.0.
-- **Open low findings:** 12.1 F1, 12.4 F1, 12.6 F1, 12.7 F1 and F2, 12.8 F1 and F2. They are described under each task below.
+- **Open low findings:** none. The seven (12.1 F1, 12.4 F1, 12.6 F1, 12.7 F1 and F2, 12.8 F1 and F2) were closed in 13.10, after v0.8.0.
 - **Outside the repository:** a worker in 12.3 overwrote `%TEMP%\edit.py`, see "Task 12.3".
 
 ## Summary (delete a share's files, 04.10 to 04.12)
@@ -61,9 +62,7 @@ The owner asked for this before v1.0. All three tasks are done and pushed to `ma
 Open items for the owner:
 
 - **What runs as root was changed** in 04.10: `smbctl` got `share-setaside` and `share-purge`. The files are deleted as `shareowner`, and root renames the folder and removes it when it is empty.
-- **Open low finding, 04.10 F3:** `mv` copies and deletes as root if the file system refuses the rename across devices. It takes an unusual setup and is described in docs/security.md.
-- **Open low finding, 04.11 F1:** when the audit log cannot be written, the web UI shows the same warning twice, and no test covers it.
-- **Open low finding, 04.12 F2:** no test checks the advice to uncheck the box before a share is deleted and created again.
+- **Open low findings:** none. 04.10 F3, 04.11 F1 and 04.12 F2 were closed in 13.10, after v0.8.0.
 - **Large folders:** the page in the web UI answers when the files are gone, so the browser waits. The deletion goes on if the browser gives up.
 
 ## Summary (epic 11)
@@ -83,7 +82,7 @@ All eight planned tasks of epic 11 are done and pushed to `main`, and versions 0
 
 Open items for the owner:
 
-- **Open low findings of 11.10:** F1 (a missing test), F2 (an outdated comment in a test) and F3 (after many changes in a short time Avahi holds back the announcement; no change to the code is needed). See "Task 11.10".
+- **Open low findings of 11.10:** none. F1, F2 and F3 were closed in 13.10, after v0.8.0.
 - **Check with a real Mac:** nothing has been tried with one. The list is in the epic, and `ghcr.io/hendrikwhansen/sambadrome:0.7.1` can be used for it. A version from before 0.7 does not start as long as `config.json` has a Time Machine share.
 - **CLAUDE.md:** the text is in `tasks/11-overview.md` under "For the owner". The epic's item about the guide and the documents waits for it.
 - **Two changes within the same second (11.9 F1):** closed in 11.10, after v0.7.0. The fix is in v0.7.1; v0.7.0 does not have it. See "Task 11.10" for what remains when the file is removed and made again.
@@ -418,7 +417,7 @@ Open items for the owner:
 | 13.7 | done | 937f5ce | 1 |
 | 13.8 | done | f6bef4b | 1 |
 | 13.9 | done | 2f4a69f | 1 |
-| 13.10 | in progress | | |
+| 13.10 | done | 15568dd | 1 |
 
 ## Orchestration
 
@@ -1219,6 +1218,6 @@ The checks by hand in epics 12 and 13 are still to do.
 - [note] `rootfs/usr/local/bin/smbctl`, which runs as root, was changed: `share-setaside` renames with `s6-rename` (in the image already, from s6-portable-utils) and not with `mv`, so it never copies and deletes. The commit message must call this out.
 - [assumption] The doubled audit warning (04.11 F1) is left out in `src/routes/changes.ts`, not in `src/routes/shares.ts`: that is where the second one is added.
 - [assumption] The dashboard asks for each disk's free space as soon as that disk's folders have been looked at, through a new optional callback of `listStorages`, so one disk still gets one question at a time.
-[open low] F1: the summaries of epic 11, epic 12 and tasks 04.10 to 04.12 at the top still list the 13 findings closed in 13.10 as open (tasks/owner-notes.md)
-[open low] F2: the list of the skarnet suite does not name `s6-portable-utils`, which `smbctl` now uses directly (THIRD_PARTY_NOTICES.md)
+[closed by the orchestrator] F1: the summaries of epic 11, epic 12 and tasks 04.10 to 04.12 at the top still list the 13 findings closed in 13.10 as open (tasks/owner-notes.md)
+[closed by the orchestrator] F2: the list of the skarnet suite does not name `s6-portable-utils`, which `smbctl` now uses directly (THIRD_PARTY_NOTICES.md)
 [note] Recorded, awaiting commit.

@@ -7,7 +7,7 @@ The project's own code is MIT licensed (see `LICENSE`). The Docker image also co
 | Alpine Linux base system | Various, mainly GPL-2.0-only and MIT (for example BusyBox GPL-2.0-only, musl MIT, apk-tools GPL-2.0-only) | Alpine packages |
 | Samba (`samba-server`, `samba-common-tools`) | GPL-3.0-or-later | Alpine package |
 | Node.js (`nodejs`) | MIT, with bundled third-party components under their own licenses (see the LICENSE file shipped with Node.js) | Alpine package |
-| s6-overlay and the skarnet suite it uses (skalibs, execline, s6, s6-rc, s6-linux-init) | ISC | Alpine packages |
+| s6-overlay (with s6-overlay-helpers) and the skarnet suite it uses (skalibs, execline, s6, s6-rc, s6-linux-init, s6-portable-utils, s6-linux-utils, s6-dns, s6-networking) | ISC | Alpine packages |
 | wsdd | MIT | Alpine package |
 | Python (`python3`), used by wsdd | PSF-2.0, with bundled third-party components under their own licenses | Alpine package |
 | Avahi (`avahi`) | LGPL-2.1-or-later | Alpine package |
