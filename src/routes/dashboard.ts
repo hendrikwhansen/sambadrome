@@ -16,18 +16,21 @@ type Discovery = { name: string; address: string | undefined; protocols: string 
 
 /** The storages with their free space, and what is wrong with them. */
 async function storagePart(service: ServiceContext, config: Config) {
-  const states = await listStorages(service, config);
-  // All at once, so that several slow disks do not each add a second.
-  const storages = await Promise.all(
-    states.map(async ({ name, folder, state, shares }) => {
-      let free = "–";
-      if (state === "available") {
-        const bytes = await freeSpaceIn(service, name);
-        free = bytes === undefined ? "Not known" : formatBytes(bytes);
-      }
-      return { name, folder, free, shares: shares.length, state };
-    }),
-  );
+  const free = new Map<string, string>();
+  // The free space of each disk is asked for as soon as its folders have been looked at, and not
+  // after those of all disks. So several slow disks do not each add a second.
+  const states = await listStorages(service, config, async ({ name, state }) => {
+    if (state !== "available") return;
+    const bytes = await freeSpaceIn(service, name);
+    free.set(name, bytes === undefined ? "Not known" : formatBytes(bytes));
+  });
+  const storages = states.map(({ name, folder, state, shares }) => ({
+    name,
+    folder,
+    free: free.get(name) ?? "–",
+    shares: shares.length,
+    state,
+  }));
   return { storages, storageProblems: storageProblems(states).map(sentence) };
 }
 

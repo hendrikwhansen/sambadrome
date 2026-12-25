@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Stack, waitFor } from "./harness.ts";
+import { docker, Stack, waitFor } from "./harness.ts";
 
 // Deleting the files of a share. PUID is 1234 and PGID 100 (see compose.delete.yaml).
 
@@ -365,5 +366,68 @@ describe("smbctl share-setaside and share-purge", () => {
     const purged = await call("share-purge", path);
     assert.equal(purged.code, 0, purged.stderr);
     assert.equal(await sh("ls -A /shares/free"), "");
+  });
+});
+
+// A folder from an image layer cannot be renamed: the file system refuses it as one across devices.
+describe("a folder that the file system refuses to rename", () => {
+  const name = `sambadrome-test-layer-${randomUUID().slice(0, 8)}`;
+  const config = {
+    version: 1,
+    revision: 1,
+    shares: [
+      {
+        name: "Baked",
+        path: "baked",
+        comment: "",
+        browseable: true,
+        readOnly: false,
+        access: [],
+      },
+    ],
+    users: [],
+  };
+  const inContainer = (...args: string[]) => docker(["exec", name, ...args]);
+
+  before(async () => {
+    const image = process.env.SAMBADROME_IMAGE ?? "sambadrome:dev";
+    // The folder and the share are written into a layer of a new image.
+    const script = `mkdir -p /shares/baked/below /data/config
+echo content >/shares/baked/below/file
+printf '%s' "$1" >/data/config/config.json`;
+    const run = ["run", "--name", name, "--network", "none", "--entrypoint", "sh", image];
+    const made = await docker([...run, "-ec", script, "sh", JSON.stringify(config)]);
+    assert.equal(made.code, 0, made.stderr);
+    const changes = ["--change", 'ENTRYPOINT ["/init"]', "--change", "CMD []"];
+    const committed = await docker(["commit", ...changes, name, name]);
+    assert.equal(committed.code, 0, committed.stderr);
+    await docker(["rm", name]);
+    // Something mounted below /shares makes it the storage "shares". The rest stays in the layer.
+    const options = ["-d", "--name", name, "--network", "none", "--cap-drop", "ALL"];
+    for (const cap of ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"]) {
+      options.push("--cap-add", cap);
+    }
+    options.push("--security-opt", "no-new-privileges:true");
+    options.push("--mount", "type=volume,target=/shares/other");
+    const started = await docker(["run", ...options, name]);
+    assert.equal(started.code, 0, started.stderr);
+    await waitFor("smbd", async () => (await inContainer("smbcontrol", "smbd", "ping")).code === 0);
+  });
+
+  after(async () => {
+    await docker(["rm", "-f", "-v", name]);
+    await docker(["image", "rm", name]);
+  });
+
+  it("is left as it is, and the files are kept", async () => {
+    const result = await inContainer("sambadrome", "share", "del", "Baked", "--delete-files");
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Share 'Baked' was deleted\. Its files are kept\./);
+    assert.match(result.stderr, /the files in \/shares\/baked were kept: .*Cross-device link/s);
+    const file = await inContainer("cat", "/shares/baked/below/file");
+    assert.equal(file.stdout, "content\n", file.stderr);
+    assert.equal((await inContainer("ls", "-A", "/shares")).stdout, "baked\nother\n");
+    const line = await inContainer("tail", "-n", "1", "/data/config/audit.log");
+    assert.equal(JSON.parse(line.stdout).files, "kept");
   });
 });

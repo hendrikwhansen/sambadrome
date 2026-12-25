@@ -79,10 +79,13 @@ export function findStorages(
   for (const { point } of below) {
     const name = /^\/storage\/([^/]+)$/.exec(point)?.[1];
     if (name === undefined) continue;
-    if (look(point)?.isFolder !== true) {
-      warnings.push(
-        `${JSON.stringify(point)} is not a folder, so it is not used as a storage. ${HOW}`,
-      );
+    const found = look(point);
+    if (found?.isFolder !== true) {
+      const why =
+        found === undefined
+          ? "cannot be read, so it is not used as a storage. Check the disk or the network drive on the host, and restart the container"
+          : `is not a folder, so it is not used as a storage. ${HOW}`;
+      warnings.push(`${JSON.stringify(point)} ${why}`);
       continue;
     }
     const problem = storageNameSchema.safeParse(name).error?.issues[0]?.message;

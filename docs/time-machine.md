@@ -119,7 +119,7 @@ The share can always be added by its address: connect to it in Finder first, as 
 - The share is hidden.
 - The host runs its own Avahi, so Sambadrome's is left out ([When the host already runs Avahi or wsdd](../README.md#when-the-host-already-runs-avahi-or-wsdd)).
 
-With discovery on, check also that the host's firewall lets UDP 5353 in.
+With discovery on, check also that the host's firewall lets UDP 5353 in. After many changes to the shares in a short time, it can take a few minutes before the share is announced.
 
 ## Turning Time Machine off
 

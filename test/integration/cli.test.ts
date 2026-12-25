@@ -34,6 +34,29 @@ describe("sambadrome CLI", () => {
     }
   });
 
+  it("ends a command with exit code 137 when a disk never answers", async () => {
+    // Opening a FIFO that nobody writes to never returns, like a question to such a disk.
+    const setup = await stack.samba(
+      "sh",
+      "-ec",
+      `mkfifo -m 0644 /tmp/stuck.fifo
+printf '%s\\n' 'import { open } from "node:fs";' 'open("/tmp/stuck.fifo", "r", () => {});' >/tmp/stuck.mjs
+chmod 0644 /tmp/stuck.mjs`,
+    );
+    assert.equal(setup.code, 0, setup.stderr);
+    try {
+      // "timeout" ends the command with 143 if nothing else does, so that no process is left.
+      const script = "NODE_OPTIONS=--import=/tmp/stuck.mjs exec timeout 60 sambadrome share list";
+      const started = Date.now();
+      const result = await stack.samba("sh", "-ec", script);
+      assert.equal(result.code, 137, result.stderr);
+      assert.match(result.stdout, /NAME/);
+      assert.ok(Date.now() - started >= 15_000, "ended before the disk had its 15 seconds");
+    } finally {
+      await stack.samba("rm", "-f", "/tmp/stuck.fifo", "/tmp/stuck.mjs");
+    }
+  });
+
   it("shows the status of smbd", async () => {
     const result = await cli("", "status");
     assert.equal(result.code, 0, result.stderr);

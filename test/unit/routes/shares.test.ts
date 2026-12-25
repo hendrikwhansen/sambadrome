@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Config, Share } from "../../../src/config/schema.ts";
@@ -821,6 +821,17 @@ describe("deleting a share", () => {
     });
   });
 
+  it("names the box as the edit page does", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
+      const { body } = await browser.get("/shares/Data/delete");
+      const label = /<label for="deleteFiles">(.*?)<\/label>/.exec(body)?.[1];
+      assert.ok(label);
+      const edit = (await browser.get("/shares/Data/edit")).body;
+      assert.ok(edit.includes(`uncheck &quot;${label}&quot; when you delete it`), edit);
+    });
+  });
+
   const BACKUPS =
     /<p>There are Time Machine backups in the folder\. They are deleted too, unless you uncheck the box below\.<\/p>/;
 
@@ -1002,6 +1013,22 @@ describe("deleting a share", () => {
         assert.equal((await web.audit.read())[0]?.files, files);
       });
     }
+  });
+
+  it("warns once when the audit log cannot be written", async () => {
+    await start(async (browser, web) => {
+      await dataFolder(web);
+      web.service.output("share-setaside", `${SET_ASIDE}\n`);
+      await browser.get("/shares/Data/delete");
+      await rm(web.audit.file, { force: true });
+      await mkdir(web.audit.file);
+      const fields = { deleteFiles: "on", confirmName: "Data" };
+      assert.equal((await browser.post("/shares/Data/delete", fields)).status, 303);
+      const { body } = await browser.get("/shares");
+      assert.equal(body.split("Warning: the audit log could not be written:").length - 1, 1);
+      // Both lines were tried, the one before the deletion and the outcome.
+      assert.equal(web.log().split("audit log could not be written").length - 1, 2);
+    });
   });
 
   it("refuses an old page and a wrong CSRF token before any file is touched", async () => {
@@ -1512,6 +1539,9 @@ describe("a new share and a disk that is probably not mounted", () => {
       const sent = await browser.post("/shares", { name: "New" });
       assert.equal(sent.status, 409);
       assert.equal(await share(web, "New"), undefined);
+      // The form that was sent says it once, not also in place of the form.
+      assert.equal(sent.body.split("Nothing is mounted at /shares or below /storage").length, 2);
+      assert.match(sent.body, /role="alert"><strong>Nothing is mounted at /);
       const { body } = await browser.get("/shares/_new");
       assert.doesNotMatch(body, /action="\/shares"/);
       assert.match(body, /<p role="alert">Nothing is mounted at \/shares or below \/storage, /);
@@ -1559,6 +1589,14 @@ describe("a share that is not available", () => {
         // The access list works as usual, also on the page that comes back with an error.
         const refused = await browser.post("/shares/Films/access", { user: "bob", level: "x" });
         assert.match(message.exec(refused.body)?.[1] ?? "", reason);
+
+        // The files cannot be deleted now, so the page does not say that they are.
+        assert.match(
+          page,
+          /<h2>Delete the share<\/h2><p class="muted">Its files are kept, because they cannot be deleted while the share is not available\.<\/p>/,
+        );
+        assert.doesNotMatch(page, /Its files are deleted too/);
+        assert.match((await browser.get("/shares/Data")).body, /Its files are deleted too/);
 
         const confirm = (await browser.get("/shares/Films/delete")).body;
         assert.match(confirm, /Sambadrome cannot delete them, because /);

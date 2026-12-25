@@ -16,6 +16,7 @@ Context files: `VISION.md`, `CLAUDE.md`
 | [13.7](13.7-prepare-release-v0.8.0.md) | Prepare release v0.8.0 | 13.6 | CI has passed, the tested image works on both architectures, and the owner has the exact commands. Nothing is tagged. |
 | [13.8](13.8-open-low-findings.md) | Open low findings | 13.6 | The three open low findings of 13.3, 13.4 and 13.6 are fixed before the release. Added after the run, at the owner's request. |
 | [13.9](13.9-prepare-release-again.md) | Prepare release v0.8.0 again | 13.8 | The same as 13.7, with the commit of 13.8. Nothing is tagged. |
+| [13.10](13.10-older-low-findings.md) | Older open low findings | 13.9 | The 13 low findings that were still open from epics 11 and 12 and tasks 04.10 to 04.12. Added after v0.8.0, at the owner's request. |
 
 13.1 and 13.2 change what runs as root: the `[global]` section in `smbctl`, and its check of `smb.conf`. Each says so in its commit message and updates `docs/security.md` in the same change.
 

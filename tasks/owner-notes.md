@@ -418,6 +418,7 @@ Open items for the owner:
 | 13.7 | done | 937f5ce | 1 |
 | 13.8 | done | f6bef4b | 1 |
 | 13.9 | done | 2f4a69f | 1 |
+| 13.10 | in progress | | |
 
 ## Orchestration
 
@@ -1030,9 +1031,9 @@ Open items for the owner:
 
 [note] `smbctl` (runs as root) was changed: `announce` gives a new `timemachine.service` a later time, in whole seconds, than the file it replaces, with `touch`, before moving it into place. No new process runs as root, and no input becomes part of a path or a command. The commit message must call this out.
 [note] Removal and a new file within the same second (step 3), tried in the image: Avahi saw the new file every time while it was running, also with no pause at all. It missed it only when it was held back with SIGSTOP from before the removal until after the new file. There is no old file to take the time from, and remembering it would take another file, so it is described in docs/security.md instead.
-[open low] F1: no test covers a failure to set the time of Avahi's file; it works when tried by hand (test/integration/discovery.test.ts)
-[open low] F2: the comment in `addBoth` still says that Avahi would miss a change within the same second, which is no longer true (test/integration/discovery.test.ts)
-[open low] F3: after many changes in a short time Avahi holds back the announcement, and no Time Machine share is announced until then: 14 changes in about 1 second took 12 seconds, and 20 more in about 2 seconds took 130 seconds. No old name is shown, and no change to the code is needed (tasks/owner-notes.md)
+[closed in 13.10] F1: no test covers a failure to set the time of Avahi's file; it works when tried by hand (test/integration/discovery.test.ts)
+[closed in 13.10] F2: the comment in `addBoth` still says that Avahi would miss a change within the same second, which is no longer true (test/integration/discovery.test.ts)
+[closed in 13.10] F3: after many changes in a short time Avahi holds back the announcement, and no Time Machine share is announced until then: 14 changes in about 1 second took 12 seconds, and 20 more in about 2 seconds took 130 seconds. No old name is shown, and no change to the code is needed; a sentence in docs/time-machine.md now says that it can take a few minutes (tasks/owner-notes.md)
 [note] Recorded, awaiting commit.
 [note] The owner asked in chat for v0.7.1. The orchestrator pushed the tag on d69d17a048cc247c6f3432eec88f7ba0dacff36f after CI had passed (https://github.com/hendrikwhansen/sambadrome/actions/runs/51352198222). The release run https://github.com/hendrikwhansen/sambadrome/actions/runs/51354254464 succeeded: `0.7.1` has digest sha256:06ce3776d47b5437bc81f5ada8dd576d2f124472900e4f3f4f43da47c33827c7 (the same as `sha-d69d17a`), was pulled with an empty `DOCKER_CONFIG`, and passed the smoke test on linux/amd64 and linux/arm64. The README now names 0.7.1.
 
@@ -1042,7 +1043,7 @@ Open items for the owner:
 [assumption] `deleteShare` still returns only notices; what happened to the files follows from them (`filesOutcome`). The audit log writes `files` only for a delete that was made, and a link or a file in the folder's path is also refused before anything changes.
 [assumption] The web route already writes `files: kept` in the audit log, through a new optional `made` in `makeChange` that 04.11 can use.
 [assumption] A deletion of files writes two `share.del` lines: `files: deleting` before the slow step (through `beforePurge` on `deleteShare`, which the web UI of 04.11 must pass too), then the outcome.
-[open low] F3: BusyBox `mv` in `share-setaside` copies and deletes as root when the file system refuses the rename across devices, in an unusual setup; docs/security.md describes it (rootfs/usr/local/bin/smbctl)
+[closed in 13.10] F3: BusyBox `mv` in `share-setaside` copies and deletes as root when the file system refuses the rename across devices, in an unusual setup; docs/security.md describes it (rootfs/usr/local/bin/smbctl)
 [note] Recorded, awaiting commit.
 
 ## Task 04.11
@@ -1051,7 +1052,7 @@ Open items for the owner:
 [assumption] The typed name is compared with the name in config.json, not with the one in the address, which may be written in another case. A wrong name is reported before the revision is checked, as nothing is changed either way.
 [assumption] The request that deletes the files answers when they are gone, so a large folder keeps the browser (or a reverse proxy with a short timeout) waiting; the deletion goes on if the browser gives up.
 [assumption] The approved design got a new page, Delete share, with its three states (unchecked, wrong name, files cannot be deleted).
-[open low] F1: when the audit log cannot be written, deleting a share with its files in the web UI shows the same warning twice, and no test covers a failed `deleting` line there (src/routes/shares.ts)
+[closed in 13.10] F1: when the audit log cannot be written, deleting a share with its files in the web UI shows the same warning twice, and no test covers a failed `deleting` line there (src/routes/shares.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 04.12
@@ -1060,12 +1061,12 @@ Open items for the owner:
 [assumption] The button reads "Delete the share and its files" while the box is checked, with CSS only; a browser without :has() shows "Delete the share". The page text is fixed and names the box, so it holds in both states.
 [note] "After an error the box is as it was sent": a page that showed no box sends none, so if the box appears on the error page it is unchecked, which keeps the files.
 [note] F1 is closed: VISION.md no longer says that the confirmation page tells "which folder is kept". The orchestrator fixed the sentence.
-[open low] F2: no test checks the advice to uncheck the box before a share is deleted and created again (src/views/share-edit.eta)
+[closed in 13.10] F2: no test checks the advice to uncheck the box before a share is deleted and created again (src/views/share-edit.eta)
 [note] Recorded, awaiting commit.
 
 ## Task 12.1
 
-[open low] F1: a mount below /storage that cannot be read (such as EIO or ESTALE) is left out with the warning that it "is not a folder", which is the wrong reason (src/startup-storage.ts, src/storage.ts)
+[closed in 13.10] F1: a mount below /storage that cannot be read (such as EIO or ESTALE) is left out with the warning that it "is not a folder", which is the wrong reason (src/startup-storage.ts, src/storage.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 12.2
@@ -1082,7 +1083,7 @@ Open items for the owner:
 ## Task 12.4
 
 [assumption] The form for a new share has no field for the storage until 12.6, so an error about the storage would not have been shown. `src/views/share-new.eta` now shows it above the form (test in `test/unit/routes/shares.test.ts`); 12.6 can remove that when the field shows its own error.
-[open low] F1: no automatic test covers the timer that ends a command with exit code 137 when a disk never answers (src/cli.ts)
+[closed in 13.10] F1: no automatic test covers the timer that ends a command with exit code 137 when a disk never answers (src/cli.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 12.5
@@ -1095,7 +1096,7 @@ Open items for the owner:
 - [assumption] A storage that cannot be chosen is never shown as checked, also when it was the one that was sent: a checked, disabled button would satisfy `required` in the browser and send nothing.
 - [assumption] With one storage the free space is not asked for, because it is not shown.
 - [assumption] When a sent form finds that no storage can take a share, the page has both the error of the refused change at the top and the message in place of the form.
-[open low] F1: a form sent when there is no storage any more shows the same sentence twice, at the top and in place of the form (src/views/share-new.eta)
+[closed in 13.10] F1: a form sent when there is no storage any more shows the same sentence twice, at the top and in place of the form (src/views/share-new.eta)
 [note] Recorded, awaiting commit.
 
 ## Task 12.7
@@ -1103,8 +1104,8 @@ Open items for the owner:
 - [note] The README's "Dashboard" bullet does not mention the storages yet; 12.8 documents them.
 - [note] In the session's scratchpad, the worker emptied a helper script named `edit.py` that an earlier worker of this run had left there. It had already been run; nothing in the repository is affected.
 - [note] Task 12.8's plan does not name the README's "Dashboard" bullet, so whoever runs 12.8 must be told to add the storages there.
-[open low] F1: with two disks that do not answer, one with shares and one without, the first load of the dashboard takes about two seconds, not one (src/routes/dashboard.ts)
-[open low] F2: the page of a share that is not available still says that its files are deleted with it, which they cannot be (src/views/share.eta)
+[closed in 13.10] F1: with two disks that do not answer, one with shares and one without, the first load of the dashboard takes about two seconds, not one (src/routes/dashboard.ts)
+[closed in 13.10] F2: the page of a share that is not available still says that its files are deleted with it, which they cannot be (src/views/share.eta)
 [note] Recorded, awaiting commit.
 
 ## Task 12.8
@@ -1112,8 +1113,8 @@ Open items for the owner:
 - [assumption] The README also says that several storages need 0.8.0 or later (or `edge`), and that `share del --delete-files` refuses when the storage is gone or its disk is probably not mounted.
 - [assumption] The plan's trial names `access list`, which does not exist; `share list` was used to compare the access before and after each move.
 - [ambiguity] "Mount a folder on the disk and not the disk itself" only stops anything with `create_host_path: false`, as Docker creates the folder with the short form. The README says so.
-[open low] F1: the advice to mount a folder on the disk only protects together with `create_host_path: false`, and a folder that Docker has already made must be removed first; the text only hints at it (README.md)
-[open low] F2: "Input" under "Security" reads as if the reserved share names were rejected for storages too (VISION.md)
+[closed in 13.10] F1: the advice to mount a folder on the disk only protects together with `create_host_path: false`, and a folder that Docker has already made must be removed first; the text only hints at it (README.md)
+[closed in 13.10] F2: "Input" under "Security" reads as if the reserved share names were rejected for storages too (VISION.md)
 [note] Recorded, awaiting commit.
 
 ## Task 13.1
@@ -1211,4 +1212,13 @@ gh run watch <databaseId> --exit-status
 
 The checks by hand in epics 12 and 13 are still to do.
 
+[note] Recorded, awaiting commit.
+
+## Task 13.10
+
+- [note] `rootfs/usr/local/bin/smbctl`, which runs as root, was changed: `share-setaside` renames with `s6-rename` (in the image already, from s6-portable-utils) and not with `mv`, so it never copies and deletes. The commit message must call this out.
+- [assumption] The doubled audit warning (04.11 F1) is left out in `src/routes/changes.ts`, not in `src/routes/shares.ts`: that is where the second one is added.
+- [assumption] The dashboard asks for each disk's free space as soon as that disk's folders have been looked at, through a new optional callback of `listStorages`, so one disk still gets one question at a time.
+[open low] F1: the summaries of epic 11, epic 12 and tasks 04.10 to 04.12 at the top still list the 13 findings closed in 13.10 as open (tasks/owner-notes.md)
+[open low] F2: the list of the skarnet suite does not name `s6-portable-utils`, which `smbctl` now uses directly (THIRD_PARTY_NOTICES.md)
 [note] Recorded, awaiting commit.

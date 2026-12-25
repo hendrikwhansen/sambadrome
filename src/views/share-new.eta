@@ -4,7 +4,10 @@ const several = it.storages.length > 1;
 layout("./layout", { title: "New share", narrow: true, back: { url: "/shares", text: "Shares" }, error: it.error ?? (several ? undefined : it.errors?.storage) });
 %>
 <% if (it.closed) { %>
+<% /* A form that was sent may already say the same at the top. */ %>
+<% if (it.closed !== it.error) { %>
 <div class="msg bad"><%~ include("./icon", { icon: "bad" }) %><p role="alert"><%= it.closed %></p></div>
+<% } %>
 <p><a href="/shares" class="btn">Back to the shares</a></p>
 <% } else { %>
 <form method="post" action="/shares" class="panel">

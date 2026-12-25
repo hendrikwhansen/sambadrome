@@ -67,6 +67,18 @@ describe("findStorages", () => {
     }
   });
 
+  it("says why a mount is left out: it cannot be read, or it is not a folder", () => {
+    const mounts = [mount("/storage/broken", "/a"), mount("/storage/file", "/b")];
+    const { names, warnings } = findStorages(mounts, (folder) =>
+      folder === "/storage/broken" ? undefined : { isFolder: false, id: folder },
+    );
+    assert.deepEqual(names, []);
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[0] ?? "", /^"\/storage\/broken" cannot be read, so it is not used/);
+    assert.doesNotMatch(warnings[0] ?? "", /is not a folder/);
+    assert.match(warnings[1] ?? "", /^"\/storage\/file" is not a folder, so it is not used/);
+  });
+
   it("allows the names that Samba reserves for shares", () => {
     assert.deepEqual(find([mount("/storage/homes", "/a")]).names, ["homes"]);
   });

@@ -580,6 +580,46 @@ describe("storages on the dashboard", () => {
     });
   });
 
+  it("asks for the free space of a disk without waiting for the folders of another", async () => {
+    await withWeb(async (web) => {
+      await web.store.save({ ...emptyConfig(), shares: [share("Data")] });
+      mount(web, "media");
+      // The folders of the storage "shares" are not looked at until the test says so.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      web.service.folderMissing = async () => {
+        await held;
+        return false;
+      };
+      let asked = () => {};
+      const media = new Promise<boolean>((resolve) => {
+        asked = () => resolve(true);
+      });
+      web.service.freeBytes = async (folder) => {
+        if (folder.endsWith("media")) asked();
+        return 512_000_000_000;
+      };
+      const browser = new Browser(web.app);
+      await browser.logIn();
+      const page = browser.get("/");
+      let timer: NodeJS.Timeout | undefined;
+      const limit = new Promise<boolean>((resolve) => {
+        timer = setTimeout(resolve, 5000, false);
+      });
+      const askedFirst = await Promise.race([media, limit]);
+      clearTimeout(timer);
+      release();
+      const { body } = await page;
+      assert.ok(askedFirst, "the free space was not asked for while a folder was looked at");
+      assert.deepEqual(rows(body), [
+        ["shares", "/shares", "512 GB", "1", "Available", ""],
+        ["media", "/storage/media", "512 GB", "0", "Available", ""],
+      ]);
+    });
+  });
+
   // A disk stays unanswered for the rest of the process, so each test has a "dir" of its own.
   for (const [what, shares] of [
     ["a disk with a share", [share("Data")]],

@@ -60,7 +60,9 @@ export async function makeChange(
     const said = typeof done === "function" ? done(notices) : done;
     request.session.set("notice", said);
     const warning = await auditRequest(request, { ...audit, ...made?.(notices) });
-    request.session.set("notices", warning ? [...notices, warning] : notices);
+    // A change that wrote a line before this one, as deleting files does, may already say it.
+    const warned = notices.some((notice) => notice.code === "audit-failed");
+    request.session.set("notices", warning && !warned ? [...notices, warning] : notices);
     request.log.info(said);
     return reply.redirect(next, 303);
   } catch (error) {

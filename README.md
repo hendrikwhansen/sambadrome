@@ -231,7 +231,7 @@ With the short form, which the examples use, one missing disk does not stop the 
 
 To be safer:
 
-- Mount a folder on the disk, such as `/mnt/disk2/media`, and not the disk itself (`/mnt/disk2`). The folder is then only there when the disk is, unless Docker or something else creates it.
+- Mount a folder on the disk, such as `/mnt/disk2/media`, and not the disk itself (`/mnt/disk2`). The folder is then only there when the disk is, unless Docker or something else creates it. With the short form, Docker does create it, so this only protects together with the long form and `create_host_path: false`, shown below. If Docker has already made an empty folder on the system disk, remove it first, while the disk is not mounted, or the container starts with it all the same. Use `rmdir`, such as `sudo rmdir /mnt/disk2/media`, which only removes an empty folder. If it says that the folder is not empty, files have been written to the system disk: move them somewhere safe first.
 - Create a share in a new storage right away, so that Sambadrome can tell when the disk is missing.
 - If you would rather have no shares at all than a container that runs without a disk, use the long form:
 

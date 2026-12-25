@@ -20,6 +20,6 @@
 </section>
 <%~ include("./share-access", it) %>
 <section class="danger-zone">
-<div><h2>Delete the share</h2><p class="muted">Its files are deleted too, unless you choose to keep them.</p></div>
+<div><h2>Delete the share</h2><p class="muted"><%= it.unavailable ? "Its files are kept, because they cannot be deleted while the share is not available." : "Its files are deleted too, unless you choose to keep them." %></p></div>
 <a href="/shares/<%= it.share.name %>/delete" class="btn danger" aria-label="Delete the share">Delete</a>
 </section>

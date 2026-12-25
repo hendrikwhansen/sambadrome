@@ -321,7 +321,10 @@ stat -c %Z ${SERVICE}`;
     });
 
     /** Puts a program before the real one in smbctl's PATH, which fails on Avahi's file. */
-    async function breakProgram(name: "mktemp" | "mv" | "rm", argument: string): Promise<void> {
+    async function breakProgram(
+      name: "mktemp" | "mv" | "rm" | "stat" | "touch",
+      argument: string,
+    ): Promise<void> {
       const script = `printf '%s\\n' '#!/bin/sh' \\
   'case "$*" in ${argument}) echo "${name} made to fail" >&2; exit 1 ;; esac' \\
   'exec /bin/${name} "$@"' >/usr/sbin/${name} && chmod 0755 /usr/sbin/${name}`;
@@ -347,22 +350,28 @@ stat -c %Z ${SERVICE}`;
     /** Adds Mac and Mac2, and waits until both are announced. */
     async function addBoth(): Promise<void> {
       await sambadrome(stack, "share", "add", "Mac", "--time-machine", "500");
-      // Avahi compares the file's time in whole seconds, and would miss a change within the same.
-      await announced([disk(0, "Mac")]);
       await sambadrome(stack, "share", "add", "Mac2", "--time-machine", "100");
       await announced(both);
     }
 
+    // "stat" and "touch" set the time of the new file. "touch" only runs when the file that is
+    // replaced is not older than the new one, so it is given a time in the future.
     for (const [name, argument] of [
       ["mktemp", "*timemachine.service.*"],
       ["mv", "*/timemachine.service"],
+      ["stat", "*timemachine.service*"],
+      ["touch", "*timemachine.service.*"],
     ] as const) {
       it(`announces no Time Machine share when ${name} fails, rather than old names`, async () => {
         await addBoth();
+        if (name === "touch") {
+          assert.equal((await stack.samba("touch", "-d", "@4000000000", SERVICE)).code, 0);
+        }
         await breakProgram(name, argument);
         try {
           const stderr = await hideWithoutAnnouncing();
           assert.match(stderr, /warning: Time Machine shares are not announced with mDNS/);
+          assert.match(stderr, new RegExp(`${name} made to fail`));
           assert.equal(await exists(), false);
           assert.equal(await folderList(), "smb.service\n");
           await waitFor("no disks", async () => (await disks()).length === 0);

@@ -615,8 +615,10 @@ share_setaside() {
   [ "$(pwd -P)" = "$parent" ] || fail "$parent changed while it was being checked"
   new="$(mktemp -u "$DELETING"XXXXXX)"
   [ ! -e "./$new" ] && [ ! -L "./$new" ] || fail "could not set aside $here"
-  # -T: never into a folder that has appeared with the new name.
-  mv -n -T "./${here##*/}" "./$new" && [ ! -e "./${here##*/}" ] || fail "could not set aside $here"
+  # Only a rename, never a copy: mv would copy and delete, as root, a folder that the file system
+  # does not rename, such as one from an image layer. Should something have appeared with the new
+  # name, only an empty folder is replaced, and never one that holds anything.
+  s6-rename "./${here##*/}" "./$new" || fail "could not set aside $here"
   case "$2" in
     */*) printf '%s/%s\n' "${2%/*}" "$new" ;;
     *) printf '%s\n' "$new" ;;

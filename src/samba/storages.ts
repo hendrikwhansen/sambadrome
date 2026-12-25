@@ -70,10 +70,14 @@ async function isEmpty(
   return shares.length > 0;
 }
 
-/** Every storage that is mounted, and then those that shares are in although they are not. */
+/**
+ * Every storage that is mounted, and then those that shares are in although they are not. "then"
+ * runs for each storage as soon as its state is known, without waiting for the other disks.
+ */
 export async function listStorages(
   { storages, folderMissing }: Pick<ServiceContext, "storages" | "folderMissing">,
   config: Pick<Config, "shares">,
+  then: (storage: StorageState) => Promise<void> = async () => {},
 ): Promise<StorageState[]> {
   const mounted = new Map(storages.map((storage) => [storage.name, storage]));
   const gone = new Set(config.shares.map(storageOf).filter((name) => !mounted.has(name)));
@@ -85,12 +89,14 @@ export async function listStorages(
       if (storage !== undefined) {
         state = (await isEmpty(storage, shares, folderMissing)) ? "empty" : "available";
       }
-      return {
+      const found = {
         name,
         folder: storageFolder(name),
         state,
         shares: shares.map((share) => share.name),
       };
+      await then(found);
+      return found;
     }),
   );
 }
