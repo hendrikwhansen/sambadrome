@@ -149,7 +149,7 @@ test("the other notices have a text", () => {
   );
   assert.equal(
     noticeText({ level: "note", code: "time-machine-needs-writer", share: "Data" }),
-    "nobody has read/write access to 'Data', and a Mac needs a user with it to back up",
+    "no enabled user has read/write access to 'Data', and a Mac needs one to back up",
   );
   assert.equal(
     noticeText({

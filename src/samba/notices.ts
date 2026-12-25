@@ -99,7 +99,7 @@ export function describeNotice(notice: Notice): NoticeText {
       };
     case "time-machine-needs-writer":
       return {
-        text: `nobody has read/write access to '${notice.share}', and a Mac needs a user with it to back up`,
+        text: `no enabled user has read/write access to '${notice.share}', and a Mac needs one to back up`,
       };
     case "limit-over-space":
       return {

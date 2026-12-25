@@ -87,7 +87,7 @@ The first backup can take many hours. Later backups only copy what has changed.
 
 ## When Sambadrome warns
 
-These warnings are only for a share with a limit, also when the limit is added later. The page of a Time Machine share, with or without a limit, also says when nobody has read/write access.
+These warnings are only for a share with a limit, also when the limit is added later. The page of a Time Machine share, with or without a limit, also says when no enabled user has read/write access.
 
 | Warning | When | What to do |
 |---|---|---|

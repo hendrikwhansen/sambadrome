@@ -415,6 +415,8 @@ Open items for the owner:
 | 13.5 | done | 9cf5065 | 1 |
 | 13.6 | done | c02b9ba | 1 |
 | 13.7 | done | 937f5ce | 1 |
+| 13.8 | in progress | | |
+| 13.9 | pending | | |
 
 ## Orchestration
 
@@ -1121,35 +1123,37 @@ Open items for the owner:
 ## Task 13.2
 
 - [note] `check_candidate` in `smbctl` (runs as root) was changed: `apply` now accepts Time Machine without a limit. The commit message must call this out.
-[open low] F1: the non-goals still say that the limit is only what Samba tells "the Mac", where the other texts now say "every client" (VISION.md)
+[closed in 13.6] F1: the non-goals still say that the limit is only what Samba tells "the Mac", where the other texts now say "every client" (VISION.md)
 [note] Recorded, awaiting commit.
 
 ## Task 13.3
 
 - [note] Until 13.4, the web UI still says that Time Machine "cannot be changed later" and is for backups "and nothing else" (src/views/share-new.eta). The command line can already do both, and VISION.md says what the web UI cannot do yet.
 - [assumption] The usage of `share add` is `[--read-only] [--time-machine <GB>|no-limit|off]`, not one pair of alternatives, because `off` goes with `--read-only`.
-[open low] F1: the test "addShare without a limit adds no field for it" now creates a share with Time Machine on, so its name no longer fits, and another test covers the same (test/unit/samba/shares.test.ts)
+[closed in 13.8] F1: the test "addShare without a limit adds no field for it" now creates a share with Time Machine on, so its name no longer fits, and another test covers the same (test/unit/samba/shares.test.ts)
 [note] Recorded, awaiting commit.
 
 ## Task 13.4
 
 - [ambiguity] "A Mac needs read/write access to back up." is shown when nobody in the list has read/write. A disabled user with read/write counts as having it, and is already tagged "Disabled" in the list.
-[open low] F1: the sentence that a Mac needs read/write access is left out when the only user with read/write is disabled (src/views/share-access.eta)
+[closed in 13.8] F1: the sentence that a Mac needs read/write access is left out when the only user with read/write is disabled (src/views/share-access.eta)
 [note] Recorded, awaiting commit.
 
 ## Task 13.5
 
-[open low] F1: the paragraph about looking into the folders of shares says three times that links are not followed, and its last sentences nearly repeat each other (docs/security.md)
+[closed in 13.6] F1: the paragraph about looking into the folders of shares says three times that links are not followed, and its last sentences nearly repeat each other (docs/security.md)
 [note] Recorded, awaiting commit.
 
 ## Task 13.6
 
 - [assumption] "Back to an older version" in the guide also says that going back to before 0.7 is enough with Time Machine turned off, and two open low findings that sat in the texts read here were fixed: 13.2 F1 (the non-goals) and 13.5 F1 (docs/security.md).
 
-[open low] F1: "Goals" says that only those whose access is reduced are disconnected, but turning Time Machine off closes all connections to the share (VISION.md)
+[closed in 13.8] F1: "Goals" says that only those whose access is reduced are disconnected, but turning Time Machine off closes all connections to the share (VISION.md)
 [note] Recorded, awaiting commit.
 
 ## Task 13.7
+
+**Do not use the commands below.** You asked for the open low findings to be fixed first (13.8), so v0.8.0 gets a newer commit. 13.9 writes the new commands.
 
 Version 0.8.0 is ready for you to publish. Nothing was tagged or published.
 
@@ -1195,5 +1199,11 @@ gh run watch <databaseId> --exit-status
 **What v0.8.0 has:** epic 12 (several storages), epic 13 (Time Machine as a setting on any share, also without a limit, and SMB 2.0.2) and tasks 04.10 to 04.12 (delete a share's files with the share). A version from before 0.8 refuses a `config.json` that uses `storage` or `timeMachine`.
 
 The checks by hand in epics 12 and 13 are still to do.
+
+[note] Recorded, awaiting commit.
+
+## Task 13.8
+
+- [assumption] The note `access-after-reconnect` still counts a disabled user with read/write access, as the task names only the sentence on the page and the note `time-machine-needs-writer`. A disabled user has no open connection, so the note is only unneeded then, not wrong for anyone else.
 
 [note] Recorded, awaiting commit.

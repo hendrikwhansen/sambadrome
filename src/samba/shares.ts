@@ -209,7 +209,11 @@ export async function editShare(
     if (before.readOnly && !share.readOnly && canWrite) note("access-after-reconnect");
     if (turnedOn) {
       note("time-machine-after-reconnect");
-      if (!canWrite) note("time-machine-needs-writer");
+      // Samba lets no disabled user in, so only an enabled one can back up.
+      const hasWriter = share.access.some(
+        (entry) => entry.level === "rw" && getUser(next, entry.user).enabled,
+      );
+      if (!hasWriter) note("time-machine-needs-writer");
     }
     const otherLimit = share.timeMachineGB !== before.timeMachineGB;
     if (wasOn && isOn && otherLimit) note("limit-after-reconnect");

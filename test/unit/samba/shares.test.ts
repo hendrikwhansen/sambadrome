@@ -344,11 +344,13 @@ test("addShare with a limit stores and applies a Time Machine share", async () =
   });
 });
 
-test("addShare without a limit adds no field for it", async () => {
+test("addShare of an ordinary share adds no Time Machine field", async () => {
   await withContext(initial, async (ctx) => {
     await shareFolder(ctx, "Photos");
-    await addShare(ctx, { name: "Photos", timeMachine: { limitGB: undefined } });
-    assert.ok(!("timeMachineGB" in (share(await ctx.store.load(), "Photos") ?? {})));
+    await addShare(ctx, { name: "Photos" });
+    const added = share(await ctx.store.load(), "Photos");
+    assert.ok(added !== undefined);
+    assert.ok(!("timeMachineGB" in added) && !("timeMachine" in added));
   });
 });
 
@@ -901,7 +903,7 @@ for (const [from, to, disconnected, expected] of CHANGES) {
   });
 }
 
-test("editShare says that a writer is missing only when nobody has read/write access", async () => {
+test("editShare says that a writer is missing only when no enabled user has read/write access", async () => {
   await withContext(initial, async (ctx) => {
     await shareFolder(ctx, "data");
     assert.deepEqual(await editShare(ctx, { name: "Data", timeMachine: {} }), [
@@ -917,6 +919,26 @@ test("editShare says that a writer is missing only when nobody has read/write ac
   await withContext(readers, async (ctx) => {
     await shareFolder(ctx, "open");
     assert.deepEqual(await editShare(ctx, { name: "Open", timeMachine: {} }), turnedOn);
+  });
+  // "old" is disabled, so it counts for nothing, alone or beside an enabled user.
+  const withDisabled = (access: Config["shares"][number]["access"]): Config => ({
+    ...initial,
+    users: [...initial.users, { ...tv, name: "old", enabled: false }],
+    shares: initial.shares.map((entry) => (entry.name === "Open" ? { ...entry, access } : entry)),
+  });
+  await withContext(withDisabled([{ user: "old", level: "rw" }]), async (ctx) => {
+    await shareFolder(ctx, "open");
+    assert.deepEqual(await editShare(ctx, { name: "Open", timeMachine: {} }), turnedOn);
+  });
+  const both = withDisabled([
+    { user: "old", level: "rw" },
+    { user: "alice", level: "rw" },
+  ]);
+  await withContext(both, async (ctx) => {
+    await shareFolder(ctx, "open");
+    assert.deepEqual(await editShare(ctx, { name: "Open", timeMachine: {} }), [
+      openNote("time-machine-after-reconnect"),
+    ]);
   });
 });
 

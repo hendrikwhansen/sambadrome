@@ -561,8 +561,11 @@ describe("Time Machine on the edit page", () => {
 describe("a Time Machine share on the other pages", () => {
   it("says on its page when nobody has read/write access, for as long as it is true", async () => {
     await start(async (browser) => {
-      const needs = /A Mac needs read\/write access to back up\./;
-      assert.match((await browser.get("/shares/Mac")).body, needs);
+      const needs = /A Mac needs an enabled user with read\/write access to back up\./;
+      // With nobody in the list, the sentence is the one for an empty list.
+      const empty =
+        /Nobody has access to this share yet\. A Mac needs read\/write access to back up\./;
+      assert.match((await browser.get("/shares/Mac")).body, empty);
       const read = await browser.post("/shares/Mac/access", { user: "alice", level: "r" });
       assert.equal(read.status, 303);
       const readers = (await browser.get("/shares/Mac")).body;
@@ -571,6 +574,22 @@ describe("a Time Machine share on the other pages", () => {
       await browser.post("/shares/Mac/access", { user: "alice", level: "rw" });
       assert.doesNotMatch((await browser.get("/shares/Mac")).body, needs);
     }, withMac);
+  });
+
+  // In this configuration, tv is disabled.
+  it("does not count a disabled user with read/write access", async () => {
+    const needs = /A Mac needs an enabled user with read\/write access to back up\./;
+    const onlyDisabled: Config = {
+      ...config,
+      shares: [data, { ...mac, access: [{ user: "tv", level: "rw" }] }],
+    };
+    await start(async (browser) => {
+      assert.match((await browser.get("/shares/Mac")).body, needs);
+      await browser.post("/shares/Mac/access", { user: "alice", level: "rw" });
+      const page = (await browser.get("/shares/Mac")).body;
+      assert.match(page, /id="write-tv" aria-pressed="true"/);
+      assert.doesNotMatch(page, needs);
+    }, onlyDisabled);
   });
 
   it("is on the list and on the page of the share", async () => {
