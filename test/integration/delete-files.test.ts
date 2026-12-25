@@ -369,16 +369,21 @@ describe("smbctl share-setaside and share-purge", () => {
   });
 });
 
-// A folder from an image layer cannot be renamed: the file system refuses it as one across devices.
+// overlayfs refuses to rename a folder of its lower layer, as one across devices, when redirect_dir
+// is off. Kernels differ in the default, so the test makes an overlay with options of its own.
 describe("a folder that the file system refuses to rename", () => {
-  const name = `sambadrome-test-layer-${randomUUID().slice(0, 8)}`;
+  const image = process.env.SAMBADROME_IMAGE ?? "sambadrome:dev";
+  const name = `sambadrome-test-overlay-${randomUUID().slice(0, 8)}`;
+  const volume = (part: string) => `${name}-${part}`;
+  // The overlay comes first: it is removed before the folders that it is made of.
+  const parts = ["shares", "lower", "upper", "work", "config"];
   const config = {
     version: 1,
     revision: 1,
     shares: [
       {
-        name: "Baked",
-        path: "baked",
+        name: "Lower",
+        path: "lower",
         comment: "",
         browseable: true,
         readOnly: false,
@@ -389,44 +394,57 @@ describe("a folder that the file system refuses to rename", () => {
   };
   const inContainer = (...args: string[]) => docker(["exec", name, ...args]);
 
+  async function run(...args: string[]): Promise<string> {
+    const result = await docker(args);
+    assert.equal(result.code, 0, result.stderr);
+    return result.stdout.trim();
+  }
+
   before(async () => {
-    const image = process.env.SAMBADROME_IMAGE ?? "sambadrome:dev";
-    // The folder and the share are written into a layer of a new image.
-    const script = `mkdir -p /shares/baked/below /data/config
-echo content >/shares/baked/below/file
-printf '%s' "$1" >/data/config/config.json`;
-    const run = ["run", "--name", name, "--network", "none", "--entrypoint", "sh", image];
-    const made = await docker([...run, "-ec", script, "sh", JSON.stringify(config)]);
-    assert.equal(made.code, 0, made.stderr);
-    const changes = ["--change", 'ENTRYPOINT ["/init"]', "--change", "CMD []"];
-    const committed = await docker(["commit", ...changes, name, name]);
-    assert.equal(committed.code, 0, committed.stderr);
-    await docker(["rm", name]);
-    // Something mounted below /shares makes it the storage "shares". The rest stays in the layer.
+    for (const part of parts.slice(1)) await run("volume", "create", volume(part));
+    // The share's folder and its files are in the lower layer, and belong to shareowner: it could
+    // delete them if the folder were renamed.
+    const script = `mkdir -p /lower/lower/below
+echo content >/lower/lower/below/file
+chown -R 1234:100 /lower/lower
+printf '%s' "$1" >/config/config.json`;
+    const filled = ["--rm", "--network", "none", "--entrypoint", "sh"];
+    filled.push("-v", `${volume("lower")}:/lower`, "-v", `${volume("config")}:/config`, image);
+    await run("run", ...filled, "-ec", script, "sh", JSON.stringify(config));
+
+    const folders: string[] = [];
+    for (const part of ["lower", "upper", "work"]) {
+      const folder = await run("volume", "inspect", "-f", "{{.Mountpoint}}", volume(part));
+      folders.push(`${part}dir=${folder}`);
+    }
+    const overlay = ["--driver", "local", "--opt", "type=overlay", "--opt", "device=overlay"];
+    overlay.push("--opt", `o=${folders.join(",")},redirect_dir=off`);
+    await run("volume", "create", ...overlay, volume("shares"));
+
     const options = ["-d", "--name", name, "--network", "none", "--cap-drop", "ALL"];
     for (const cap of ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"]) {
       options.push("--cap-add", cap);
     }
-    options.push("--security-opt", "no-new-privileges:true");
-    options.push("--mount", "type=volume,target=/shares/other");
-    const started = await docker(["run", ...options, name]);
-    assert.equal(started.code, 0, started.stderr);
+    options.push("--security-opt", "no-new-privileges:true", "-e", "PUID=1234", "-e", "PGID=100");
+    options.push("-v", `${volume("shares")}:/shares`, "-v", `${volume("config")}:/data/config`);
+    await run("run", ...options, image);
     await waitFor("smbd", async () => (await inContainer("smbcontrol", "smbd", "ping")).code === 0);
   });
 
   after(async () => {
     await docker(["rm", "-f", "-v", name]);
-    await docker(["image", "rm", name]);
+    for (const part of parts) await docker(["volume", "rm", "-f", volume(part)]);
   });
 
   it("is left as it is, and the files are kept", async () => {
-    const result = await inContainer("sambadrome", "share", "del", "Baked", "--delete-files");
+    const result = await inContainer("sambadrome", "share", "del", "Lower", "--delete-files");
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /Share 'Baked' was deleted\. Its files are kept\./);
-    assert.match(result.stderr, /the files in \/shares\/baked were kept: .*Cross-device link/s);
-    const file = await inContainer("cat", "/shares/baked/below/file");
-    assert.equal(file.stdout, "content\n", file.stderr);
-    assert.equal((await inContainer("ls", "-A", "/shares")).stdout, "baked\nother\n");
+    assert.match(result.stdout, /Share 'Lower' was deleted\. Its files are kept\./);
+    assert.match(result.stderr, /the files in \/shares\/lower were kept: .*Cross-device link/s);
+    const file = "/shares/lower/below/file";
+    const kept = await inContainer("sh", "-ec", `stat -c %u:%g ${file}; cat ${file}`);
+    assert.equal(kept.stdout, "1234:100\ncontent\n", kept.stderr);
+    assert.equal((await inContainer("ls", "-A", "/shares")).stdout, "lower\n");
     const line = await inContainer("tail", "-n", "1", "/data/config/audit.log");
     assert.equal(JSON.parse(line.stdout).files, "kept");
   });

@@ -418,6 +418,7 @@ Open items for the owner:
 | 13.8 | done | f6bef4b | 1 |
 | 13.9 | done | 2f4a69f | 1 |
 | 13.10 | done | 15568dd | 1 |
+| 13.11 | in progress | | |
 
 ## Orchestration
 
@@ -1220,4 +1221,10 @@ The checks by hand in epics 12 and 13 are still to do.
 - [assumption] The dashboard asks for each disk's free space as soon as that disk's folders have been looked at, through a new optional callback of `listStorages`, so one disk still gets one question at a time.
 [closed by the orchestrator] F1: the summaries of epic 11, epic 12 and tasks 04.10 to 04.12 at the top still list the 13 findings closed in 13.10 as open (tasks/owner-notes.md)
 [closed by the orchestrator] F2: the list of the skarnet suite does not name `s6-portable-utils`, which `smbctl` now uses directly (THIRD_PARTY_NOTICES.md)
+[note] Recorded, awaiting commit.
+
+## Task 13.11
+
+- [note] Known: here `redirect_dir` is `N` (kernel 6.18, WSL2). With the new test's overlay and `redirect_dir=off`, `s6-rename` of the lower folder gives "Cross-device link". With `redirect_dir=on` the same test fails with "and so were its files", and so does `off` with the old `mv` line, mounted over `smbctl`. Not verified: that GitHub's runner has `redirect_dir` on. The test sets the option itself, so it does not depend on that. `smbctl` is unchanged.
+- [note] The first run of `delete-files.test.ts` after the change failed in the older `share-setaside` tests with `service "samba" is not running`. The cause was not captured. Later runs passed.
 [note] Recorded, awaiting commit.
