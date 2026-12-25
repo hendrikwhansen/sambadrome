@@ -4,7 +4,7 @@ A Docker image that runs Samba together with a small web UI for creating and man
 
 ## Status
 
-Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`sambadrome status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. Macs can back up with Time Machine to a share with a size limit, from version 0.7.0 (see [Back up a Mac with Time Machine](docs/time-machine.md)). The next step is in the [roadmap](VISION.md#roadmap).
+Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`sambadrome status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. Macs can back up with Time Machine to any share that has it turned on, with or without a size limit (see [Back up a Mac with Time Machine](docs/time-machine.md)). A share with a limit needs version 0.7.0 or later, and the rest version 0.8.0, or `edge`. The next step is in the [roadmap](VISION.md#roadmap).
 
 ## Documentation
 
@@ -101,8 +101,11 @@ The `sambadrome` command does the same as the web UI, for example in scripts:
 docker exec -it sambadrome sambadrome user add alice
 docker exec sambadrome sambadrome share add Data --path data --comment "Shared files"
 docker exec sambadrome sambadrome access grant Data alice rw
-docker exec sambadrome sambadrome share add Mac-alice --time-machine 500   # for backups from a Mac, up to 500 GB
+docker exec sambadrome sambadrome share add Mac-alice --time-machine 500   # Time Machine with a limit of 500 GB
+docker exec sambadrome sambadrome share edit Data --time-machine no-limit  # turn it on for a share that exists, without a limit
 ```
+
+`--time-machine off` turns Time Machine off again. A share without a limit, and turning Time Machine on or off for a share that exists, need version 0.8.0 or later, or `edge`. See [Back up a Mac with Time Machine](docs/time-machine.md).
 
 `share del` keeps the share's folder and files. With `--delete-files`, it deletes the folder and everything in it too. **This cannot be undone**, and no question is asked:
 
@@ -260,6 +263,44 @@ Sambadrome does not move shares, but you can do it by hand, and the access list 
 5. Only then delete the old folder, with `sudo rm -r ./shares/films`.
 
 If another share uses the same folder, or one inside it, change that share too, or keep the old folder. If `config.json` is invalid, the container stops, and `docker logs sambadrome` says why.
+
+## A printer or scanner that saves to a share
+
+Many printers and scanners can save what they scan to a share. They log in with a user name and a password, like every other client.
+
+### A user of its own
+
+Create a user `scanner` and a share `Scans`, and give `scanner` read/write access to that share only:
+
+```sh
+docker exec -it sambadrome sambadrome user add scanner
+docker exec sambadrome sambadrome share add Scans
+docker exec sambadrome sambadrome access grant Scans scanner rw
+```
+
+With several storages, add `--storage <name>` to `share add` (see [Where the files are stored](#where-the-files-are-stored)). The web UI can do the same: "New user" under **Users**, "New share" under **Shares**, and "Read/write" under "Access" on the page of the share.
+
+The password is stored in the device. With a user of its own, somebody who gets hold of it only reaches this share, so do not use your own user, and do not give `scanner` access to other shares.
+
+The people who are to fetch the files get access to `Scans` with their own users, with read/write access if they are to move or delete them:
+
+```sh
+docker exec sambadrome sambadrome access grant Scans alice rw
+```
+
+### What to type on the device
+
+- The path is `\\192.168.1.10\Scans`, with your server's address. Some devices have two fields instead: the address, `192.168.1.10`, and the name of the share, `Scans`.
+- The user name is `scanner`, with its password.
+
+### When it does not work
+
+- Check that the address, the name of the share, the user name and the password are right, and that the user has read/write access to the share.
+- Check that the device knows SMB 2.0.2 or newer (2.0.2 from version 0.8.0, or `edge`; see [Versions of SMB](#versions-of-smb)).
+- A device that only knows SMB 1 cannot be used as it is. Look for a setting for SMB 2 or SMB 3 on the device, or for new firmware.
+- Sambadrome's log does not say when a device was refused for its version of SMB.
+- `docker exec sambadrome sambadrome status` shows a device while it is connected, with its version of SMB, such as `SMB2_02` for 2.0.2.
+- A device that cannot send a user name and a password cannot be used.
 
 ## The web UI
 
@@ -448,11 +489,11 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 ## Good to know
 
 - `PUID` and `PGID` are the owner of every file that clients write, whichever user writes it. A folder that already exists is left as it is. If `PUID`/`PGID` cannot use it, the web UI and the command warn, and you fix it yourself with `sudo chown -R <PUID>:<PGID> <folder>`, in the storage's folder on the host (`./shares` for the storage `shares`).
-- When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, all connections to it are closed. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Clients normally reconnect by themselves.
+- When access is removed or reduced, a user is disabled or deleted, or a user gets a new password, that user's connections are closed at once. When a share is deleted or made read-only, or Time Machine is turned off for it, all connections to it are closed, and a running backup is interrupted. Everyone else stays connected. When access is raised, nobody is disconnected, and connected clients get the new access when they reconnect. Turning Time Machine on, and adding, changing or removing its limit, disconnects nobody either: it applies when clients reconnect. Clients normally reconnect by themselves.
 - A share's name and folder cannot be changed. Delete the share and create it again, and keep the files: in the web UI, uncheck "Also delete the folder and all files in it" on the page that confirms the deletion (on the command line, `share del` keeps them by itself). Access must be granted again.
 - Sambadrome uses Samba's settings for Macs on every share, so that a Mac's tags, icons and other extra information are stored with the file, in extended attributes. On ext4 that is limited to about 4 KB for each file, and the Mac may then say that the disk is full, although it is not. XFS and ZFS allow more. The contents of files are not affected. Existing `._` files are kept and stay visible.
 - Extra information is lost when files are copied on the server with a tool that leaves out extended attributes. Use `cp -a` or `rsync -aX`.
-- A `config.json` with a Time Machine share does not work with a version from before 0.7 (see [Back to an older version](docs/time-machine.md#back-to-an-older-version)).
+- A `config.json` with a Time Machine share with a limit does not work with a version from before 0.7, and one with a Time Machine share without a limit does not work with a version from before 0.8 (see [Back to an older version](docs/time-machine.md#back-to-an-older-version)).
 - A `config.json` with a share in another storage than `shares` does not work with a version from before 0.8: the container then stops.
 - `./config` is owned by user ID 64000 and group `PGID`, and others have no access, so use `sudo` to edit it. It also has `admin.json` (the admin password's hash) and `session.key`, which only user ID 64000 can read. `config.json` is the source of truth, and it is read when the container starts: run `docker restart sambadrome` after you have edited it by hand. Do not edit `smb.conf`.
 - If `config.json` cannot be used, the container stops and says why in `docker logs sambadrome`. The file is not overwritten. With `restart: unless-stopped`, Docker keeps trying to start it until you fix the file.
@@ -461,6 +502,10 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 - `docker ps` shows `healthy` when both Samba and the web UI answer, and `unhealthy` after three failed checks in a row, 30 seconds apart. `docker inspect -f '{{json .State.Health}}' sambadrome` shows which of them did not answer. Docker does not restart an unhealthy container by itself. The check says that the web UI answers, not that a login works.
 - When Sambadrome replaces another Samba server on the same address, Windows may still have the old login saved and be refused with "Access is denied". `cmdkey /list` shows the saved logins, and `cmdkey /delete:<server>` deletes the one for the server, with the address or name that you connect to. Windows then asks for the new login.
 - Back up `./config` and `./samba-state` together. Passwords are only in `./samba-state`, never in `config.json`. For the files, see [Backing up some of them](#backing-up-some-of-them).
+
+### Versions of SMB
+
+The server accepts SMB 2.0.2 and newer, for all shares, from version 0.8.0, or `edge` (before that, 2.1 and newer). SMB 1 is never accepted, and there is no setting for it. A client uses the newest version that both sides know, so newer clients are not affected by the older ones. SMB 2.0.2 and 2.1 cannot encrypt.
 
 ## License
 

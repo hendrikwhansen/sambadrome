@@ -32,7 +32,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 - Active Directory, domain controller, LDAP or Kerberos.
 - A file browser, upload or download in the web UI.
-- Hard quotas, snapshots and backup of the server's data. The limit of a Time Machine share is only what Samba tells the Mac.
+- Hard quotas, snapshots and backup of the server's data. The size limit of a Time Machine share is optional, and is only what Samba tells every client.
 - Managing more than one server.
 - Separate host UIDs per SMB user.
 - Access from the internet. Both SMB and the web UI are for the LAN only.
@@ -246,7 +246,7 @@ The command line and the web UI use the same function of the service layer. Only
 - `timeMachineGB` is only in a Time Machine share with a limit: its limit in whole GB (1000³ bytes, as macOS shows them), from 1 to 1,000,000. A Time Machine share, with either this field or `timeMachine`, is never read-only, and its folder is not the folder of another share, or inside or above one. A version of Sambadrome from before 0.7 refuses a file with this field.
 - `timeMachine` is only in a Time Machine share without a limit. It is only ever `true`, and is never there together with `timeMachineGB`. A version of Sambadrome from before 0.8 refuses a file with this field.
 - Time Machine can be turned on and off for any share, also an existing one, and a limit added, changed and removed. No file in the folder is changed by it, and the share is still an ordinary share that can be used for other files, not only for backups. It cannot be turned on for a share that is read-only, or whose folder is the folder of another share, or inside or above it.
-- Sambadrome warns when the limit of a Time Machine share is larger than the free space and the share's backups together, when the folder has other files than backups as Time Machine is turned on with a limit or a limit is added, and, on the page of the share, when Samba does not count a backup.
+- Sambadrome warns when the limit of a Time Machine share is larger than the free space and the share's backups together, when the folder has other files than backups as Time Machine is turned on with a limit or a limit is added, and, on the page of the share, when Samba does not count a backup. There are no such warnings for a share without a limit.
 - Share names and user names are unique without regard to case, because SMB treats them that way.
 - Unknown fields, users in `access` that do not exist, and a higher `version` make the file invalid. The container then stops with an error and leaves the file as it is.
 - **Passwords are never stored in `config.json`.** They exist only as hashes in Samba's `passdb.tdb`.

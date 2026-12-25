@@ -133,13 +133,13 @@ It can be taken up again if somebody has a device that needs it, such as one tha
 
 ## Done when
 
-- [ ] There is still no anonymous access to any share.
-- [ ] An installation from before this epic gets the same `smb.conf` as before, except for the line `server min protocol`.
-- [ ] Time Machine can be turned on and off for an existing share, in the web UI and with the CLI, and no file is changed by it.
-- [ ] A share with Time Machine on can be used for ordinary files, and without a limit every client sees the real disk.
-- [ ] A Time Machine share from before this epic works unchanged, with its limit.
-- [ ] A client that only knows SMB 2.0.2 can use the shares, and no client can use SMB 1 on any share.
-- [ ] VISION.md, `docs/security.md`, `docs/time-machine.md` and the README are up to date.
+- [x] There is still no anonymous access to any share.
+- [x] An installation from before this epic gets the same `smb.conf` as before, except for the line `server min protocol`.
+- [x] Time Machine can be turned on and off for an existing share, in the web UI and with the CLI, and no file is changed by it.
+- [x] A share with Time Machine on can be used for ordinary files, and without a limit every client sees the real disk.
+- [x] A Time Machine share from before this epic works unchanged, with its limit.
+- [x] A client that only knows SMB 2.0.2 can use the shares, and no client can use SMB 1 on any share.
+- [x] VISION.md, `docs/security.md`, `docs/time-machine.md` and the README are up to date.
 - [ ] Tests pass in CI.
 - [ ] Checked by hand with a real printer or scanner that only knows SMB 2.0.2, and saves to a share with a user name and password.
 - [ ] Checked by hand with a real Mac and Windows on the same share: the Mac completes a backup, and Windows saves and opens files meanwhile, with and without a limit.

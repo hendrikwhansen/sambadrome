@@ -390,8 +390,8 @@ Open items for the owner:
 | 13.2 | done | b76c997 | 1 |
 | 13.3 | done | ac52cb4 | 1 |
 | 13.4 | done | 7d5bc10 | 1 |
-| 13.5 | in progress | | |
-| 13.6 | pending | | |
+| 13.5 | done | 9cf5065 | 1 |
+| 13.6 | in progress | | |
 | 13.7 | pending | | |
 
 ## Orchestration
@@ -1118,4 +1118,11 @@ Open items for the owner:
 ## Task 13.5
 
 [open low] F1: the paragraph about looking into the folders of shares says three times that links are not followed, and its last sentences nearly repeat each other (docs/security.md)
+[note] Recorded, awaiting commit.
+
+## Task 13.6
+
+- [assumption] "Back to an older version" in the guide also says that going back to before 0.7 is enough with Time Machine turned off, and two open low findings that sat in the texts read here were fixed: 13.2 F1 (the non-goals) and 13.5 F1 (docs/security.md).
+
+[open low] F1: "Goals" says that only those whose access is reduced are disconnected, but turning Time Machine off closes all connections to the share (VISION.md)
 [note] Recorded, awaiting commit.
