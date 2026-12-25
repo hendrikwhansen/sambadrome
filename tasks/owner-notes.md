@@ -18,7 +18,7 @@ All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner
 - 13.6 Guide and documents: done, c02b9ba
 - 13.7 Prepare release v0.8.0: done, 937f5ce (superseded by 13.9)
 - 13.8 Open low findings: done, f6bef4b
-- 13.9 Prepare release v0.8.0 again: done
+- 13.9 Prepare release v0.8.0 again: done, 2f4a69f
 
 Open items for the owner:
 
@@ -418,7 +418,7 @@ Open items for the owner:
 | 13.6 | done | c02b9ba | 1 |
 | 13.7 | done | 937f5ce | 1 |
 | 13.8 | done | f6bef4b | 1 |
-| 13.9 | in progress | | |
+| 13.9 | done | 2f4a69f | 1 |
 
 ## Orchestration
 
