@@ -22,7 +22,7 @@ import {
   type TimeMachineInput,
 } from "../samba/shares.ts";
 import { freeSpaceIn, listStorages, realFolder, storageProblem } from "../samba/storages.ts";
-import { notCounted } from "../samba/time-machine.ts";
+import { hasBackups, notCounted } from "../samba/time-machine.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { NO_STORAGE } from "../storage.ts";
 import { makeChange } from "./changes.ts";
@@ -70,10 +70,16 @@ async function deleteData(service: ServiceContext, config: Config, name: string)
   const problem = await deletionProblem(service, share, others);
   const folder = shareFolder(share);
   // A storage that is gone is one of the problems.
+  const dir = service.storages.find((storage) => storage.name === storageOf(share))?.dir;
   const real = realFolder(service.storages, share);
-  if (problem !== undefined || real === undefined) return { share, folder, problem };
+  if (problem !== undefined || dir === undefined || real === undefined) {
+    return { share, folder, problem };
+  }
   const size = await folderSize(real);
-  return { share, folder, holds: describeFolderSize(size), missing: size.state === "missing" };
+  const missing = size.state === "missing";
+  // Also without Time Machine: backups stay in the folder when it is turned off.
+  const backups = !missing && (await hasBackups(dir, real));
+  return { share, folder, holds: describeFolderSize(size), missing, backups };
 }
 
 /**

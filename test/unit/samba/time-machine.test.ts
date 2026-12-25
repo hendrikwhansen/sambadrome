@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Share } from "../../../src/config/schema.ts";
+import { askDisk } from "../../../src/samba/disk.ts";
 import {
+  hasBackups,
   hasOtherFiles,
   notCounted,
   otherFilesWarning,
@@ -233,5 +235,41 @@ describe("a Time Machine share in another storage", () => {
     } finally {
       await ctx.cleanup();
     }
+  });
+});
+
+describe("hasBackups", () => {
+  // The folder is also the name of the disk, so no two tests share one.
+  for (const name of ["Mac.sparsebundle", "Mac.backupbundle", "MAC.SparseBundle"]) {
+    it(`finds the folder ${name}`, async () => {
+      await inFolder(async (folder) => {
+        await mkdir(join(folder, name));
+        assert.equal(await hasBackups(folder, folder), true);
+      });
+    });
+  }
+
+  it("is false without a backup folder", async () => {
+    await inFolder(async (folder) => {
+      await mkdir(join(folder, "photos", "Deeper.sparsebundle"), { recursive: true });
+      await writeFile(join(folder, "file"), "");
+      await writeFile(join(folder, "Mac.sparsebundle"), "");
+      await writeFile(join(folder, "Mac.backupbundle"), "");
+      assert.equal(await hasBackups(folder, folder), false);
+    });
+  });
+
+  it("is false, without failing, for a folder that does not exist", async () => {
+    await inFolder(async (folder) => {
+      assert.equal(await hasBackups(folder, join(folder, "gone")), false);
+    });
+  });
+
+  it("is false for a disk that does not answer", async () => {
+    await inFolder(async (folder) => {
+      await mkdir(join(folder, "Mac.sparsebundle"));
+      await askDisk(folder, "never answered", () => new Promise<never>(() => {}), 10);
+      assert.equal(await hasBackups(folder, folder), false);
+    });
   });
 });

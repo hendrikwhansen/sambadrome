@@ -389,8 +389,8 @@ Open items for the owner:
 | 13.1 | done | 5b1a496 | 1 |
 | 13.2 | done | b76c997 | 1 |
 | 13.3 | done | ac52cb4 | 1 |
-| 13.4 | in progress | | |
-| 13.5 | pending | | |
+| 13.4 | done | 7d5bc10 | 1 |
+| 13.5 | in progress | | |
 | 13.6 | pending | | |
 | 13.7 | pending | | |
 
@@ -1113,4 +1113,9 @@ Open items for the owner:
 
 - [ambiguity] "A Mac needs read/write access to back up." is shown when nobody in the list has read/write. A disabled user with read/write counts as having it, and is already tagged "Disabled" in the list.
 [open low] F1: the sentence that a Mac needs read/write access is left out when the only user with read/write is disabled (src/views/share-access.eta)
+[note] Recorded, awaiting commit.
+
+## Task 13.5
+
+[open low] F1: the paragraph about looking into the folders of shares says three times that links are not followed, and its last sentences nearly repeat each other (docs/security.md)
 [note] Recorded, awaiting commit.

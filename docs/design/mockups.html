@@ -279,7 +279,7 @@ ${head("Delete share Data?", "", go("share", "Data", "back"))}
 <form class="panel">
 <div class="text"><p>The share and its access list are deleted, and all connections to it are closed at once. This cannot be undone.</p>
 ${none ? `<p><strong>The folder <span class="mono">/shares/data</span> and the files in it are kept.</strong></p><p>Sambadrome cannot delete them, because the share 'Photos' uses /shares/data/photos, which is the folder /shares/data, or inside or above it.</p>`
-: `<p><strong>The folder <span class="mono">/shares/data</span> and the files in it are deleted for good, unless you uncheck the box below.</strong></p><p>The folder holds 1204 files, 3.4 GB.</p>`}</div>
+: `<p><strong>The folder <span class="mono">/shares/data</span> and the files in it are deleted for good, unless you uncheck the box below.</strong></p><p>The folder holds 1204 files, 3.4 GB.</p><p>There are Time Machine backups in the folder. They are deleted too, unless you uncheck the box below.</p>`}</div>
 ${none ? "" : `<div class="row"><span class="label">Files</span><div>
 <div class="check"><input type="checkbox" id="deleteFiles" checked><label for="deleteFiles">Also delete the folder and all files in it</label><p class="hint">Everything in /shares/data is deleted for good. This cannot be undone. A large folder takes a while.</p></div></div></div>
 <div class="row confirm ${bad ? "invalid" : ""}"><label for="confirmName">Type the name of the share to confirm</label><div><input id="confirmName" value="${bad ? "data" : ""}" autocomplete="off">

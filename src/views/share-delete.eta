@@ -11,6 +11,9 @@
 <% } else { %>
 <p><strong>The folder <span class="mono"><%= it.folder %></span> and the files in it are deleted for good, unless you uncheck the box below.</strong></p>
 <p><%= it.holds %></p>
+<% if (it.backups) { %>
+<p>There are Time Machine backups in the folder. They are deleted too, unless you uncheck the box below.</p>
+<% } %>
 <% } %>
 </div>
 <% if (!it.problem && !it.missing) { %>

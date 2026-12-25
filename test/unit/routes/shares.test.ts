@@ -3,7 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Config, Share } from "../../../src/config/schema.ts";
-import { deleteShare } from "../../../src/samba/shares.ts";
+import { askDisk } from "../../../src/samba/disk.ts";
+import { deleteShare, editShare } from "../../../src/samba/shares.ts";
 import { addUser } from "../../../src/samba/users.ts";
 import { formFields } from "../../form-fields.ts";
 import { content } from "../samba/context.ts";
@@ -798,6 +799,48 @@ describe("deleting a share", () => {
       assert.doesNotMatch(body, /<input id="confirmName"[^>]* required/);
       assert.match(body, /<a href="\/shares\/Data" class="btn">Cancel<\/a>/);
       assert.deepEqual(await web.store.load(), config);
+    });
+  });
+
+  const BACKUPS =
+    /<p>There are Time Machine backups in the folder\. They are deleted too, unless you uncheck the box below\.<\/p>/;
+
+  it("says that there are backups in the folder, also after an error", async () => {
+    await start(async (browser, web) => {
+      const folder = await dataFolder(web);
+      assert.doesNotMatch((await browser.get("/shares/Data/delete")).body, BACKUPS);
+
+      await mkdir(join(folder, "Mac.backupbundle"));
+      assert.match((await browser.get("/shares/Data/delete")).body, BACKUPS);
+
+      const fields = { deleteFiles: "on", confirmName: "data" };
+      const refused = await browser.post("/shares/Data/delete", fields);
+      assert.equal(refused.status, 422);
+      assert.match(refused.body, BACKUPS);
+    });
+  });
+
+  it("says that there are backups after Time Machine was turned off", async () => {
+    await start(async (browser, web) => {
+      const folder = await dataFolder(web);
+      await editShare(web.service, { name: "Data", timeMachine: {} });
+      await mkdir(join(folder, "Mac.sparsebundle"));
+      await editShare(web.service, { name: "Data", timeMachine: false });
+      assert.match((await browser.get("/shares/Data/delete")).body, BACKUPS);
+    });
+  });
+
+  it("is shown without the backups when the disk of the storage does not answer", async () => {
+    await start(async (browser, web) => {
+      const folder = await dataFolder(web);
+      await mkdir(join(folder, "Mac.sparsebundle"));
+      // The same disk as the page has to ask: the folder of the storage.
+      const never = () => new Promise<never>(() => {});
+      await askDisk(web.service.sharesDir, "never answered", never, 10);
+      const { status, body } = await browser.get("/shares/Data/delete");
+      assert.equal(status, 200);
+      assert.match(body, /The folder holds 1 file, 5 bytes\./);
+      assert.doesNotMatch(body, BACKUPS);
     });
   });
 

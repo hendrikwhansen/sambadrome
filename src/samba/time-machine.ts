@@ -2,6 +2,7 @@ import { constants } from "node:fs";
 import { lstat, open, opendir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Share } from "../config/schema.ts";
+import { askDisk } from "./disk.ts";
 import type { Notice } from "./notices.ts";
 import { realFolder } from "./storages.ts";
 import type { ServiceContext } from "./transaction.ts";
@@ -104,6 +105,18 @@ export async function uncountedBackup(folder: string): Promise<string | undefine
     }
   }
   return undefined;
+}
+
+/**
+ * Whether there is a backup folder in a folder, also in a share that is not for Time Machine. It
+ * never fails: it is false when the disk fails or does not answer within a second.
+ */
+export async function hasBackups(disk: string, folder: string): Promise<boolean> {
+  const found = await askDisk(disk, `backups ${folder}`, async () => {
+    const backups = await foldersIn(folder, (name) => BACKUP.test(name));
+    return backups.length > 0;
+  });
+  return found === true;
 }
 
 // The functions below never fail: what cannot be read gives no warning, and no change is refused.
