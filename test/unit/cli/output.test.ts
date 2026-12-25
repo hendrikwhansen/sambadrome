@@ -29,6 +29,15 @@ const config: Config = {
       access: [],
       timeMachineGB: 500,
     },
+    {
+      name: "Old",
+      path: "old",
+      comment: "",
+      browseable: true,
+      readOnly: false,
+      access: [],
+      timeMachine: true,
+    },
   ],
   users: [
     { name: "alice", enabled: true, createdAt: "2026-12-18T10:00:00Z" },
@@ -63,6 +72,7 @@ test("share list shows folder, switches, access and comment", () => {
       "Data   shares   data      yes      no         -             alice:rw tv:r  Files",
       "Media  shares   media/tv  no       yes        -             -              -",
       "Mac    shares   mac       yes      no         500 GB        -              -",
+      "Old    shares   old       yes      no         no limit      -              -",
     ].join("\n"),
   );
 });

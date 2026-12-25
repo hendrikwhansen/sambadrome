@@ -177,3 +177,9 @@ test("a share gets the path of its storage, and is left out when the storage is 
   ]);
   assert.equal(renderSmbConf(config, { storages: [] }), renderSmbConf(emptyConfig()));
 });
+
+test("a Time Machine share without a limit has no line for one", () => {
+  const text = renderSmbConf(configWith(share({ name: "Mac", timeMachine: true })));
+  assert.ok(text.endsWith("   valid users = shareowner\n   fruit:time machine = yes\n"), text);
+  assert.doesNotMatch(text, /max size/);
+});

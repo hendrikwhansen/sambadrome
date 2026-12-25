@@ -132,7 +132,7 @@ check_candidate() {
     function bad(why) { print "line " FNR ": " why > "/dev/stderr"; failed = 1; exit 1 }
     function end_share() {
       if (share && (!path || !users)) bad("share without path or valid users")
-      if (share && machine != limit) bad("Time Machine without a limit, or a limit without Time Machine")
+      if (share && limit && !machine) bad("a limit without Time Machine")
     }
     function names(list, count, parts, i) {
       count = split(list, parts, " ")

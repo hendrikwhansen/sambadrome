@@ -41,7 +41,7 @@ Sambadrome is made for a trusted LAN, never for the internet.
 
 **What remains:**
 
-- Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas. The limit of a Time Machine share is only what Samba tells the Mac. It does not stop a user from writing more.
+- Users who can write to a share can change and delete everything in it, also what others saved, and can fill the disk. All files belong to one owner, and there are no quotas. A Time Machine share may have no limit, and backups can then fill the disk. A limit is only what Samba tells every client. It does not stop a user from writing more.
 - Two shares may use the same folder in a storage, or one inside the other. Access to one then also reaches those files. This does not apply to a Time Machine share, which has its folder for itself.
 - They see the names of the other users and of the visible shares, and account details such as when a password was last set. They also see the name, comment and folder of a hidden share whose name they guess. A hidden share is not protected by being hidden, only by its list of users.
 - Users who can write can also store extra information with a file that a list of files does not show (named streams, kept in extended attributes).
@@ -106,7 +106,7 @@ The web UI and the command line run as the user `webui`, without root. s6-overla
 
 | Script or service | What it does | Who can start it |
 |---|---|---|
-| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders in a storage (`/shares`, or a folder mounted directly below `/storage`), deletes the folder of a deleted share (see below), disconnects clients and reads Samba's status. `apply` also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
+| `/usr/local/bin/smbctl` | Creates and deletes accounts, sets Samba passwords, writes `smb.conf`, creates folders in a storage (`/shares`, or a folder mounted directly below `/storage`), deletes the folder of a deleted share (see below), disconnects clients and reads Samba's status. `apply` accepts a Time Machine share with or without a limit, and refuses a limit on a share that is not for Time Machine. It also writes or removes `/etc/avahi/services/timemachine.service`, from the `smb.conf` it has checked, so the web process cannot choose anything else in it. | `webui`, through the service `smbctl`. Root in the container. |
 | Service `smbctl` | Listens on a Unix socket and starts `smbctl` as root for the user ID 64000. It starts no other program. | The container, at start. |
 | `init-samba` | Prepares the container before Samba starts: the user `shareowner`, the owners and permissions of the volumes and the network settings. It also finds the storages in the container's mounts and writes their names to `/run/sambadrome-storage/names`, where only root can change them. `smbctl` accepts folders in those storages only. A storage name that cannot be used, or two storages that share files, stops the container. | The container, at start. |
 | `stage2-hook` | Adds the discovery services that `DISCOVERY` asks for. | The container, at start. |

@@ -20,11 +20,18 @@ async function mustCli(...args: string[]) {
 }
 
 /** The size of a share and the free space in it, in KiB, as a new connection sees them. */
-async function space(share: string): Promise<{ size: number; free: number }> {
-  const result = await stack.smb(share, login, "ls");
+async function space(share: string, on = stack): Promise<{ size: number; free: number }> {
+  const result = await on.smb(share, login, "ls");
   const found = /(\d+) blocks of size 1024\. (\d+) blocks available/.exec(result.stdout);
   assert.ok(found, result.stdout + result.stderr);
   return { size: Number(found[1]), free: Number(found[2]) };
+}
+
+/** The size of the disk of /shares in KiB. */
+async function diskSize(on = stack): Promise<number> {
+  const df = await on.client("df", "-k", "/shares");
+  assert.equal(df.code, 0, df.stderr);
+  return Number(df.stdout.trim().split("\n").at(-1)?.split(/\s+/)[1]);
 }
 
 /** Makes a backup as Samba counts it: band files, here empty, of 1 GB each. */
@@ -94,10 +101,7 @@ describe("a Time Machine share", () => {
   });
 
   it("leaves an ordinary share with the size of the disk", async () => {
-    const df = await stack.client("df", "-k", "/shares");
-    assert.equal(df.code, 0, df.stderr);
-    const size = Number(df.stdout.trim().split("\n").at(-1)?.split(/\s+/)[1]);
-    assert.equal((await space("Data")).size, size);
+    assert.equal((await space("Data")).size, await diskSize());
   });
 
   it("keeps its folder for itself", async () => {
@@ -172,5 +176,43 @@ describe("a Time Machine share", () => {
     assert.match(list.stdout, /Mac\s+shares\s+Mac\s+yes\s+no\s+8 GB\s+alice:rw/);
     assert.match(list.stdout, /Data\s+shares\s+Data\s+yes\s+no\s+-\s+alice:rw/);
     assert.equal((await space("Mac")).size, GB8);
+  });
+});
+
+describe("a Time Machine share without a limit", () => {
+  const own = new Stack();
+
+  before(async () => {
+    await own.up();
+    const sambadrome = async (stdin: string, ...args: string[]) => {
+      const result = await own.sambaInput(stdin, "sambadrome", ...args);
+      assert.equal(result.code, 0, `${args.join(" ")}: ${result.stderr}`);
+    };
+    await sambadrome("secret123\n", "user", "add", "alice");
+    for (const args of [["Limited", "--time-machine", "500"], ["Endless"]]) {
+      await sambadrome("", "share", "add", ...args);
+      await sambadrome("", "access", "grant", args[0] ?? "", "alice", "rw");
+    }
+    // There is no command for it yet, so it is written into config.json.
+    const read = await own.samba("cat", "/data/config/config.json");
+    assert.equal(read.code, 0, read.stderr);
+    const config = JSON.parse(read.stdout) as { shares: { name: string; timeMachine?: true }[] };
+    const endless = config.shares.find((share) => share.name === "Endless");
+    assert.ok(endless);
+    endless.timeMachine = true;
+    const text = JSON.stringify(config);
+    const written = await own.sambaInput(text, "sh", "-c", "cat > /data/config/config.json");
+    assert.equal(written.code, 0, written.stderr);
+    await own.restart();
+  });
+  after(() => own.destroy());
+
+  it("has the size of the disk, and a share with a limit has the limit", async () => {
+    const smbConf = await own.samba("cat", "/etc/samba/smb.conf");
+    const section = smbConf.stdout.slice(smbConf.stdout.indexOf("[Endless]"));
+    assert.match(section, /^ {3}fruit:time machine = yes$/m);
+    assert.doesNotMatch(section, /max size/);
+    assert.equal((await space("Limited", own)).size, GB500);
+    assert.equal((await space("Endless", own)).size, await diskSize(own));
   });
 });

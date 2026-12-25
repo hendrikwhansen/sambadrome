@@ -1,4 +1,4 @@
-import { type Config, storageOf } from "../config/schema.ts";
+import { type Config, isTimeMachine, type Share, storageOf } from "../config/schema.ts";
 import { formatBytes } from "../samba/folder-size.ts";
 import { describeNotice, type Notice } from "../samba/notices.ts";
 import {
@@ -50,6 +50,11 @@ const STATE_TEXT: Record<StorageState["state"], string> = {
   "not-mounted": "not mounted",
 };
 
+function timeMachineCell(share: Share): string {
+  if (!isTimeMachine(share)) return "-";
+  return share.timeMachineGB === undefined ? "no limit" : `${share.timeMachineGB} GB`;
+}
+
 /** "storages" are those of listStorages(), and tell which of them cannot be used. */
 export function shareTable(config: Config, storages: readonly StorageState[] = []): string {
   const states = new Map(storages.map(({ name, state }) => [name, state]));
@@ -65,7 +70,7 @@ export function shareTable(config: Config, storages: readonly StorageState[] = [
       share.path,
       share.browseable ? "yes" : "no",
       share.readOnly ? "yes" : "no",
-      share.timeMachineGB === undefined ? "-" : `${share.timeMachineGB} GB`,
+      timeMachineCell(share),
       share.access.map((entry) => `${entry.user}:${entry.level}`).join(" ") || "-",
       share.comment || "-",
     ]),

@@ -408,6 +408,36 @@ describe("the limit of a Time Machine share", () => {
   });
 });
 
+describe("a Time Machine share without a limit", () => {
+  const { timeMachineGB, ...rest } = mac;
+  const withEndless: Config = { ...config, shares: [data, { ...rest, timeMachine: true }] };
+
+  it("is shown as a Time Machine share on the list and on its page", async () => {
+    await start(async (browser) => {
+      const list = (await browser.get("/shares")).body;
+      assert.match(list, /<span class="tag">Time Machine<\/span>/);
+      const page = (await browser.get("/shares/Mac")).body;
+      assert.match(page, /<dt>Time Machine<\/dt><dd>Backups without a size limit<\/dd>/);
+      assert.match(page, /<option value="rw" selected>/);
+      assert.match(page, /A Mac needs read\/write access to back up\./);
+      assert.doesNotMatch(list + page, /undefined/);
+    }, withEndless);
+  });
+
+  it("stays as it is when its edit page is saved", async () => {
+    await start(async (browser, web) => {
+      const { body } = await browser.get("/shares/Mac/edit");
+      assert.doesNotMatch(body, /timeMachine|readOnly|undefined/);
+      assert.doesNotMatch(body, /A new limit|becomes read-only/);
+      const saved = await browser.post("/shares/Mac/edit", { comment: "x" });
+      assert.equal(saved.status, 303);
+      const stored = await share(web, "Mac");
+      assert.equal(stored?.timeMachine, true);
+      assert.equal(stored?.timeMachineGB, undefined);
+    }, withEndless);
+  });
+});
+
 describe("the page of a share", () => {
   it("is linked from the list, and shows the details and who has access", async () => {
     await start(async (browser) => {

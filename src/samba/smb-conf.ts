@@ -1,6 +1,7 @@
 import {
   type Config,
   DEFAULT_STORAGE,
+  isTimeMachine,
   type Share,
   shareFolder,
   storageOf,
@@ -43,13 +44,11 @@ function renderShare(share: Share): string {
   // An empty list would let every SMB user in. shareowner has no Samba password, so nobody gets in.
   lines.push(`   valid users = ${readers.length > 0 ? readers.join(" ") : "shareowner"}`);
   if (writers.length > 0) lines.push(`   write list = ${writers.join(" ")}`);
+  if (isTimeMachine(share)) lines.push("   fruit:time machine = yes");
   if (share.timeMachineGB !== undefined) {
     // In bytes, because Samba's own G is 1024³ bytes, and Samba ignores a limit it cannot read
     // without an error.
-    lines.push(
-      "   fruit:time machine = yes",
-      `   fruit:time machine max size = ${share.timeMachineGB * 1_000_000_000}`,
-    );
+    lines.push(`   fruit:time machine max size = ${share.timeMachineGB * 1_000_000_000}`);
   }
   return `${lines.join("\n")}\n`;
 }

@@ -135,7 +135,12 @@ const shareSchema = z.strictObject({
   browseable: z.boolean(),
   readOnly: z.boolean(),
   access: z.array(accessEntrySchema),
-  /** Only in a Time Machine share: its limit. An older Sambadrome refuses a file with it. */
+  /**
+   * Only in a Time Machine share without a limit: Time Machine is on. An older Sambadrome refuses a
+   * file with it.
+   */
+  timeMachine: z.literal(true).optional(),
+  /** Only in a Time Machine share with a limit. An older Sambadrome refuses a file with it. */
   timeMachineGB: timeMachineLimitSchema.optional(),
 });
 
@@ -149,6 +154,10 @@ export type AccessLevel = z.infer<typeof accessLevelSchema>;
 export type AccessEntry = z.infer<typeof accessEntrySchema>;
 export type Share = z.infer<typeof shareSchema>;
 export type User = z.infer<typeof userSchema>;
+
+/** Whether a share is for Time Machine, with or without a limit. */
+export const isTimeMachine = (share: Pick<Share, "timeMachine" | "timeMachineGB">): boolean =>
+  share.timeMachine !== undefined || share.timeMachineGB !== undefined;
 
 /** Samba reads several spaces in a row as one. */
 const sambaPath = (path: string): string => `${path.replace(/ +/g, " ")}/`;
@@ -178,11 +187,11 @@ export const shareFoldersOverlap = (a: Share, b: Share): boolean =>
  */
 export function folderProblem(share: Share, others: readonly Share[]): string | undefined {
   const other = others.find((candidate) => {
-    if (share.timeMachineGB === undefined && candidate.timeMachineGB === undefined) return false;
+    if (!isTimeMachine(share) && !isTimeMachine(candidate)) return false;
     return shareFoldersOverlap(share, candidate);
   });
   if (other === undefined) return undefined;
-  const { name } = other.timeMachineGB === undefined ? share : other;
+  const { name } = isTimeMachine(other) ? other : share;
   return `must not be the folder of the share '${other.name}' (${shareFolder(other)}), or inside or above it, because '${name}' is a Time Machine share`;
 }
 
@@ -219,7 +228,14 @@ export const configSchema = z
     );
     const userNames = new Set(config.users.map((user) => user.name));
     for (const [shareIndex, share] of config.shares.entries()) {
-      if (share.timeMachineGB !== undefined && share.readOnly) {
+      if (share.timeMachine !== undefined && share.timeMachineGB !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["shares", shareIndex, "timeMachine"],
+          message: "must be left out when there is a limit (timeMachineGB)",
+        });
+      }
+      if (isTimeMachine(share) && share.readOnly) {
         ctx.addIssue({
           code: "custom",
           path: ["shares", shareIndex, "readOnly"],

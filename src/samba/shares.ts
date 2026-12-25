@@ -6,6 +6,7 @@ import {
   commentSchema,
   DEFAULT_STORAGE,
   folderProblem,
+  isTimeMachine,
   type Share,
   sameName,
   shareFolder,
@@ -116,7 +117,7 @@ export async function editShare(
     comment?: string;
     browseable?: boolean;
     readOnly?: boolean;
-    /** A new limit in GB as it was typed, for a Time Machine share. */
+    /** A new limit in GB as it was typed, for a Time Machine share with or without one. */
     timeMachineGB?: string;
   },
 ): Promise<Notice[]> {
@@ -126,17 +127,21 @@ export async function editShare(
     const config = await loadForChange(ctx, input);
     const next = structuredClone(config);
     const share = getShare(next, input.name);
-    if (limit !== undefined && share.timeMachineGB === undefined) {
+    if (limit !== undefined && !isTimeMachine(share)) {
       throw new ServiceError(
         "invalid",
         `'${share.name}' is not a Time Machine share, and an existing share cannot become one. Create a new share for Time Machine`,
         { field: "timeMachineGB" },
       );
     }
-    if (input.readOnly === true && share.timeMachineGB !== undefined) throw readOnlyTimeMachine();
+    if (input.readOnly === true && isTimeMachine(share)) throw readOnlyTimeMachine();
     const wasReadOnly = share.readOnly;
     const newLimit = limit !== undefined && limit !== share.timeMachineGB;
-    if (limit !== undefined) share.timeMachineGB = limit;
+    if (limit !== undefined) {
+      share.timeMachineGB = limit;
+      // With a limit, the limit alone says that Time Machine is on.
+      delete share.timeMachine;
+    }
     share.comment = comment ?? share.comment;
     share.browseable = input.browseable ?? share.browseable;
     share.readOnly = input.readOnly ?? share.readOnly;

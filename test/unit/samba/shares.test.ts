@@ -794,3 +794,39 @@ test("addShare is refused in a storage whose disk is probably not mounted", asyn
     assert.equal(share(await ctx.store.load(), "New")?.storage, "media");
   });
 });
+
+const withEndless: Config = {
+  ...withMac,
+  shares: withMac.shares.map((entry) => {
+    const { timeMachineGB, ...rest } = entry;
+    return entry.name === "Mac" ? { ...rest, timeMachine: true as const } : entry;
+  }),
+};
+
+test("editShare gives a Time Machine share without a limit one, in place of the field", async () => {
+  await withContext(withEndless, async (ctx) => {
+    await backup(await shareFolder(ctx, "backup/mac"), 4);
+    ctx.freeBytes = free300;
+    assert.deepEqual(await editShare(ctx, { name: "Mac", timeMachineGB: "800" }), [
+      { level: "note", code: "limit-after-reconnect", share: "Mac" },
+      overSpace("Mac", 800, 700),
+    ]);
+    const stored = share(await ctx.store.load(), "Mac");
+    assert.equal(stored?.timeMachineGB, 800);
+    assert.ok(stored && !("timeMachine" in stored));
+  });
+});
+
+test("other edits leave Time Machine without a limit as it is, and it is never read-only", async () => {
+  await withContext(withEndless, async (ctx) => {
+    await shareFolder(ctx, "backup/mac");
+    ctx.freeBytes = async () => 0;
+    await assert.rejects(editShare(ctx, { name: "Mac", readOnly: true }), /cannot be read-only/);
+    assert.equal(ctx.calls.length, 0);
+    assert.deepEqual(await editShare(ctx, { name: "Mac", comment: "Backups" }), []);
+    const stored = share(await ctx.store.load(), "Mac");
+    assert.equal(stored?.timeMachine, true);
+    assert.ok(stored && !("timeMachineGB" in stored));
+    assert.match(ctx.calls.at(-1)?.stdin ?? "", /fruit:time machine = yes\n/);
+  });
+});

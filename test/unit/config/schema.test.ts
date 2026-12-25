@@ -169,15 +169,19 @@ test("a typed limit is text with a whole number of GB from 1 to 1,000,000", () =
 
 type ConfigShare = Config["shares"][0];
 
-/** An ordinary share, or a Time Machine share when a limit is given. */
-const aShare = (name: string, path: string, timeMachineGB?: number): ConfigShare => ({
+/** The limit in GB of a Time Machine share, or "none" when it has no limit. */
+type Limit = number | "none";
+
+/** An ordinary share, or a Time Machine share when a limit or "none" is given. */
+const aShare = (name: string, path: string, limit?: Limit): ConfigShare => ({
   name,
   path,
   comment: "",
   browseable: true,
   readOnly: false,
   access: [],
-  ...(timeMachineGB === undefined ? {} : { timeMachineGB }),
+  ...(limit === "none" ? { timeMachine: true as const } : {}),
+  ...(typeof limit === "number" ? { timeMachineGB: limit } : {}),
 });
 
 const withShares = (...shares: ConfigShare[]) =>
@@ -189,6 +193,31 @@ test("a Time Machine share is valid, but not when it is read-only", () => {
   const result = withShares(aShare("Data", "data"), { ...share, readOnly: true });
   assert.ok(!result.success);
   assert.match(formatIssues(result.error), /^shares\[1\]\.readOnly: /);
+});
+
+test("Time Machine without a limit is written as true, and only without a limit", () => {
+  const share = aShare("Mac", "mac", "none");
+  assert.deepEqual(withShares(share).data?.shares, [share]);
+  const refused: [object, RegExp][] = [
+    [
+      { ...share, timeMachineGB: 500 },
+      /^shares\[0\]\.timeMachine: must be left out when there is a limit \(timeMachineGB\)$/,
+    ],
+    [{ ...share, timeMachine: false }, /^shares\[0\]\.timeMachine: /],
+    [{ ...share, readOnly: true }, /^shares\[0\]\.readOnly: /],
+  ];
+  for (const [bad, message] of refused) {
+    const result = configSchema.safeParse({ ...emptyConfig(), shares: [bad] });
+    assert.ok(!result.success);
+    assert.match(formatIssues(result.error), message);
+  }
+});
+
+test("a configuration with a limit is parsed to the same object", () => {
+  const config = { ...emptyConfig(), shares: [aShare("Mac", "mac", 500)] };
+  const parsed = configSchema.parse(config);
+  assert.deepEqual(parsed, config);
+  assert.ok(!("timeMachine" in (parsed.shares[0] ?? {})));
 });
 
 test("the folder of a Time Machine share is not used by another share", () => {
@@ -204,10 +233,13 @@ test("the folder of a Time Machine share is not used by another share", () => {
     ["mac", "Mac"],
     ["a/mac", "a/data"],
   ];
-  const limits: [number | undefined, number | undefined][] = [
+  const limits: [Limit | undefined, Limit | undefined][] = [
     [500, undefined],
     [undefined, 500],
     [500, 500],
+    ["none", undefined],
+    [undefined, "none"],
+    ["none", 500],
   ];
   for (const [first, second] of limits) {
     for (const [a, b] of [...refused, ...accepted]) {

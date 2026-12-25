@@ -50,6 +50,15 @@ export const NORMAL: Config = {
       timeMachineGB: 500,
       access: [{ user: "alice", level: "rw" }],
     },
+    {
+      name: "Laptops",
+      path: "laptops",
+      comment: "",
+      browseable: true,
+      readOnly: false,
+      timeMachine: true,
+      access: [{ user: "alice", level: "rw" }],
+    },
     { name: "Backup", path: "backup", comment: "", browseable: false, readOnly: false, access: [] },
   ],
   users: [

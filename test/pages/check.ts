@@ -385,6 +385,8 @@ async function normal(visitor: Visitor, web: TestWeb): Promise<void> {
   await writeFile(join(bands, "0"), "");
   await visitor.page("/shares/Mac", "share-time-machine");
   await visitor.page("/shares/Mac/edit", "share-edit-time-machine");
+  await visitor.page("/shares/Laptops", "share-time-machine-no-limit");
+  await visitor.page("/shares/Laptops/edit", "share-edit-time-machine-no-limit");
   // A folder that does not exist has nothing to offer, so it is made with a file in it.
   const long = NORMAL.shares.find((share) => share.name === LONG_SHARE)?.path ?? "";
   await mkdir(join(web.service.sharesDir, long), { recursive: true });

@@ -386,8 +386,8 @@ Open items for the owner:
 | 12.7 | done | 66e7f24 | 1 |
 | 12.8 | done | e96f248 | 1 |
 | 12.9 | superseded, not run | | |
-| 13.1 | in progress | | |
-| 13.2 | pending | | |
+| 13.1 | done | 5b1a496 | 1 |
+| 13.2 | in progress | | |
 | 13.3 | pending | | |
 | 13.4 | pending | | |
 | 13.5 | pending | | |
@@ -1094,4 +1094,10 @@ Open items for the owner:
 ## Task 13.1
 
 - [note] `global_section` in `smbctl` (runs as root) was changed, from `SMB2_10` to `SMB2_02`. The commit message must call this out.
+[note] Recorded, awaiting commit.
+
+## Task 13.2
+
+- [note] `check_candidate` in `smbctl` (runs as root) was changed: `apply` now accepts Time Machine without a limit. The commit message must call this out.
+[open low] F1: the non-goals still say that the limit is only what Samba tells "the Mac", where the other texts now say "every client" (VISION.md)
 [note] Recorded, awaiting commit.

@@ -1,6 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { auditRequest } from "../audit/record.ts";
-import { type AccessLevel, type Config, shareFolder, storageOf } from "../config/schema.ts";
+import {
+  type AccessLevel,
+  type Config,
+  isTimeMachine,
+  shareFolder,
+  storageOf,
+} from "../config/schema.ts";
 import { ServiceError } from "../errors.ts";
 import { describeFolderSize, folderSize, formatBytes } from "../samba/folder-size.ts";
 import type { Notice } from "../samba/notices.ts";
@@ -42,7 +48,15 @@ async function shareData(service: ServiceContext, config: Config, name: string) 
   const problem = state && storageProblem(state);
   const unavailable = problem && sentence(problem);
   const uncounted = await notCounted(service, share);
-  return { share, folder: shareFolder(share), access, others, unavailable, uncounted };
+  return {
+    share,
+    isTimeMachine: isTimeMachine(share),
+    folder: shareFolder(share),
+    access,
+    others,
+    unavailable,
+    uncounted,
+  };
 }
 
 /**
@@ -110,6 +124,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
       ...share,
       folder: shareFolder(share),
       unavailable: !usable.has(storageOf(share)),
+      isTimeMachine: isTimeMachine(share),
     }));
     return reply.page("shares", { shares });
   });
@@ -210,15 +225,20 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const share = getShare(config, request.params.name);
     const { comment, browseable, readOnly, timeMachineGB } = share;
     const fields = { comment, hidden: !browseable, readOnly, timeMachineGB };
-    const folder = shareFolder(share);
-    return reply.page("share-edit", { share, folder, ...fields, revision: config.revision });
+    return reply.page("share-edit", {
+      share,
+      isTimeMachine: isTimeMachine(share),
+      folder: shareFolder(share),
+      ...fields,
+      revision: config.revision,
+    });
   });
 
   app.post<NameParams>("/shares/:name/edit", (request, reply) => {
     const { name } = request.params;
     const fields = shareFields(request);
     const { comment, hidden, readOnly } = fields;
-    // Only a Time Machine share has the field. Sent empty, it is an error on the field.
+    // Only a Time Machine share with a limit has the field. Sent empty, it is an error on the field.
     const timeMachineGB = sentValue(request, "timeMachineGB");
     return makeChange(request, reply, service, {
       audit: { action: "share.edit", target: name },
@@ -239,7 +259,13 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
         data: (config) => {
           const share = getShare(config, name);
           const limit = timeMachineGB ?? share.timeMachineGB;
-          return { share, folder: shareFolder(share), ...fields, timeMachineGB: limit };
+          return {
+            share,
+            isTimeMachine: isTimeMachine(share),
+            folder: shareFolder(share),
+            ...fields,
+            timeMachineGB: limit,
+          };
         },
       },
     });

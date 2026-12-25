@@ -143,14 +143,19 @@ describe("smbctl apply", () => {
         `the Time Machine limit ${JSON.stringify(value)}`,
         () => withShare(share(on, `${max}${value}`)),
       ]),
-      ["Time Machine without a limit", () => withShare(share(on)), /without a limit/],
-      ["a limit without Time Machine", () => withShare(share(limit)), /without a limit/],
+      ["a limit without Time Machine", () => withShare(share(limit)), /a limit without/],
       [
-        "Time Machine without a limit before another share",
-        () => withShare(`${share(on)}${share().replace("[docs]", "[other]")}`),
-        /without a limit/,
+        "a limit without Time Machine after a share with Time Machine",
+        () => withShare(`${share(on)}${share(limit).replace("[docs]", "[other]")}`),
+        /a limit without/,
       ],
       ["Time Machine twice", () => withShare(share(on, limit, on, limit)), /used twice/],
+      ["Time Machine twice without a limit", () => withShare(share(on, on)), /used twice/],
+      [
+        "fruit:time machine = no",
+        () => withShare(share("   fruit:time machine = no")),
+        /not allowed/,
+      ],
       ["two limits", () => withShare(share(on, limit, limit)), /invalid limit/],
       [
         "fruit:time machine = no with a limit",
@@ -223,6 +228,21 @@ describe("smbctl apply", () => {
     assert.match(result.stderr, /^smbctl: could not read \/run\/sambadrome-storage\/names$/m);
   });
 
+  it("accepts Time Machine without a limit, also before another share", async () => {
+    const share = { comment: "", browseable: true, readOnly: false, access: [] };
+    const candidate = renderSmbConf({
+      ...emptyConfig(),
+      shares: [
+        { ...share, name: "Mac", path: "mac", timeMachine: true },
+        { ...share, name: "Data", path: "data" },
+      ],
+    });
+    assert.doesNotMatch(candidate, /max size/);
+    const result = await stack.smbctl(candidate, "apply");
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(await smbConf(), candidate);
+  });
+
   it("writes Avahi's file for the visible Time Machine shares, also with discovery off", async () => {
     const folder = "/etc/avahi/services";
     const file = `${folder}/timemachine.service`;
@@ -237,7 +257,19 @@ describe("smbctl apply", () => {
     });
     const candidate = renderSmbConf({
       ...emptyConfig(),
-      shares: [machine("Secret", false), machine("Mac", true)],
+      shares: [
+        machine("Secret", false),
+        machine("Mac", true),
+        {
+          name: "Endless",
+          path: "Endless",
+          comment: "",
+          browseable: true,
+          readOnly: false,
+          access: [],
+          timeMachine: true,
+        },
+      ],
     });
     const result = await stack.smbctl(candidate, "apply");
     assert.equal(result.code, 0, result.stderr);
@@ -245,7 +277,7 @@ describe("smbctl apply", () => {
     const stat = await stack.samba("stat", "-c", "%a %U", file);
     assert.equal(stat.stdout.trim(), "644 root", stat.stderr);
     const written = (await stack.samba("cat", file)).stdout;
-    assert.deepEqual(written.match(/dk\d+=adVN=[^,]*/g), ["dk0=adVN=Mac"]);
+    assert.deepEqual(written.match(/dk\d+=adVN=[^,]*/g), ["dk0=adVN=Mac", "dk1=adVN=Endless"]);
     assert.doesNotMatch(written, /Secret/);
 
     const refused = await stack.smbctl(candidate.replace("[Mac]", "[No Mac]"), "apply");

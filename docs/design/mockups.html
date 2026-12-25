@@ -241,13 +241,13 @@ const pages = {
 ${head("Dashboard", `<span class="hint">Updated 14:03:05</span>`)}
 ${bad ? msg("<b>Samba is not running.</b> Clients cannot connect. Look in the container's log for the reason, or restart the container.", true) + msg("The storage 'media' is gone: nothing is mounted at /storage/media. These shares cannot be used until it is back: Films. Mount its folder again in compose.yaml and run 'docker compose up -d'.", true) : ""}
 <div class="figs">
-${go("shares", `<span>${icon("folder")}Shares</span><b>${none ? 0 : 4}</b>`, "fig")}
+${go("shares", `<span>${icon("folder")}Shares</span><b>${none ? 0 : 5}</b>`, "fig")}
 ${go("users", `<span>${icon("users")}Users</span><b>${none ? 0 : 3}</b>`, "fig")}
 <div class="fig"><span>${icon("plug")}Connections</span><b>${bad ? "–" : none ? 0 : 3}</b></div>
 <div class="fig"><span>${icon("file")}Open files</span><b>${bad ? "–" : none ? 0 : 2}</b></div></div>
 <section class="panel"><header><h2>Server</h2>${bad ? tag("Stopped", "bad dot") : tag("Running", "ok dot")}</header><dl class="facts">
 <div><dt>Samba</dt><dd class="mono">${bad ? "–" : "4.23.14"}</dd></div><div><dt>Name on the network</dt><dd class="mono">nas</dd></div><div><dt>Address</dt><dd class="mono">192.168.1.10</dd></div><div><dt>Discovery</dt><dd>WS-Discovery, mDNS</dd></div>${none ? "<div><dt>Free space</dt><dd>1.8 TB</dd></div>" : ""}</dl></section>
-${none ? "" : `<section class="panel"><header><h2>Storage</h2></header>${table(["Name", "Folder", "Free space", "Shares", "State"], [["shares", "/shares", "1.8 TB", 3, tag("Available", "ok")], ["media", "/storage/media", bad ? "–" : "512 GB", 1, bad ? tag("Not mounted", "bad") : tag("Available", "ok")]].map(([a, b, c, d, e]) => tr(a, td(b, "mono muted"), td(c), td(d), td(e, "end"))))}</section>`}
+${none ? "" : `<section class="panel"><header><h2>Storage</h2></header>${table(["Name", "Folder", "Free space", "Shares", "State"], [["shares", "/shares", "1.8 TB", 4, tag("Available", "ok")], ["media", "/storage/media", bad ? "–" : "512 GB", 1, bad ? tag("Not mounted", "bad") : tag("Available", "ok")]].map(([a, b, c, d, e]) => tr(a, td(b, "mono muted"), td(c), td(d), td(e, "end"))))}</section>`}
 ${bad || none ? "" : `<section class="panel"><header><h2>Connections</h2></header>${table(["User", "Address", "Protocol", "Encryption", "Share", "Since"], [["alice", "192.168.1.20", "SMB3_11", "off", "Data", "14:03:05"], ["alice", "192.168.1.20", "SMB3_11", "off", "Photos", "13:40:51"], ["tv", "192.168.1.31", "SMB3_11", "off", "Films", "12:15:22"]].map(([a, b, c, d, e, g]) => tr(a, td(b, "mono"), td(c, "mono muted"), td(d, "muted"), td(e), td(g, "muted"))))}</section>
 <section class="panel"><header><h2>Open files</h2></header>${table(["File", "Share", "User"], [["budget.xlsx", "Data", "alice"], ["holiday.mkv", "Films", "tv"]].map(([a, b, c]) => tr(a, td(b), td(c))))}</section>`}`,
 
@@ -255,7 +255,7 @@ ${bad || none ? "" : `<section class="panel"><header><h2>Connections</h2></heade
 ${head("Shares", none ? "" : go("create", `${icon("plus")}New share`, "btn primary"))}
 ${none ? empty("folder", "No shares yet", "A share is a folder that clients can open on the network.", go("create", `${icon("plus")}New share`, "btn primary"))
 : `<section class="panel">${table(["Name", "Folder", "Access", ""], [
-["Data", "/shares/data", "alice, tv", ""], ["Films", bad ? "/storage/media/films" : "/shares/media/films", "tv", bad ? `<span class="tags">${tag("Not available", "warn")}${tag("Read-only")}</span>` : tag("Read-only")], ["Photos", "/shares/Photos", "alice, bob", ""], ["Backup", "/shares/backup", tag("Nobody has access", "warn"), `<span class="tags">${tag("Time Machine, 500 GB")}${tag("Hidden")}</span>`],
+["Data", "/shares/data", "alice, tv", ""], ["Films", bad ? "/storage/media/films" : "/shares/media/films", "tv", bad ? `<span class="tags">${tag("Not available", "warn")}${tag("Read-only")}</span>` : tag("Read-only")], ["Photos", "/shares/Photos", "alice, bob", ""], ["Backup", "/shares/backup", tag("Nobody has access", "warn"), `<span class="tags">${tag("Time Machine, 500 GB")}${tag("Hidden")}</span>`], ["Laptops", "/shares/laptops", "alice", tag("Time Machine")],
 ].map(([a, b, c, d]) => tr(go("share", a), td(b, "mono muted"), td(c), td(d, "end"))))}</section>`}`,
 
   // Empty: the storage of the share is gone.
