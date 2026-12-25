@@ -8,7 +8,7 @@ Branch: main
 
 ## Summary (epic 13)
 
-All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner's request. CI passed on the commits of 13.1 to 13.6 and 13.8. Version 0.8.0 is ready, but not tagged or published.
+All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner's request. CI passed on the commits of 13.1 to 13.6 and 13.8. Version 0.8.0 was published on 2026-12-25, at the owner's request.
 
 - 13.1 Accept SMB 2.0.2: done, 5b1a496
 - 13.2 Time Machine without a limit: done, b76c997
@@ -22,7 +22,6 @@ All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner
 
 Open items for the owner:
 
-- **Publish v0.8.0:** the tag goes on f6bef4b, the commit of 13.8, not on the newest commit. The commands are under "Task 13.9". Afterwards, change `0.7.1` to `0.8.0` in the README.
 - **What runs as root was changed:** `smbctl` in 13.1 and 13.2. The commit messages call it out.
 - **Checks by hand:** a printer or scanner that only knows SMB 2.0.2, a Mac and Windows on the same share (epic 13), and a server with two disks (epic 12).
 - **Look at the design:** the new parts of the web UI and of `docs/design/mockups.html` from 13.2, 13.4 and 13.5 were not approved beforehand.
@@ -1164,6 +1163,8 @@ The commit that was prepared here is superseded: see "Task 13.9" for the commit 
 [note] Recorded, awaiting commit.
 
 ## Task 13.9
+
+**Published on 2026-12-25.** The owner asked the orchestrator in chat to push the tag. The release run passed (https://github.com/hendrikwhansen/sambadrome/actions/runs/51832585849), `0.8.0` has the digest below, it was pulled without a login, and the smoke test passed on both architectures. The README names `0.8.0`. The rest of this section is what was written before that.
 
 Version 0.8.0 is ready for you to publish. Nothing was tagged or published.
 

@@ -88,7 +88,7 @@ Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/D
 `edge` changes with every push to `main`. To stay on one version, replace `edge` with its number in the `image:` line of `compose.yaml`:
 
 ```yaml
-image: ghcr.io/hendrikwhansen/sambadrome:0.7.1
+image: ghcr.io/hendrikwhansen/sambadrome:0.8.0
 ```
 
 Then run `docker compose up -d`. To move to another version, change the number and run the command again. A published version is never overwritten. Versions before 1.0 are for testing.
