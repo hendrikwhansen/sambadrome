@@ -8,7 +8,7 @@ Branch: main
 
 ## Summary (epic 13)
 
-All seven tasks are done and pushed to `main`. CI passed on the commits of 13.1 to 13.6. Version 0.8.0 is ready, but not tagged or published.
+All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner's request. CI passed on the commits of 13.1 to 13.6 and 13.8. Version 0.8.0 is ready, but not tagged or published.
 
 - 13.1 Accept SMB 2.0.2: done, 5b1a496
 - 13.2 Time Machine without a limit: done, b76c997
@@ -16,17 +16,19 @@ All seven tasks are done and pushed to `main`. CI passed on the commits of 13.1 
 - 13.4 Time Machine as a setting in the web UI: done, 7d5bc10
 - 13.5 Name the backups when a share is deleted: done, 9cf5065
 - 13.6 Guide and documents: done, c02b9ba
-- 13.7 Prepare release v0.8.0: done, 937f5ce
+- 13.7 Prepare release v0.8.0: done, 937f5ce (superseded by 13.9)
+- 13.8 Open low findings: done, f6bef4b
+- 13.9 Prepare release v0.8.0 again: done
 
 Open items for the owner:
 
-- **Publish v0.8.0:** the tag goes on c02b9ba, not on the newest commit. The commands are under "Task 13.7". Afterwards, change `0.7.1` to `0.8.0` in the README.
+- **Publish v0.8.0:** the tag goes on f6bef4b, the commit of 13.8, not on the newest commit. The commands are under "Task 13.9". Afterwards, change `0.7.1` to `0.8.0` in the README.
 - **What runs as root was changed:** `smbctl` in 13.1 and 13.2. The commit messages call it out.
 - **Checks by hand:** a printer or scanner that only knows SMB 2.0.2, a Mac and Windows on the same share (epic 13), and a server with two disks (epic 12).
 - **Look at the design:** the new parts of the web UI and of `docs/design/mockups.html` from 13.2, 13.4 and 13.5 were not approved beforehand.
 - **CLAUDE.md:** the text is in `tasks/13-overview.md` under "For the owner".
-- **Open low findings:** 13.3 F1 (the name of a test), 13.4 F1 (a disabled user counts as having read/write access) and 13.6 F1 (a sentence in VISION.md about who is disconnected). 13.2 F1 and 13.5 F1 were fixed in 13.6.
-- **Assumptions:** see "Task 13.3" and "Task 13.6". There were no disagreements or rulings.
+- **Low findings:** 13.2 F1 and 13.5 F1 were fixed in 13.6, and 13.3 F1, 13.4 F1 and 13.6 F1 in 13.8.
+- **Assumptions:** see "Task 13.3", "Task 13.6" and "Task 13.8". There were no disagreements or rulings.
 
 ## Summary (epic 12)
 
@@ -415,8 +417,8 @@ Open items for the owner:
 | 13.5 | done | 9cf5065 | 1 |
 | 13.6 | done | c02b9ba | 1 |
 | 13.7 | done | 937f5ce | 1 |
-| 13.8 | in progress | | |
-| 13.9 | pending | | |
+| 13.8 | done | f6bef4b | 1 |
+| 13.9 | in progress | | |
 
 ## Orchestration
 
@@ -1153,19 +1155,27 @@ Open items for the owner:
 
 ## Task 13.7
 
-**Do not use the commands below.** You asked for the open low findings to be fixed first (13.8), so v0.8.0 gets a newer commit. 13.9 writes the new commands.
+The commit that was prepared here is superseded: see "Task 13.9" for the commit to release and the commands.
+
+## Task 13.8
+
+- [assumption] The note `access-after-reconnect` still counts a disabled user with read/write access, as the task names only the sentence on the page and the note `time-machine-needs-writer`. A disabled user has no open connection, so the note is only unneeded then, not wrong for anyone else.
+
+[note] Recorded, awaiting commit.
+
+## Task 13.9
 
 Version 0.8.0 is ready for you to publish. Nothing was tagged or published.
 
-- **Commit:** `c02b9baccec9eebb718e14544877167ed053ac5f` ("Describe scanners and optional Time Machine limits (task 13.6)"). No later commit on `origin/main` changes `src`, `public`, `rootfs`, `Dockerfile`, `package.json` or `package-lock.json`. Do not put the tag on `e96f248`.
-- **CI:** passed on that commit, https://github.com/hendrikwhansen/sambadrome/actions/runs/51801190328.
-- **Image:** `ghcr.io/hendrikwhansen/sambadrome:sha-c02b9ba`, digest `sha256:02ec9e5982cf6d9bea5c029725a91bcc9cdf294135006bc34c696a4b0ea7d83d`, for `linux/amd64` and `linux/arm64`. It was pulled with an empty `DOCKER_CONFIG` (no login).
+- **Commit:** `f6bef4b3e1d4d373478896109e88e413a54218d5` ("Count only enabled users as Time Machine writers (task 13.8)"). No later commit on `origin/main` changes `src`, `public`, `rootfs`, `Dockerfile`, `package.json` or `package-lock.json`. Do not put the tag on an older commit.
+- **CI:** passed on that commit, https://github.com/hendrikwhansen/sambadrome/actions/runs/51807185398.
+- **Image:** `ghcr.io/hendrikwhansen/sambadrome:sha-f6bef4b`, digest `sha256:a3bb084bcc6b0dbe7370edd2400cbe0dd2890bf208bb16be5804afc545aa903a`, for `linux/amd64` and `linux/arm64`. It was pulled with an empty `DOCKER_CONFIG` (no login).
 - **Smoke test:** passed on `linux/amd64` and on `linux/arm64` (with QEMU in Docker Desktop).
 
 **Publish it** (Git Bash, from the root of the repository):
 
 ```sh
-git tag v0.8.0 c02b9baccec9eebb718e14544877167ed053ac5f
+git tag v0.8.0 f6bef4b3e1d4d373478896109e88e413a54218d5
 git push origin refs/tags/v0.8.0
 ```
 
@@ -1199,11 +1209,5 @@ gh run watch <databaseId> --exit-status
 **What v0.8.0 has:** epic 12 (several storages), epic 13 (Time Machine as a setting on any share, also without a limit, and SMB 2.0.2) and tasks 04.10 to 04.12 (delete a share's files with the share). A version from before 0.8 refuses a `config.json` that uses `storage` or `timeMachine`.
 
 The checks by hand in epics 12 and 13 are still to do.
-
-[note] Recorded, awaiting commit.
-
-## Task 13.8
-
-- [assumption] The note `access-after-reconnect` still counts a disabled user with read/write access, as the task names only the sentence on the page and the note `time-machine-needs-writer`. A disabled user has no open connection, so the note is only unneeded then, not wrong for anyone else.
 
 [note] Recorded, awaiting commit.

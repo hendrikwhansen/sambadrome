@@ -113,14 +113,14 @@ Documents and release:
 
 - 13.4 and 13.5 change the mockups themselves, and 13.2 adds a tag to them. The run cannot wait for them to be approved, so the owner sees the new parts afterwards.
 - The README keeps `0.7.1` in "Using a fixed version" until 0.8.0 is published.
-- 13.7 releases the commit of 13.6. If CI fails there for another reason than a passing network error, the run stops and reports it.
+- 13.7 releases the commit of 13.6 (superseded: 13.9 releases the commit of 13.8). If CI fails there for another reason than a passing network error, the run stops and reports it.
 - No task changes the text of epic 13, only the ticks under "Done when". 13.3 adds notes to epic 11 at the decisions that epic 13 replaces, and leaves its text as it is. No task changes `CLAUDE.md`: only the owner changes the instructions for the agents. The text is below.
 
 ## For the owner
 
 - **Before the run:** commit `VISION.md`, `docs/epics/10-v1-release.md`, `docs/epics/README.md`, `docs/epics/13-flexible-shares.md` and these task files, so that a worker's commit does not have them mixed in.
 - **Try the scanner early:** when 13.1 is on `main` and CI has passed, the image `edge` accepts SMB 2.0.2. `edge` also has epic 12 and everything else that is on `main`. A server that goes from 0.7.1 to `edge` can go back as long as no share uses `storage` or `timeMachine` in `config.json`.
-- **After 13.7:** push the tag with the commands under "Task 13.7" in `tasks/owner-notes.md`, check the published image as described there, and then change `0.7.1` to `0.8.0` in the README. A published version is public at once and cannot be changed.
+- **After 13.9:** push the tag, on the commit of 13.8, with the commands under "Task 13.9" in `tasks/owner-notes.md`, check the published image as described there, and then change `0.7.1` to `0.8.0` in the README. A published version is public at once and cannot be changed.
 - **Checks by hand**, with version 0.8.0: the two in epic 13 (a printer or scanner that only knows SMB 2.0.2, and a Mac and Windows on one share), and the check with two disks in epic 12.
 - **The design:** look at the new parts of the web UI against `docs/design/mockups.html`: the tag "Time Machine" in the list of shares, the row "Backup" and the deletion page.
 - **CLAUDE.md:** change this by hand after 13.6. The text for epics 11 and 12 in `tasks/12-overview.md` is not in the file yet, so add it first. Then add epic 13 to the list in "Status": "13 (more flexible shares)". Where that text says that a share can be a Time Machine share with a size limit, write instead: "Time Machine can be turned on and off for any share, with or without a size limit (`timeMachineGB`, or `timeMachine` without one)". Add after it: "The server accepts SMB 2.0.2 and newer, and never SMB 1. Every client logs in with a user name and a password: there is no anonymous access."
