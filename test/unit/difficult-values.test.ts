@@ -124,6 +124,13 @@ function attempts(given: DifficultValue): Attempt[] {
       argv: ["share", "add", "--path=x", `--time-machine=${value}`, "--", "New"],
       check: () => assert.fail("no difficult value is a limit"),
     },
+    {
+      field: "new limit",
+      accepted: false,
+      web: ["/shares/Docs/edit", "/shares/Docs/edit", { timeMachine: "on", timeMachineGB: value }],
+      argv: ["share", "edit", "Docs", `--time-machine=${value}`],
+      check: () => assert.fail("no difficult value is a limit"),
+    },
     { field: "user name", accepted: given.user, ...addUser(value, "secret-pw-1") },
     { field: "password", accepted: given.password, ...addUser("bob", value) },
     {

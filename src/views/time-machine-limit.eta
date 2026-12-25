@@ -1,2 +1,0 @@
-<% /* The limit of a Time Machine share. On the form for a new share, app.css hides it until the box is checked. */ %>
-<%~ include("./field", { name: "timeMachineGB", label: "Size limit", type: "text", inputmode: "numeric", value: it.timeMachineGB, autocomplete: "off", optional: true, suffix: "GB", row: "limit", hint: "The most that the backups may use, in whole GB as macOS shows them. About twice the data on the Mac is a good start. The Mac deletes its oldest backups to stay below it.", error: it.errors?.timeMachineGB }) %>

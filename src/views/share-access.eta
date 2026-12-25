@@ -17,6 +17,9 @@ const action = `/shares/${it.share.name}/access`;
 <% if (it.share.readOnly) { %>
 <div class="text"><p><span class="tag">Read-only</span> The share is read-only, so nobody can write to it now.</p></div>
 <% } %>
+<% if (it.isTimeMachine && !it.access.some((entry) => entry.level === "rw")) { %>
+<p class="text">A Mac needs read/write access to back up.</p>
+<% } %>
 <div class="scroll"><table class="stack">
 <thead><tr><th scope="col">User</th><th scope="col">Access</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
 <tbody>

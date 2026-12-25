@@ -4,9 +4,6 @@
 <span class="label" id="options-label">Options</span>
 <div>
 <%~ include("./checkbox", { name: "hidden", label: "Hidden", checked: it.hidden, hint: "Clients do not see the share in the list, but can still connect to it by name.", error: undefined }) %>
-<% /* A Time Machine share is never read-only. The box is only there to show why a change was refused. */ %>
-<% if (!it.isTimeMachine || it.errors?.readOnly) { %>
 <%~ include("./checkbox", { name: "readOnly", label: "Read-only", checked: it.readOnly, hint: "Nobody can write, also those with read/write access.", error: it.errors?.readOnly }) %>
-<% } %>
 </div>
 </div>

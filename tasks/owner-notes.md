@@ -388,8 +388,8 @@ Open items for the owner:
 | 12.9 | superseded, not run | | |
 | 13.1 | done | 5b1a496 | 1 |
 | 13.2 | done | b76c997 | 1 |
-| 13.3 | in progress | | |
-| 13.4 | pending | | |
+| 13.3 | done | ac52cb4 | 1 |
+| 13.4 | in progress | | |
 | 13.5 | pending | | |
 | 13.6 | pending | | |
 | 13.7 | pending | | |
@@ -1107,4 +1107,10 @@ Open items for the owner:
 - [note] Until 13.4, the web UI still says that Time Machine "cannot be changed later" and is for backups "and nothing else" (src/views/share-new.eta). The command line can already do both, and VISION.md says what the web UI cannot do yet.
 - [assumption] The usage of `share add` is `[--read-only] [--time-machine <GB>|no-limit|off]`, not one pair of alternatives, because `off` goes with `--read-only`.
 [open low] F1: the test "addShare without a limit adds no field for it" now creates a share with Time Machine on, so its name no longer fits, and another test covers the same (test/unit/samba/shares.test.ts)
+[note] Recorded, awaiting commit.
+
+## Task 13.4
+
+- [ambiguity] "A Mac needs read/write access to back up." is shown when nobody in the list has read/write. A disabled user with read/write counts as having it, and is already tagged "Disabled" in the list.
+[open low] F1: the sentence that a Mac needs read/write access is left out when the only user with read/write is disabled (src/views/share-access.eta)
 [note] Recorded, awaiting commit.

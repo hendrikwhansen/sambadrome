@@ -13,13 +13,7 @@ layout("./layout", { title: "New share", narrow: true, back: { url: "/shares", t
 <% if (several) { %><%~ include("./storage-choice", it) %><% } %>
 <%~ include("./field", { name: "path", label: "Folder", type: "text", value: it.path, autocomplete: "off", optional: true, prefix: several ? undefined : `${it.storages[0].folder}/`, placeholder: "the name of the share", hint: (several ? "In the storage that you choose, such as data or media/films." : "Such as data or media/films.") + " Left empty, it gets the name of the share. An existing folder is used as it is. It cannot be changed later.", error: it.errors?.path }) %>
 <%~ include("./share-fields", it) %>
-<div class="row" role="group" aria-labelledby="backup-label">
-<span class="label" id="backup-label">Backup</span>
-<div>
-<%~ include("./checkbox", { name: "timeMachine", label: "Time Machine", checked: it.timeMachine, hint: "For backups from a Mac, and nothing else: other files do not count towards the limit. The folder cannot be used by another share. This cannot be changed later.", error: undefined }) %>
-</div>
-</div>
-<%~ include("./time-machine-limit", it) %>
+<%~ include("./share-backup", it) %>
 <footer><a href="/shares" class="btn">Cancel</a><button type="submit" class="btn primary">Create the share</button></footer>
 </form>
 <% } %>

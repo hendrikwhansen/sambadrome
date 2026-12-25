@@ -3,13 +3,16 @@
 <form method="post" action="/shares/<%= it.share.name %>/edit" class="panel">
 <%~ include("./change", it) %>
 <%~ include("./share-fields", it) %>
-<% if (it.share.timeMachineGB !== undefined || it.errors?.timeMachineGB) { %>
-<%~ include("./time-machine-limit", it) %>
+<%~ include("./share-backup", it) %>
+<% /* The stored share decides what is said, not the check mark that was sent. */ %>
+<div class="text">
+<% if (it.isTimeMachine) { %>
+<p>Turning Time Machine off closes all connections to the share at once, and a running backup is interrupted. The backups stay in the folder, but the Mac can no longer back up there. Remove the disk on the Mac too: under <b>System Settings</b> &gt; <b>General</b> &gt; <b>Time Machine</b>, Control-click the disk and remove it.</p>
+<p class="muted">A new limit disconnects nobody: clients see the new size when they reconnect. A lower limit does not free space at once. The Mac deletes its oldest backups the next time it needs room.</p>
+<% } else { %>
+<p class="muted">Turning Time Machine on disconnects nobody. It applies when clients reconnect.</p>
 <% } %>
-<% if (it.share.timeMachineGB !== undefined) { %>
-<p class="text muted">A new limit disconnects nobody: a Mac sees it when it has reconnected. A lower limit does not free space at once. The Mac deletes its oldest backups the next time it needs room.</p>
-<% } else if (!it.isTimeMachine) { %>
-<p class="text muted">When a share becomes read-only, all connections to it are closed at once. When it becomes writable again, connected clients can write after they have reconnected.</p>
-<% } %>
+<p class="muted">When a share becomes read-only, all connections to it are closed at once. When it becomes writable again, connected clients can write after they have reconnected.</p>
+</div>
 <footer><a href="/shares/<%= it.share.name %>" class="btn">Cancel</a><button type="submit" class="btn primary">Save</button></footer>
 </form>

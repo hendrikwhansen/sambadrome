@@ -296,7 +296,8 @@ describe("a new Time Machine share", () => {
   });
 
   const refused: [string, Record<string, string>, number, string][] = [
-    ["an empty limit", { timeMachineGB: "" }, 422, "timeMachineGB"],
+    ["a limit of no-limit", { timeMachineGB: "no-limit" }, 422, "timeMachineGB"],
+    ["a limit of off", { timeMachineGB: "off" }, 422, "timeMachineGB"],
     ["a limit of 0", { timeMachineGB: "0" }, 422, "timeMachineGB"],
     ["a limit with a decimal point", { timeMachineGB: "1.5" }, 422, "timeMachineGB"],
     ["Read-only", { readOnly: "on" }, 422, "readOnly"],
@@ -328,6 +329,33 @@ describe("a new Time Machine share", () => {
     });
   }
 
+  for (const [what, timeMachineGB] of [
+    ["an empty limit", ""],
+    ["a limit of only spaces", "   "],
+  ] as const) {
+    it(`has no limit with ${what}`, async () => {
+      await start(async (browser, web) => {
+        await browser.get("/shares/_new");
+        const fields = { name: "Mac", timeMachine: "on", timeMachineGB };
+        assert.equal((await browser.post("/shares", fields)).status, 303);
+        const stored = await share(web, "Mac");
+        assert.equal(stored?.timeMachine, true);
+        assert.ok(!("timeMachineGB" in (stored ?? {})));
+      });
+    });
+  }
+
+  it("says what the limit means, and nothing about backups only", async () => {
+    await start(async (browser) => {
+      const { body } = await browser.get("/shares/_new");
+      assert.match(body, /can still be used for other files/);
+      assert.match(body, /Without a limit, backups can fill the disk/);
+      assert.match(body, /With a limit here, every client sees a disk of that size/);
+      assert.doesNotMatch(body, /nothing else/);
+      assert.doesNotMatch(body, /This cannot be changed later/);
+    });
+  });
+
   it("warns when the limit is larger than the free space", async () => {
     await start(async (browser, { service }) => {
       // Without the folder there is nothing to measure, and no warning.
@@ -343,61 +371,204 @@ describe("a new Time Machine share", () => {
   });
 });
 
-describe("the limit of a Time Machine share", () => {
-  it("is on the edit page, which has no Read-only", async () => {
+/** The texts of the edit page about turning Time Machine off and on. */
+const TURN_OFF =
+  /Turning Time Machine off closes all connections[^<]*running backup is interrupted/;
+const TURN_ON = /Turning Time Machine on disconnects nobody/;
+
+const endless: Share = { ...media, name: "Mac", path: "mac", readOnly: false, timeMachine: true };
+const withEndless: Config = { ...config, shares: [data, endless] };
+
+/** The stored Time Machine fields of a share. */
+const timeMachineOf = async (web: TestWeb, name: string) => {
+  const { timeMachine, timeMachineGB } = (await share(web, name)) ?? {};
+  return { timeMachine, timeMachineGB };
+};
+
+describe("Time Machine on the edit page", () => {
+  const states = [
+    ["off", config, "Data", false, ""],
+    ["on", withEndless, "Mac", true, ""],
+    ["on with a limit", withMac, "Mac", true, "500"],
+  ] as const;
+  for (const [state, initial, name, on, limit] of states) {
+    it(`shows the fields and texts of a share with it ${state}`, async () => {
+      await start(async (browser) => {
+        const { body } = await browser.get(`/shares/${name}/edit`);
+        assert.equal(/name="timeMachine"[^>]* checked>/.test(body), on);
+        assert.ok(body.includes(`name="timeMachineGB" type="text" value="${limit}"`));
+        assert.match(body, /name="readOnly"/);
+        assert.equal(TURN_OFF.test(body), on);
+        assert.equal(TURN_ON.test(body), !on);
+        assert.equal(/A new limit disconnects nobody/.test(body), on);
+        assert.match(body, /When a share becomes read-only/);
+        assert.doesNotMatch(body, /nothing else|This cannot be changed later|undefined/);
+      }, initial);
+    });
+
+    it(`keeps a share with it ${state} as it is when the page is saved`, async () => {
+      await start(async (browser, web) => {
+        const url = `/shares/${name}/edit`;
+        const shown = formFields((await browser.get(url)).body, url);
+        assert.equal((await browser.post(url, shown)).status, 303);
+        assert.deepEqual(
+          await share(web, name),
+          initial.shares.find((s) => s.name === name),
+        );
+        assert.ok(!web.service.commands().includes("share-disconnect"));
+      }, initial);
+    });
+  }
+
+  const off = {};
+  const endlessOn = { timeMachine: "on", timeMachineGB: "" };
+  const limited = { timeMachine: "on", timeMachineGB: "250" };
+  const changes = [
+    ["off", "on", config, "Data", endlessOn, true, undefined, false],
+    ["off", "on with a limit", config, "Data", limited, undefined, 250, false],
+    ["on", "off", withEndless, "Mac", off, undefined, undefined, true],
+    ["on", "on with a limit", withEndless, "Mac", limited, undefined, 250, false],
+    ["on with a limit", "off", withMac, "Mac", off, undefined, undefined, true],
+    ["on with a limit", "on with another", withMac, "Mac", limited, undefined, 250, false],
+    ["on with a limit", "on without one", withMac, "Mac", endlessOn, true, undefined, false],
+  ] as const;
+  for (const [from, to, initial, name, fields, timeMachine, timeMachineGB, closes] of changes) {
+    it(`changes a share from ${from} to ${to}`, async () => {
+      await start(async (browser, web) => {
+        await browser.get(`/shares/${name}/edit`);
+        const changed = await browser.post(`/shares/${name}/edit`, fields);
+        assert.equal(changed.status, 303);
+        assert.deepEqual(await timeMachineOf(web, name), { timeMachine, timeMachineGB });
+        assert.equal(web.service.commands().includes("share-disconnect"), closes);
+      }, initial);
+    });
+  }
+
+  it("gives a note for a new limit", async () => {
     await start(async (browser) => {
-      const { body } = await browser.get("/shares/Mac/edit");
-      assert.match(body, /name="timeMachineGB" type="text" value="500"/);
-      assert.doesNotMatch(body, /name="readOnly"/);
-      assert.match(body, /A new limit disconnects nobody/);
-      const ordinary = (await browser.get("/shares/Data/edit")).body;
-      assert.match(ordinary, /name="readOnly"/);
-      assert.doesNotMatch(ordinary, /timeMachine/);
+      await browser.get("/shares/Mac/edit");
+      await browser.post("/shares/Mac/edit", limited);
+      const { body } = await browser.get("/shares/Mac");
+      assert.match(body, /Note: .*see the new size when they have reconnected/);
     }, withMac);
   });
 
-  it("is changed, with a note", async () => {
+  it("ignores a limit without the check mark", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/Data/edit");
+      for (const timeMachineGB of ["5", "no-limit"]) {
+        await browser.get("/shares/Data/edit");
+        const sent = await browser.post("/shares/Data/edit", { timeMachineGB });
+        assert.equal(sent.status, 303);
+        assert.deepEqual(await timeMachineOf(web, "Data"), {
+          timeMachine: undefined,
+          timeMachineGB: undefined,
+        });
+      }
+    });
+  });
+
+  it("takes a limit of only spaces as no limit", async () => {
     await start(async (browser, web) => {
       await browser.get("/shares/Mac/edit");
-      const changed = await browser.post("/shares/Mac/edit", { timeMachineGB: "250" });
+      const fields = { timeMachine: "on", timeMachineGB: "  " };
+      assert.equal((await browser.post("/shares/Mac/edit", fields)).status, 303);
+      assert.deepEqual(await timeMachineOf(web, "Mac"), {
+        timeMachine: true,
+        timeMachineGB: undefined,
+      });
+    }, withMac);
+  });
+
+  it("turns it off and makes the share read-only in one change", async () => {
+    await start(async (browser, web) => {
+      await browser.get("/shares/Mac/edit");
+      const changed = await browser.post("/shares/Mac/edit", { readOnly: "on" });
       assert.equal(changed.status, 303);
-      assert.equal((await share(web, "Mac"))?.timeMachineGB, 250);
-      const { body } = await browser.get("/shares/Mac");
-      assert.match(body, /Note: .*reconnect/);
+      const stored = await share(web, "Mac");
+      assert.equal(stored?.readOnly, true);
+      assert.equal(stored?.timeMachineGB, undefined);
     }, withMac);
   });
 
-  it("is refused when it is empty, next to the field", async () => {
-    await start(async (browser, { service, store }) => {
+  for (const timeMachineGB of ["0", "1.5", "no-limit", "off"]) {
+    it(`refuses the limit ${timeMachineGB} next to the field, and keeps what was sent`, async () => {
+      await start(async (browser, { service, store }) => {
+        await browser.get("/shares/Mac/edit");
+        const fields = { comment: "x", timeMachine: "on", timeMachineGB };
+        const page = await browser.post("/shares/Mac/edit", fields);
+        assert.equal(page.status, 422);
+        assert.ok(errorAt(page.body, "timeMachineGB"));
+        assert.ok(page.body.includes(`name="timeMachineGB" type="text" value="${timeMachineGB}"`));
+        assert.match(page.body, /name="comment" type="text" value="x"/);
+        assert.match(page.body, /name="timeMachine"[^>]* checked>/);
+        assert.match(page.body, TURN_OFF);
+        assert.deepEqual(service.calls, []);
+        assert.deepEqual(await store.load(), withMac);
+      }, withMac);
+    });
+  }
+
+  it("refuses Read-only together with it at Read-only", async () => {
+    await start(async (browser, { store }) => {
       await browser.get("/shares/Mac/edit");
-      const page = await browser.post("/shares/Mac/edit", { comment: "x", timeMachineGB: "" });
+      const fields = { readOnly: "on", timeMachine: "on", timeMachineGB: "500" };
+      const page = await browser.post("/shares/Mac/edit", fields);
       assert.equal(page.status, 422);
-      assert.ok(errorAt(page.body, "timeMachineGB"));
-      assert.match(page.body, /name="timeMachineGB" type="text" value=""/);
-      assert.match(page.body, /name="comment" type="text" value="x"/);
-      assert.deepEqual(service.calls, []);
+      assert.match(errorAt(page.body, "readOnly") ?? "", /Turn Time Machine off first/);
+      assert.match(page.body, /name="readOnly"[^>]* checked>/);
       assert.deepEqual(await store.load(), withMac);
     }, withMac);
   });
 
-  // The form does not have the field, so it is only sent by hand.
-  it("turns Time Machine on when it is sent for an ordinary share", async () => {
-    await start(async (browser, { store }) => {
-      await browser.get("/shares/Data/edit");
-      const limit = await browser.post("/shares/Data/edit", { timeMachineGB: "5" });
-      assert.equal(limit.status, 303);
-      const stored = (await store.load()).shares.find((share) => share.name === "Data");
-      assert.equal(stored?.timeMachineGB, 5);
-    }, withMac);
-  });
+  // The check mark that is sent differs from the stored share, so the text must not follow it.
+  const refusals = [
+    ["a read-only share", { ...data, readOnly: true }, 422, /is read-only/],
+    ["the folder of another share", data, 409, /share &#39;Inside&#39;/],
+  ] as const;
+  for (const [what, target, status, reason] of refusals) {
+    it(`refuses it for ${what} at the check mark`, async () => {
+      const inside: Share = { ...media, name: "Inside", path: "files/data/inside" };
+      const initial: Config = { ...config, shares: status === 409 ? [target, inside] : [target] };
+      await start(async (browser, { service, store }) => {
+        await browser.get("/shares/Data/edit");
+        const fields = { timeMachine: "on", ...(target.readOnly ? { readOnly: "on" } : {}) };
+        const page = await browser.post("/shares/Data/edit", fields);
+        assert.equal(page.status, status);
+        assert.match(errorAt(page.body, "timeMachine") ?? "", reason);
+        assert.match(page.body, /name="timeMachine"[^>]* aria-invalid="true" checked>/);
+        assert.match(page.body, TURN_ON);
+        assert.doesNotMatch(page.body, TURN_OFF);
+        assert.deepEqual(service.calls, []);
+        assert.deepEqual(await store.load(), initial);
+      }, initial);
+    });
+  }
 
-  it("does not go with Read-only", async () => {
-    await start(async (browser, { store }) => {
+  it("still says what turning it off does after a refused change without the check mark", async () => {
+    await start(async (browser) => {
       await browser.get("/shares/Mac/edit");
-      const readOnly = await browser.post("/shares/Mac/edit", { readOnly: "on" });
-      assert.equal(readOnly.status, 422);
-      assert.ok(errorAt(readOnly.body, "readOnly"));
-      assert.deepEqual(await store.load(), withMac);
+      const page = await browser.post("/shares/Mac/edit", { comment: "100 %" });
+      assert.equal(page.status, 422);
+      assert.doesNotMatch(page.body, /name="timeMachine"[^>]* checked>/);
+      assert.match(page.body, TURN_OFF);
+      assert.doesNotMatch(page.body, TURN_ON);
+    }, withMac);
+  });
+});
+
+describe("a Time Machine share on the other pages", () => {
+  it("says on its page when nobody has read/write access, for as long as it is true", async () => {
+    await start(async (browser) => {
+      const needs = /A Mac needs read\/write access to back up\./;
+      assert.match((await browser.get("/shares/Mac")).body, needs);
+      const read = await browser.post("/shares/Mac/access", { user: "alice", level: "r" });
+      assert.equal(read.status, 303);
+      const readers = (await browser.get("/shares/Mac")).body;
+      assert.match(readers, /id="read-alice" aria-pressed="true"/);
+      assert.match(readers, needs);
+      await browser.post("/shares/Mac/access", { user: "alice", level: "rw" });
+      assert.doesNotMatch((await browser.get("/shares/Mac")).body, needs);
     }, withMac);
   });
 
@@ -416,9 +587,6 @@ describe("the limit of a Time Machine share", () => {
 });
 
 describe("a Time Machine share without a limit", () => {
-  const { timeMachineGB, ...rest } = mac;
-  const withEndless: Config = { ...config, shares: [data, { ...rest, timeMachine: true }] };
-
   it("is shown as a Time Machine share on the list and on its page", async () => {
     await start(async (browser) => {
       const list = (await browser.get("/shares")).body;
@@ -428,19 +596,6 @@ describe("a Time Machine share without a limit", () => {
       assert.match(page, /<option value="rw" selected>/);
       assert.match(page, /A Mac needs read\/write access to back up\./);
       assert.doesNotMatch(list + page, /undefined/);
-    }, withEndless);
-  });
-
-  it("stays as it is when its edit page is saved", async () => {
-    await start(async (browser, web) => {
-      const { body } = await browser.get("/shares/Mac/edit");
-      assert.doesNotMatch(body, /timeMachine|readOnly|undefined/);
-      assert.doesNotMatch(body, /A new limit|becomes read-only/);
-      const saved = await browser.post("/shares/Mac/edit", { comment: "x" });
-      assert.equal(saved.status, 303);
-      const stored = await share(web, "Mac");
-      assert.equal(stored?.timeMachine, true);
-      assert.equal(stored?.timeMachineGB, undefined);
     }, withEndless);
   });
 });

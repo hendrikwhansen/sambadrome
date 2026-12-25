@@ -497,6 +497,27 @@ async function changes(visitor: Visitor, web: TestWeb): Promise<void> {
   );
   expect("a new limit", text, "Share 'Time' was changed.");
   expect("the stored limit", JSON.stringify(await lastShare(web)), '"timeMachineGB":250');
+  await visitor.open("/shares/Time");
+  await visitor.submit(
+    "/shares/Time/access",
+    { user: "alice", level: "r" },
+    { url: "/shares/Time" },
+  );
+  // Nobody can write now, which the page of a Time Machine share says.
+  await visitor.judge("share-time-machine-readers");
+  const edit = "/shares/Time/edit";
+  text = await visitor.form(edit, edit, { timeMachine: "" }, { url: "/shares/Time" });
+  expect("Time Machine off", text, "Share 'Time' was changed.");
+
+  // An ordinary share: the limit comes with the check mark.
+  await visitor.open(edit);
+  if (await visitor.visible(limit)) problems.push("the limit shows on the edit page without it");
+  await visitor.click("#timeMachine");
+  if (!(await visitor.visible(limit))) problems.push("the limit does not show on the edit page");
+  await visitor.judge("share-edit-time-machine-checked");
+  text = await visitor.submit(edit, { timeMachine: "on" }, { url: "/shares/Time" });
+  expect("Time Machine on", text, "Share 'Time' was changed.");
+  expect("no limit", JSON.stringify(await lastShare(web)), '"timeMachine":true');
 
   const password = "alice-first-pw1";
   text = await visitor.form(
@@ -550,6 +571,10 @@ async function trouble(visitor: Visitor, web: TestWeb): Promise<void> {
     await visitor.form("/shares/_new", "/shares", fields, { status: 422, url: "/shares" });
     await visitor.judge(name);
   }
+  // Films is read-only, so Time Machine is refused at its check mark.
+  const films = "/shares/Films/edit";
+  await visitor.form(films, films, { timeMachine: "on" }, { status: 422, url: films });
+  await visitor.judge("share-edit-time-machine-refused");
   const bad = { comment: "100 %" };
   await visitor.form("/shares/Data/edit", "/shares/Data/edit", bad, {
     status: 422,

@@ -19,13 +19,14 @@ import {
   filesOutcome,
   grantAccess,
   revokeAccess,
+  type TimeMachineInput,
 } from "../samba/shares.ts";
 import { freeSpaceIn, listStorages, realFolder, storageProblem } from "../samba/storages.ts";
 import { notCounted } from "../samba/time-machine.ts";
 import { getShare, getUser, type ServiceContext } from "../samba/transaction.ts";
 import { NO_STORAGE } from "../storage.ts";
 import { makeChange } from "./changes.ts";
-import { formValue, sentence, sentValue } from "./forms.ts";
+import { formValue, sentence } from "./forms.ts";
 
 interface NameParams {
   Params: { name: string };
@@ -113,6 +114,21 @@ function shareFields(request: FastifyRequest) {
   };
 }
 
+/**
+ * The fields of share-backup.eta. Without the check mark the limit cannot be seen, so what is in it
+ * is ignored. Left empty, there is no limit. "shown" is what the form shows again after an error.
+ */
+function backupFields(request: FastifyRequest) {
+  const shown = {
+    timeMachine: formValue(request, "timeMachine") !== "",
+    timeMachineGB: formValue(request, "timeMachineGB"),
+  };
+  const limitGB = shown.timeMachineGB;
+  const on = limitGB.trim() === "" ? {} : { limitGB };
+  const input: TimeMachineInput = shown.timeMachine ? on : false;
+  return { input, shown };
+}
+
 export function shareRoutes(app: FastifyInstance, service: ServiceContext): void {
   app.get("/shares", async (_request, reply) => {
     const config = await service.store.load();
@@ -142,9 +158,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     // Only there when there are several storages.
     const storage = formValue(request, "storage");
     const { comment, hidden, readOnly } = shareFields(request);
-    const timeMachine = formValue(request, "timeMachine") !== "";
-    // Without the check mark the field cannot be seen, so what is in it is ignored.
-    const timeMachineGB = formValue(request, "timeMachineGB");
+    const backup = backupFields(request);
     return makeChange(request, reply, service, {
       audit: { action: "share.add", target: name },
       run: (revision) =>
@@ -156,7 +170,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
           comment,
           browseable: !hidden,
           readOnly,
-          timeMachine: timeMachine ? { limitGB: timeMachineGB } : undefined,
+          timeMachine: backup.input,
           revision,
         }),
       done: `Share '${name}' was created.`,
@@ -172,8 +186,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
           comment,
           hidden,
           readOnly,
-          timeMachine,
-          timeMachineGB,
+          ...backup.shown,
         }),
       },
     });
@@ -224,10 +237,11 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const config = await service.store.load();
     const share = getShare(config, request.params.name);
     const { comment, browseable, readOnly, timeMachineGB } = share;
-    const fields = { comment, hidden: !browseable, readOnly, timeMachineGB };
+    const timeMachine = isTimeMachine(share);
+    const fields = { comment, hidden: !browseable, readOnly, timeMachine, timeMachineGB };
     return reply.page("share-edit", {
       share,
-      isTimeMachine: isTimeMachine(share),
+      isTimeMachine: timeMachine,
       folder: shareFolder(share),
       ...fields,
       revision: config.revision,
@@ -238,8 +252,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
     const { name } = request.params;
     const fields = shareFields(request);
     const { comment, hidden, readOnly } = fields;
-    // Only a Time Machine share with a limit has the field. Sent empty, it is an error on the field.
-    const timeMachineGB = sentValue(request, "timeMachineGB");
+    const backup = backupFields(request);
     return makeChange(request, reply, service, {
       audit: { action: "share.edit", target: name },
       run: (revision) =>
@@ -248,7 +261,7 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
           comment,
           browseable: !hidden,
           readOnly,
-          timeMachine: timeMachineGB === undefined ? undefined : { limitGB: timeMachineGB },
+          timeMachine: backup.input,
           revision,
         }),
       done: `Share '${name}' was changed.`,
@@ -258,13 +271,12 @@ export function shareRoutes(app: FastifyInstance, service: ServiceContext): void
         view: "share-edit",
         data: (config) => {
           const share = getShare(config, name);
-          const limit = timeMachineGB ?? share.timeMachineGB;
           return {
             share,
             isTimeMachine: isTimeMachine(share),
             folder: shareFolder(share),
             ...fields,
-            timeMachineGB: limit,
+            ...backup.shown,
           };
         },
       },

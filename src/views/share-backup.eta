@@ -1,0 +1,8 @@
+<% /* Time Machine and its limit, on both forms. app.css hides the limit until the box is checked. */ %>
+<div class="row" role="group" aria-labelledby="backup-label">
+<span class="label" id="backup-label">Backup</span>
+<div>
+<%~ include("./checkbox", { name: "timeMachine", label: "Time Machine", checked: it.timeMachine, hint: "A Mac can back up to the share, and the share can still be used for other files. The folder must not be used by another share.", error: it.errors?.timeMachine }) %>
+</div>
+</div>
+<%~ include("./field", { name: "timeMachineGB", label: "Size limit", type: "text", inputmode: "numeric", value: it.timeMachineGB, autocomplete: "off", optional: true, suffix: "GB", row: "limit", hint: "Optional, in whole GB as macOS shows them. Without a limit, backups can fill the disk, so set one here for a share that is only for backups, or set one on the Mac. With a limit here, every client sees a disk of that size, and only the backups count towards it. About twice the data on the Mac is a good start. The Mac deletes its oldest backups to stay below it.", error: it.errors?.timeMachineGB }) %>
