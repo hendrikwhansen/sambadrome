@@ -6,6 +6,28 @@ Scope (current run): 13.* in tasks/, in support of the epic docs/epics/13-flexib
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md), 11.* (docs/epics/11-time-machine.md) and 12.* (docs/epics/12-storage-roots.md), all done.
 Branch: main
 
+## Summary (epic 13)
+
+All seven tasks are done and pushed to `main`. CI passed on the commits of 13.1 to 13.6. Version 0.8.0 is ready, but not tagged or published.
+
+- 13.1 Accept SMB 2.0.2: done, 5b1a496
+- 13.2 Time Machine without a limit: done, b76c997
+- 13.3 Turn Time Machine on and off on the command line: done, ac52cb4
+- 13.4 Time Machine as a setting in the web UI: done, 7d5bc10
+- 13.5 Name the backups when a share is deleted: done, 9cf5065
+- 13.6 Guide and documents: done, c02b9ba
+- 13.7 Prepare release v0.8.0: done, 937f5ce
+
+Open items for the owner:
+
+- **Publish v0.8.0:** the tag goes on c02b9ba, not on the newest commit. The commands are under "Task 13.7". Afterwards, change `0.7.1` to `0.8.0` in the README.
+- **What runs as root was changed:** `smbctl` in 13.1 and 13.2. The commit messages call it out.
+- **Checks by hand:** a printer or scanner that only knows SMB 2.0.2, a Mac and Windows on the same share (epic 13), and a server with two disks (epic 12).
+- **Look at the design:** the new parts of the web UI and of `docs/design/mockups.html` from 13.2, 13.4 and 13.5 were not approved beforehand.
+- **CLAUDE.md:** the text is in `tasks/13-overview.md` under "For the owner".
+- **Open low findings:** 13.3 F1 (the name of a test), 13.4 F1 (a disabled user counts as having read/write access) and 13.6 F1 (a sentence in VISION.md about who is disconnected). 13.2 F1 and 13.5 F1 were fixed in 13.6.
+- **Assumptions:** see "Task 13.3" and "Task 13.6". There were no disagreements or rulings.
+
 ## Summary (epic 12)
 
 All tasks but the release are done and pushed to `main`, and CI passed. They are not in a released version yet: v0.8.0 waits for epic 13.
@@ -392,7 +414,7 @@ Open items for the owner:
 | 13.4 | done | 7d5bc10 | 1 |
 | 13.5 | done | 9cf5065 | 1 |
 | 13.6 | done | c02b9ba | 1 |
-| 13.7 | in progress | | |
+| 13.7 | done | 937f5ce | 1 |
 
 ## Orchestration
 
