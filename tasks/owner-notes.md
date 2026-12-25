@@ -8,7 +8,7 @@ Branch: main
 
 ## Summary (epic 13)
 
-All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner's request. CI passed on the commits of 13.1 to 13.6 and 13.8. Version 0.8.0 was published on 2026-12-25, at the owner's request.
+All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner's request. CI passed on the commits of 13.1 to 13.6 and 13.8. It failed on a new test of 13.10, and passed again with 13.11. Version 0.8.0 was published on 2026-12-25, at the owner's request.
 
 - 13.1 Accept SMB 2.0.2: done, 5b1a496
 - 13.2 Time Machine without a limit: done, b76c997
@@ -20,6 +20,7 @@ All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner
 - 13.8 Open low findings: done, f6bef4b
 - 13.9 Prepare release v0.8.0 again: done, 2f4a69f
 - 13.10 Older open low findings: done, 15568dd (after v0.8.0, so it is in the next version)
+- 13.11 A test of the refused rename that works in CI: done, fc98434
 
 Open items for the owner:
 
@@ -418,7 +419,7 @@ Open items for the owner:
 | 13.8 | done | f6bef4b | 1 |
 | 13.9 | done | 2f4a69f | 1 |
 | 13.10 | done | 15568dd | 1 |
-| 13.11 | in progress | | |
+| 13.11 | done | fc98434 | 1 |
 
 ## Orchestration
 
@@ -1227,4 +1228,5 @@ The checks by hand in epics 12 and 13 are still to do.
 
 - [note] Known: here `redirect_dir` is `N` (kernel 6.18, WSL2). With the new test's overlay and `redirect_dir=off`, `s6-rename` of the lower folder gives "Cross-device link". With `redirect_dir=on` the same test fails with "and so were its files", and so does `off` with the old `mv` line, mounted over `smbctl`. Not verified: that GitHub's runner has `redirect_dir` on. The test sets the option itself, so it does not depend on that. `smbctl` is unchanged.
 - [note] The first run of `delete-files.test.ts` after the change failed in the older `share-setaside` tests with `service "samba" is not running`. The cause was not captured. Later runs passed.
+- [note] CI passed on fc98434, also this test: https://github.com/hendrikwhansen/sambadrome/actions/runs/51844342085.
 [note] Recorded, awaiting commit.
