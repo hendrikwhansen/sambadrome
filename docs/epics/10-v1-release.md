@@ -2,7 +2,7 @@
 id: "10"
 title: v1.0 release
 milestone: v1.0
-depends_on: ["07", "08", "11", "12"]
+depends_on: ["07", "08", "11", "12", "13"]
 status: planned
 ---
 
@@ -16,7 +16,7 @@ This was epic 08 until the publishing of a version was split out, so that it can
 
 ## Before this epic
 
-Epics 08, 11 and 12 are done, and the owner has tested the published image on their own Linux server. What the test finds is fixed before v1.0, in this epic or in tasks of its own.
+Epics 08, 11, 12 and 13 are done, and the owner has tested the published image on their own Linux server. What the test finds is fixed before v1.0, in this epic or in tasks of its own.
 
 ## Scope
 
