@@ -380,12 +380,19 @@ describe("the limit of a Time Machine share", () => {
     }, withMac);
   });
 
-  it("cannot be given to an ordinary share, and Read-only not to a Time Machine share", async () => {
+  // The form does not have the field, so it is only sent by hand.
+  it("turns Time Machine on when it is sent for an ordinary share", async () => {
     await start(async (browser, { store }) => {
       await browser.get("/shares/Data/edit");
       const limit = await browser.post("/shares/Data/edit", { timeMachineGB: "5" });
-      assert.equal(limit.status, 422);
-      assert.match(errorAt(limit.body, "timeMachineGB") ?? "", /cannot become one/);
+      assert.equal(limit.status, 303);
+      const stored = (await store.load()).shares.find((share) => share.name === "Data");
+      assert.equal(stored?.timeMachineGB, 5);
+    }, withMac);
+  });
+
+  it("does not go with Read-only", async () => {
+    await start(async (browser, { store }) => {
       await browser.get("/shares/Mac/edit");
       const readOnly = await browser.post("/shares/Mac/edit", { readOnly: "on" });
       assert.equal(readOnly.status, 422);

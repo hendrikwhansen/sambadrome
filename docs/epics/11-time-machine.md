@@ -37,7 +37,7 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
 
 ## Scope
 
-- **Data model:** a share can be a Time Machine share, which always has a size limit in whole GB (1000³ bytes, as macOS shows them). The field is only written for those shares, so that a `config.json` without them still works with an older version. The limit is validated with zod.
+- **Data model:** a share can be a Time Machine share, which always has a size limit in whole GB (1000³ bytes, as macOS shows them). The field is only written for those shares, so that a `config.json` without them still works with an older version. The limit is validated with zod. Changed by [epic 13](13-flexible-shares.md): the limit is optional. Without one, `config.json` has `timeMachine: true` in place of the limit.
 - **`smb.conf`:**
   - The settings for Macs, for every share, also when there is no Time Machine share: `vfs objects = fruit streams_xattr`, `fruit:metadata = stream`, `fruit:nfs_aces = no` and `fruit:veto_appledouble = no`. The last one keeps existing `._` files visible and usable, and nothing deletes or empties them.
   - `fruit:time machine = yes` and `fruit:time machine max size`, in bytes, for the Time Machine shares.
@@ -48,10 +48,10 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
   - `smbctl apply` writes Avahi's file, from the `smb.conf` it has just checked and installed. This extends a script that runs as root and must be called out.
   - If the announcement fails, the change to the share still applies, and backups still work.
 - **Rules for a Time Machine share:**
-  - It is chosen when the share is created. An existing share cannot become one, or stop being one, but its limit can always be changed.
+  - It is chosen when the share is created. An existing share cannot become one, or stop being one, but its limit can always be changed. Changed by [epic 13](13-flexible-shares.md): Time Machine can be turned on and off for any share, when it is created and later.
   - It cannot be read-only.
   - Its folder cannot be the folder of another share, or be inside or above one. This is also checked when another share is created later, and when `config.json` is read.
-  - It is meant for backups only, because other files are not counted. The form says so.
+  - It is meant for backups only, because other files are not counted. The form says so. Changed by [epic 13](13-flexible-shares.md): the share is an ordinary share that can also be used for other files. They still do not count towards a limit.
   - A changed limit disconnects nobody. A note says that it applies when the Mac has reconnected.
   - A warning when the limit is larger than the space that is free on the disk and what the share's backups already use, because the Mac is then told that there is more room than there is.
   - A warning when a new share's folder has other files than backups, because they do not count towards the limit.
@@ -111,10 +111,10 @@ Checked by hand with a real Mac on a supported version of macOS:
 All are settled:
 
 - The settings for Macs on every share always, or only when there is a Time Machine share: settled, always. They decide how a Mac's extra file information is stored, also in ordinary shares. If they came and went with the first and last Time Machine share, a Mac could lose sight of information it had stored. Existing `._` files were tried with `smbclient` and are kept. If the check with a real Mac shows a problem, the owner decides again.
-- Is the limit required: settled, yes. Without one, a backup sooner or later fills the disk for all shares.
+- Is the limit required: settled, yes. Without one, a backup sooner or later fills the disk for all shares. Changed by [epic 13](13-flexible-shares.md): the limit is optional. Without one, every client sees the real disk.
 - The unit of the limit: settled, whole GB as macOS shows them (1000³ bytes), written to `smb.conf` in bytes. Samba's own `G` is 1024³ bytes, and the Mac would then show another number than the one that was typed.
 - How Time Machine is chosen on the form for a new share: settled, a checkbox in a row of its own, and the field for the limit appears below it.
-- Can an existing share become a Time Machine share: settled, no, only a new one. Files that are already there would not be counted.
+- Can an existing share become a Time Machine share: settled, no, only a new one. Files that are already there would not be counted. Changed by [epic 13](13-flexible-shares.md): yes, and it can stop being one. No file in the folder is changed by it.
 - Can the folder of a Time Machine share also be in another share: settled, no. Others could then change the backup, and other files would not be counted.
 - One Mac per share, or several: settled, several are allowed, but the guide uses one share and one user for each Mac.
 - Should a changed limit disconnect the Mac: settled, no, as it could interrupt a backup.

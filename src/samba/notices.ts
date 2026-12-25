@@ -29,6 +29,8 @@ export type Notice =
   | { level: "warning"; code: "files-left"; path: string; storage?: string; reason: string }
   | { level: "note"; code: "access-after-reconnect"; share: string }
   | { level: "note"; code: "limit-after-reconnect"; share: string }
+  | { level: "note"; code: "time-machine-after-reconnect"; share: string }
+  | { level: "note"; code: "time-machine-needs-writer"; share: string }
   | { level: "warning"; code: "limit-over-space"; share: string; limitGB: number; roomGB: number }
   | { level: "warning"; code: "other-files"; share: string }
   | { level: "warning"; code: "apply-warning"; text: string }
@@ -89,7 +91,15 @@ export function describeNotice(notice: Notice): NoticeText {
       };
     case "limit-after-reconnect":
       return {
-        text: `a Mac that is already connected to '${notice.share}' sees the new limit when it has reconnected`,
+        text: `clients that are already connected to '${notice.share}' see the new size when they have reconnected`,
+      };
+    case "time-machine-after-reconnect":
+      return {
+        text: `clients that are already connected to '${notice.share}' can use it for Time Machine when they have reconnected`,
+      };
+    case "time-machine-needs-writer":
+      return {
+        text: `nobody has read/write access to '${notice.share}', and a Mac needs a user with it to back up`,
       };
     case "limit-over-space":
       return {

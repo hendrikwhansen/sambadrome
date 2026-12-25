@@ -387,8 +387,8 @@ Open items for the owner:
 | 12.8 | done | e96f248 | 1 |
 | 12.9 | superseded, not run | | |
 | 13.1 | done | 5b1a496 | 1 |
-| 13.2 | in progress | | |
-| 13.3 | pending | | |
+| 13.2 | done | b76c997 | 1 |
+| 13.3 | in progress | | |
 | 13.4 | pending | | |
 | 13.5 | pending | | |
 | 13.6 | pending | | |
@@ -1100,4 +1100,11 @@ Open items for the owner:
 
 - [note] `check_candidate` in `smbctl` (runs as root) was changed: `apply` now accepts Time Machine without a limit. The commit message must call this out.
 [open low] F1: the non-goals still say that the limit is only what Samba tells "the Mac", where the other texts now say "every client" (VISION.md)
+[note] Recorded, awaiting commit.
+
+## Task 13.3
+
+- [note] Until 13.4, the web UI still says that Time Machine "cannot be changed later" and is for backups "and nothing else" (src/views/share-new.eta). The command line can already do both, and VISION.md says what the web UI cannot do yet.
+- [assumption] The usage of `share add` is `[--read-only] [--time-machine <GB>|no-limit|off]`, not one pair of alternatives, because `off` goes with `--read-only`.
+[open low] F1: the test "addShare without a limit adds no field for it" now creates a share with Time Machine on, so its name no longer fits, and another test covers the same (test/unit/samba/shares.test.ts)
 [note] Recorded, awaiting commit.

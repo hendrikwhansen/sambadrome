@@ -220,6 +220,15 @@ describe("DISCOVERY=all", () => {
       await announced([disk(0, "Mac")]);
     });
 
+    it("follows when an existing share gets Time Machine and loses it", async () => {
+      await sambadrome(stack, "share", "edit", "Plain", "--time-machine", "no-limit");
+      // In the order of the shares.
+      await announced([disk(0, "Plain"), disk(1, "Mac")]);
+
+      await sambadrome(stack, "share", "edit", "Plain", "--time-machine", "off");
+      await announced([disk(0, "Mac")]);
+    });
+
     it("leaves the file alone when only a limit changes", async () => {
       const state = async () => (await stack.samba("stat", "-c", "%i %y %z", SERVICE)).stdout;
       const before = await state();

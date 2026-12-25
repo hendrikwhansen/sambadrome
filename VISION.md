@@ -57,7 +57,7 @@ Existing Samba images such as `dockurr/samba` handle one share and one user, set
 
 | Area | Feature |
 |---|---|
-| Shares | Create, edit (comment, visible/hidden, read-only, and the limit of a Time Machine share), delete. A share can be for Time Machine, with a size limit, when it is created. Deleting can delete the share's folder and files with it, which cannot be undone. In the web UI this is on by default: a checkbox on the page that confirms the deletion, which the administrator unchecks to keep the data. On the command line `share del` keeps the data unless `--delete-files` is given: it asks no question, and existing scripts must not start to delete files. |
+| Shares | Create, edit (comment, visible/hidden, read-only and Time Machine), delete. Time Machine can be turned on and off for a share, with or without a size limit, when it is created and later (the web UI can so far only choose it, with a limit, for a new share, and change that limit). Deleting can delete the share's folder and files with it, which cannot be undone. In the web UI this is on by default: a checkbox on the page that confirms the deletion, which the administrator unchecks to keep the data. On the command line `share del` keeps the data unless `--delete-files` is given: it asks no question, and existing scripts must not start to delete files. |
 | Access | Per share: a list of users with `read` or `read/write`. |
 | Storage | The files can be on several disks or paths, the storages, set in `compose.yaml`. Each new share is in one of them, chosen when there are several. The web UI and the command line show them with their free space. |
 | Users | Create, change password, disable/enable, delete. |
@@ -150,7 +150,9 @@ flowchart LR
 | Access removed or reduced to read, user disabled or deleted, new password | That user's connections are closed at once. |
 | Share deleted or made read-only | All connections to that share are closed at once. |
 | Access raised to read/write, or a share no longer read-only | Nobody is disconnected. Connected clients get the new access when they reconnect. |
-| New limit on a Time Machine share | Nobody is disconnected. A Mac sees the new limit when it has reconnected. |
+| Time Machine turned on | Nobody is disconnected. Connected clients can use the share for Time Machine when they have reconnected. |
+| Time Machine turned off | All connections to that share are closed at once, so that a Mac does not go on with the old setting. A running backup is interrupted. |
+| Limit of a Time Machine share added, changed or removed | Nobody is disconnected. Clients see the new size when they have reconnected. |
 
 Samba keeps the old access on an open connection, so Sambadrome closes it. Clients normally reconnect by themselves.
 
@@ -196,7 +198,7 @@ When a disk is not mounted on the host as the container starts, Docker mounts an
 `sambadrome` is a command inside the image that manages users, shares and access like the web UI does: `docker exec -it sambadrome sambadrome <command>`.
 
 - `user list|add|passwd|enable|disable|del`
-- `share list|add|edit|del`: `share list` shows the storage of each share, with `(not mounted)` when it is gone and `(disk not mounted?)` when its disk is probably not mounted on the host; `share del` keeps the files, unless `--delete-files` is given (unlike the web UI, where deleting them is on by default: the command asks no question, and existing scripts must not start to delete files); `share add` takes `--path`, `--storage <name>` (required when there are several storages, so that files do not end up on the wrong disk; with one it is used), `--comment`, `--hidden`, `--read-only` and `--time-machine <GB>`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine <GB>`, the limit of a Time Machine share.
+- `share list|add|edit|del`: `share list` shows the storage of each share, with `(not mounted)` when it is gone and `(disk not mounted?)` when its disk is probably not mounted on the host; `share del` keeps the files, unless `--delete-files` is given (unlike the web UI, where deleting them is on by default: the command asks no question, and existing scripts must not start to delete files); `share add` takes `--path`, `--storage <name>` (required when there are several storages, so that files do not end up on the wrong disk; with one it is used), `--comment`, `--hidden`, `--read-only` and `--time-machine`; `share edit` changes only the comment, visible/hidden, read-only/writable and, with `--time-machine`, Time Machine. `--time-machine <GB>` is on with that limit, `--time-machine no-limit` is on without one, and `--time-machine off` is off. The share after the change is what counts, so Time Machine can be turned off and the share made read-only in one command. The help of `share edit` says that `off` interrupts a running backup.
 - `access grant|revoke`
 - `storage list`: the name, folder, free space, number of shares and state (`available`, `not mounted` or `disk not mounted?`) of each storage, also of one that is gone but that shares are in.
 - `status`: shows whether `smbd` runs, the Samba version, the connections and the open files. Exit code 1 when `smbd` does not run. It also warns when a storage is gone, its disk is probably not mounted or none is mounted, without changing the exit code.
@@ -243,7 +245,8 @@ The command line and the web UI use the same function of the service layer. Only
 - A storage that is gone, for example because its line was removed from `compose.yaml`, stops only its shares. The container starts and the other shares work. The affected ones are left out of `smb.conf` and kept in `config.json`, so they come back with the storage. The log names the storage and its shares. Such a share can be deleted, but not its files. With no storage at all, the container and the web UI start too.
 - `timeMachineGB` is only in a Time Machine share with a limit: its limit in whole GB (1000³ bytes, as macOS shows them), from 1 to 1,000,000. A Time Machine share, with either this field or `timeMachine`, is never read-only, and its folder is not the folder of another share, or inside or above one. A version of Sambadrome from before 0.7 refuses a file with this field.
 - `timeMachine` is only in a Time Machine share without a limit. It is only ever `true`, and is never there together with `timeMachineGB`. A version of Sambadrome from before 0.8 refuses a file with this field.
-- Sambadrome warns when the limit of a Time Machine share is larger than the free space and the share's backups together, when a new share's folder has other files than backups, and, on the page of the share, when Samba does not count a backup.
+- Time Machine can be turned on and off for any share, also an existing one, and a limit added, changed and removed. No file in the folder is changed by it, and the share is still an ordinary share that can be used for other files, not only for backups. It cannot be turned on for a share that is read-only, or whose folder is the folder of another share, or inside or above it.
+- Sambadrome warns when the limit of a Time Machine share is larger than the free space and the share's backups together, when the folder has other files than backups as Time Machine is turned on with a limit or a limit is added, and, on the page of the share, when Samba does not count a backup.
 - Share names and user names are unique without regard to case, because SMB treats them that way.
 - Unknown fields, users in `access` that do not exist, and a higher `version` make the file invalid. The container then stops with an error and leaves the file as it is.
 - **Passwords are never stored in `config.json`.** They exist only as hashes in Samba's `passdb.tdb`.

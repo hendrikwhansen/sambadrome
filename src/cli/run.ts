@@ -9,8 +9,8 @@ import {
   writeEntry,
 } from "../audit/record.ts";
 import type { AdminStore } from "../auth/admin-store.ts";
-import type { AccessLevel } from "../config/schema.ts";
-import { detailOf, messageOf } from "../errors.ts";
+import { type AccessLevel, typedLimitSchema } from "../config/schema.ts";
+import { detailOf, messageOf, ServiceError } from "../errors.ts";
 import type { Notice } from "../samba/notices.ts";
 import {
   addShare,
@@ -20,6 +20,7 @@ import {
   filesOutcome,
   grantAccess,
   revokeAccess,
+  type TimeMachineInput,
 } from "../samba/shares.ts";
 import { readStatus } from "../samba/status.ts";
 import {
@@ -71,6 +72,22 @@ interface Command {
 function either(options: Options, yes: keyof Options, no: keyof Options): boolean | undefined {
   if (options[yes] && options[no]) throw new UsageError(`--${yes} and --${no} exclude each other`);
   return options[yes] ? true : options[no] ? false : undefined;
+}
+
+/** The value of --time-machine: a limit in GB, no-limit or off. */
+function timeMachineOption(value: string | undefined): TimeMachineInput | undefined {
+  if (value === undefined) return undefined;
+  if (value === "off") return false;
+  if (value === "no-limit") return {};
+  // Checked here, so that the message also names the two words.
+  if (!typedLimitSchema.safeParse(value).success) {
+    throw new ServiceError(
+      "invalid",
+      "the limit must be a whole number of GB from 1 to 1000000, or no-limit or off",
+      { field: "timeMachineGB" },
+    );
+  }
+  return { limitGB: value };
 }
 
 async function change(
@@ -192,9 +209,9 @@ const COMMANDS: Record<string, Command> = {
   },
   "share add": {
     usage:
-      "<name> [--path <folder>] [--storage <name>] [--comment <text>] [--hidden] [--read-only | --time-machine <GB>]",
+      "<name> [--path <folder>] [--storage <name>] [--comment <text>] [--hidden] [--read-only] [--time-machine <GB>|no-limit|off]",
     summary:
-      "Create a share. The folder is relative to the storage and defaults to the name. --storage is required when there are several (see 'storage list'). With --time-machine it is for backups from a Mac, up to that size",
+      "Create a share. The folder is relative to the storage and defaults to the name. --storage is required when there are several (see 'storage list'). With --time-machine a Mac can also back up to the share with Time Machine. With a limit in GB, every client sees a disk of that size, and only the backups count. With no-limit, backups can fill the disk",
     arguments: 1,
     options: ["path", "storage", "comment", "hidden", "read-only", "time-machine"],
     run: (ctx, [name = ""], options) =>
@@ -207,7 +224,7 @@ const COMMANDS: Record<string, Command> = {
           comment: options.comment,
           browseable: !options.hidden,
           readOnly: options["read-only"],
-          timeMachineGB: options["time-machine"],
+          timeMachine: timeMachineOption(options["time-machine"]),
         }),
         `Share '${name}' was created. Give users access with 'sambadrome access grant'.`,
         { action: "share.add", target: name },
@@ -215,9 +232,9 @@ const COMMANDS: Record<string, Command> = {
   },
   "share edit": {
     usage:
-      "<name> [--comment <text>] [--hidden | --visible] [--read-only | --writable] [--time-machine <GB>]",
+      "<name> [--comment <text>] [--hidden | --visible] [--read-only | --writable] [--time-machine <GB>|no-limit|off]",
     summary:
-      "Change a share. Its name and folder cannot be changed. --time-machine changes the limit of a Time Machine share",
+      "Change a share. Its name and folder cannot be changed. --time-machine turns Time Machine on, with a limit in GB or with no-limit, changes the limit, or turns it off. Turning it off keeps all files, but closes all connections to the share and interrupts a running backup",
     arguments: 1,
     options: ["comment", "hidden", "visible", "read-only", "writable", "time-machine"],
     run: async (ctx, [name = ""], options) => {
@@ -225,7 +242,7 @@ const COMMANDS: Record<string, Command> = {
         comment: options.comment,
         browseable: either(options, "visible", "hidden"),
         readOnly: either(options, "read-only", "writable"),
-        timeMachineGB: options["time-machine"],
+        timeMachine: timeMachineOption(options["time-machine"]),
       };
       if (Object.values(edit).every((value) => value === undefined)) {
         throw new UsageError("nothing to change");

@@ -207,7 +207,7 @@ test("share edit --time-machine changes the limit and prints the note", () =>
       assert.equal(code, 0);
       assert.deepEqual(stdout, ["Share 'Mac' was changed."]);
       assert.deepEqual(stderr, [
-        "note: a Mac that is already connected to 'Mac' sees the new limit when it has reconnected",
+        "note: clients that are already connected to 'Mac' see the new size when they have reconnected",
       ]);
       assert.equal((await ctx.store.load()).shares[1]?.timeMachineGB, 600);
       assert.deepEqual(ctx.commands(), ["apply"]);
@@ -226,6 +226,81 @@ test("share add --time-machine with --read-only fails and creates nothing", () =
       assert.deepEqual(await ctx.store.load(), initial);
     },
   ));
+
+test("share add --time-machine takes no-limit and off", async () => {
+  for (const [value, fields] of [
+    ["no-limit", { timeMachine: true }],
+    ["off", {}],
+  ] as const) {
+    await cli(["share", "add", "Mac", "--time-machine", value], async ({ code, stderr, ctx }) => {
+      assert.equal(code, 0);
+      assert.deepEqual(stderr, []);
+      const share = (await ctx.store.load()).shares.find((other) => other.name === "Mac");
+      const { timeMachineGB, ...plain } = macShare;
+      assert.deepEqual(share, { ...plain, ...fields });
+    });
+  }
+});
+
+test("share edit --time-machine turns it on and off for an ordinary share", async () => {
+  for (const [value, fields, notes] of [
+    ["500", { timeMachineGB: 500 }, 1],
+    ["no-limit", { timeMachine: true }, 1],
+    ["off", {}, 0],
+  ] as const) {
+    await cli(["share", "edit", "Data", "--time-machine", value], async ({ code, stderr, ctx }) => {
+      assert.equal(code, 0);
+      assert.equal(stderr.length, notes);
+      if (notes > 0) assert.match(stderr[0] ?? "", /use it for Time Machine when they have/);
+      const stored = (await ctx.store.load()).shares[0];
+      assert.deepEqual(stored, { ...initial.shares[0], ...fields });
+      // Off on a share where it is off disconnects nobody.
+      assert.deepEqual(ctx.commands(), ["apply"]);
+    });
+  }
+  const on = { ...initial, shares: [...initial.shares, macShare] };
+  await cli(
+    ["share", "edit", "Mac", "--time-machine", "off"],
+    ({ code, stderr, ctx }) => {
+      assert.equal(code, 0);
+      assert.deepEqual(stderr, []);
+      assert.deepEqual(ctx.commands(), ["apply", "share-disconnect"]);
+    },
+    undefined,
+    on,
+  );
+});
+
+test("share add and edit refuse other values of --time-machine, and name the three", async () => {
+  for (const argv of [
+    ["share", "add", "Mac"],
+    ["share", "edit", "Data"],
+  ]) {
+    for (const value of ["on", "No-Limit", "1.5", "0", "1000001", ""]) {
+      await cli([...argv, `--time-machine=${value}`], async ({ code, stderr, ctx }) => {
+        assert.equal(code, 1);
+        assert.deepEqual(stderr, [
+          "error: the limit must be a whole number of GB from 1 to 1000000, or no-limit or off",
+        ]);
+        assert.deepEqual(ctx.commands(), []);
+        assert.deepEqual(await ctx.store.load(), initial);
+      });
+    }
+  }
+});
+
+test("the help of share add and edit says what --time-machine does", async () => {
+  for (const [command, says] of [
+    ["add", /every client sees a disk of that size.*backups can fill the disk/],
+    ["edit", /keeps all files, but closes all connections.*interrupts a running backup/],
+  ] as const) {
+    await cli(["share", command, "--help"], ({ code, stdout }) => {
+      assert.equal(code, 0);
+      assert.match(stdout[0] ?? "", /\[--time-machine <GB>\|no-limit\|off\]/);
+      assert.match(stdout[0] ?? "", says);
+    });
+  }
+});
 
 test("share add with a folder of another owner warns and returns 0", async () => {
   const ctx = await context(initial);

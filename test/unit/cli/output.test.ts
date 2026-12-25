@@ -141,7 +141,15 @@ test("the other notices have a text", () => {
   );
   assert.match(
     noticeText({ level: "note", code: "limit-after-reconnect", share: "Mac" }),
-    /'Mac' sees the new limit when it has reconnected/,
+    /connected to 'Mac' see the new size when they have reconnected/,
+  );
+  assert.equal(
+    noticeText({ level: "note", code: "time-machine-after-reconnect", share: "Data" }),
+    "clients that are already connected to 'Data' can use it for Time Machine when they have reconnected",
+  );
+  assert.equal(
+    noticeText({ level: "note", code: "time-machine-needs-writer", share: "Data" }),
+    "nobody has read/write access to 'Data', and a Mac needs a user with it to back up",
   );
   assert.equal(
     noticeText({

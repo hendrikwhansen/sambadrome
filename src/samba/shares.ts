@@ -36,8 +36,31 @@ const parseComment = (value: string) => parseField(commentSchema, "comment", "th
 const parseLimit = (value: string) =>
   parseField(typedLimitSchema, "timeMachineGB", "the limit", value);
 
-const readOnlyTimeMachine = () =>
-  new ServiceError("invalid", "a Time Machine share cannot be read-only", { field: "readOnly" });
+/**
+ * Time Machine as it is asked for: false is off, and an object is on, with the limit in GB as it was
+ * typed or, without one, with no limit.
+ */
+export type TimeMachineInput = false | { limitGB?: string | undefined };
+
+/** The same with the limit checked. */
+type TimeMachine = false | { limitGB: number | undefined };
+
+function parseTimeMachine(input: TimeMachineInput): TimeMachine {
+  if (input === false) return false;
+  return { limitGB: input.limitGB === undefined ? undefined : parseLimit(input.limitGB) };
+}
+
+/**
+ * Turns Time Machine on or off. With a limit, the limit alone says that it is on, so only one of the
+ * two fields is ever there. A field is deleted: one that is undefined counts as a change.
+ */
+function setTimeMachine(share: Share, timeMachine: TimeMachine): void {
+  delete share.timeMachine;
+  delete share.timeMachineGB;
+  if (timeMachine === false) return;
+  if (timeMachine.limitGB === undefined) share.timeMachine = true;
+  else share.timeMachineGB = timeMachine.limitGB;
+}
 
 /** The folder as a notice names it. The storage is only set when the share has the field. */
 const noticeFolder = ({ storage }: Share, path: string): { path: string; storage?: string } =>
@@ -53,8 +76,8 @@ export async function addShare(
     comment?: string;
     browseable?: boolean;
     readOnly?: boolean;
-    /** The limit in GB as it was typed. Given, the share is a Time Machine share. */
-    timeMachineGB?: string;
+    /** Left out, it is off. */
+    timeMachine?: TimeMachineInput;
   },
 ): Promise<Notice[]> {
   const name = parseField(shareNameSchema, "name", "the share name", input.name);
@@ -68,10 +91,11 @@ export async function addShare(
     access: [],
   };
   if (storage !== DEFAULT_STORAGE) share.storage = storage;
-  if (input.timeMachineGB !== undefined) {
-    // Only set when there is one: a field that is undefined counts as a change.
-    share.timeMachineGB = parseLimit(input.timeMachineGB);
-    if (share.readOnly) throw readOnlyTimeMachine();
+  setTimeMachine(share, parseTimeMachine(input.timeMachine ?? false));
+  if (isTimeMachine(share) && share.readOnly) {
+    throw new ServiceError("invalid", "a Time Machine share cannot be read-only", {
+      field: "readOnly",
+    });
   }
   return ctx.lock.run(async () => {
     const config = await loadForChange(ctx, input);
@@ -117,50 +141,86 @@ export async function editShare(
     comment?: string;
     browseable?: boolean;
     readOnly?: boolean;
-    /** A new limit in GB as it was typed, for a Time Machine share with or without one. */
-    timeMachineGB?: string;
+    /** Left out, it is unchanged. */
+    timeMachine?: TimeMachineInput;
   },
 ): Promise<Notice[]> {
   const comment = input.comment === undefined ? undefined : parseComment(input.comment);
-  const limit = input.timeMachineGB === undefined ? undefined : parseLimit(input.timeMachineGB);
+  const timeMachine =
+    input.timeMachine === undefined ? undefined : parseTimeMachine(input.timeMachine);
   return ctx.lock.run(async () => {
     const config = await loadForChange(ctx, input);
     const next = structuredClone(config);
     const share = getShare(next, input.name);
-    if (limit !== undefined && !isTimeMachine(share)) {
-      throw new ServiceError(
-        "invalid",
-        `'${share.name}' is not a Time Machine share, and an existing share cannot become one. Create a new share for Time Machine`,
-        { field: "timeMachineGB" },
-      );
-    }
-    if (input.readOnly === true && isTimeMachine(share)) throw readOnlyTimeMachine();
-    const wasReadOnly = share.readOnly;
-    const newLimit = limit !== undefined && limit !== share.timeMachineGB;
-    if (limit !== undefined) {
-      share.timeMachineGB = limit;
-      // With a limit, the limit alone says that Time Machine is on.
-      delete share.timeMachine;
-    }
+    const before = structuredClone(share);
     share.comment = comment ?? share.comment;
     share.browseable = input.browseable ?? share.browseable;
     share.readOnly = input.readOnly ?? share.readOnly;
-    const applied = await saveAndApply(ctx, config, next);
-    if (share.readOnly && !wasReadOnly) {
-      const failed = await disconnect("share", share.name, () =>
-        ctx.smbctl.shareDisconnect(share.name),
+    if (timeMachine !== undefined) setTimeMachine(share, timeMachine);
+
+    const wasOn = isTimeMachine(before);
+    const isOn = isTimeMachine(share);
+    const turnedOn = isOn && !wasOn;
+    const turnedOff = wasOn && !isOn;
+    const becameReadOnly = share.readOnly && !before.readOnly;
+    // What the share is after the change is what counts.
+    if (isOn && share.readOnly) {
+      if (becameReadOnly) {
+        throw new ServiceError(
+          "invalid",
+          "a Time Machine share cannot be read-only, because a Mac must be able to write. Turn Time Machine off first",
+          { field: "readOnly" },
+        );
+      }
+      throw new ServiceError(
+        "invalid",
+        `'${share.name}' is read-only, and a Mac must be able to write. Make the share writable first`,
+        { field: "timeMachine" },
       );
-      return [...applied, ...failed];
     }
-    if (wasReadOnly && !share.readOnly && share.access.some((entry) => entry.level === "rw")) {
-      return [...applied, { level: "note", code: "access-after-reconnect", share: share.name }];
+    if (turnedOn) {
+      const other = next.shares.find(
+        (candidate) => candidate !== share && shareFoldersOverlap(share, candidate),
+      );
+      if (other !== undefined) {
+        throw new ServiceError(
+          "conflict",
+          `the folder of '${share.name}' is also the folder of the share '${other.name}' (${shareFolder(other)}), or inside or above it. A Time Machine share must have its folder for itself`,
+          { field: "timeMachine" },
+        );
+      }
     }
-    // A Time Machine share is never read-only, so this does not hide one of the above.
-    if (newLimit) {
-      const note: Notice = { level: "note", code: "limit-after-reconnect", share: share.name };
-      return [...applied, note, ...(await spaceWarning(ctx, share))];
+
+    const notices = await saveAndApply(ctx, config, next);
+    const canWrite = share.access.some((entry) => entry.level === "rw");
+    const note = (
+      code:
+        | "access-after-reconnect"
+        | "time-machine-after-reconnect"
+        | "time-machine-needs-writer"
+        | "limit-after-reconnect",
+    ) => notices.push({ level: "note", code, share: share.name });
+    // Turning Time Machine on disconnects nobody. Off, a Mac must not go on with the old setting.
+    if (becameReadOnly || turnedOff) {
+      notices.push(
+        ...(await disconnect("share", share.name, () => ctx.smbctl.shareDisconnect(share.name))),
+      );
     }
-    return applied;
+    if (before.readOnly && !share.readOnly && canWrite) note("access-after-reconnect");
+    if (turnedOn) {
+      note("time-machine-after-reconnect");
+      if (!canWrite) note("time-machine-needs-writer");
+    }
+    const otherLimit = share.timeMachineGB !== before.timeMachineGB;
+    if (wasOn && isOn && otherLimit) note("limit-after-reconnect");
+    if (otherLimit && share.timeMachineGB !== undefined) {
+      notices.push(...(await spaceWarning(ctx, share)));
+      // Not for a changed limit: the files were warned about when the share got its first one.
+      if (before.timeMachineGB === undefined) {
+        notices.push(...(await otherFilesWarning(ctx, share)));
+      }
+    }
+    return notices;
   });
 }
 
