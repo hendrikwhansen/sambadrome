@@ -27,7 +27,7 @@ Open items for the owner:
 - **What runs as root was changed:** `smbctl` in 13.1, 13.2 and 13.10. The commit messages call it out.
 - **Checks by hand:** a Mac and Windows on the same share (epic 13), and a server with two disks (epic 12). The owner has checked a real scanner that only knows SMB 2.0.2 with version 0.8.0, and it works.
 - **Look at the design:** the new parts of the web UI and of `docs/design/mockups.html` from 13.2, 13.4 and 13.5 were not approved beforehand.
-- **CLAUDE.md:** the text is in `tasks/13-overview.md` under "For the owner".
+- **CLAUDE.md:** closed. Epics 11, 12 and 13 were added to "Status" after the run, when the owner asked for it in chat.
 - **Low findings:** 13.2 F1 and 13.5 F1 were fixed in 13.6, and 13.3 F1, 13.4 F1 and 13.6 F1 in 13.8. The 13 older ones were closed in 13.10.
 - **Assumptions:** see "Task 13.3", "Task 13.6" and "Task 13.8". There were no disagreements or rulings.
 
@@ -85,7 +85,7 @@ Open items for the owner:
 
 - **Open low findings of 11.10:** none. F1, F2 and F3 were closed in 13.10, after v0.8.0.
 - **Check with a real Mac:** nothing has been tried with one. The list is in the epic, and `ghcr.io/hendrikwhansen/sambadrome:0.7.1` can be used for it. A version from before 0.7 does not start as long as `config.json` has a Time Machine share.
-- **CLAUDE.md:** the text is in `tasks/11-overview.md` under "For the owner". The epic's item about the guide and the documents waits for it.
+- **CLAUDE.md:** closed together with epics 12 and 13, and the epic's item about the guide and the documents is ticked.
 - **Two changes within the same second (11.9 F1):** closed in 11.10, after v0.7.0. The fix is in v0.7.1; v0.7.0 does not have it. See "Task 11.10" for what remains when the file is removed and made again.
 - **What runs as root was changed** in 11.1, 11.2, 11.6, 11.9 and 11.10 (`smbctl`). The commit messages call it out.
 - **A local container was removed by accident (11.7):** `sambadrome` on the development machine, after a user `alice` was added to it. Its three named volumes are still there. See "Task 11.7".
@@ -1003,7 +1003,7 @@ Open items for the owner:
 
 ## Task 11.7
 
-- [note] The text for CLAUDE.md in `tasks/11-overview.md` ("For the owner") waits for the owner, and the epic's item about the guide and the documents stays open until then.
+- [note] Closed after epic 13: the text for CLAUDE.md in `tasks/11-overview.md` ("For the owner") waited for the owner, and the epic's item about the guide and the documents stayed open until then.
 - [note] Accident on the development machine: the worker's check of the guide used the container name `sambadrome`, which a local container already had. A user `alice` was added to it, and the container was then removed (`docker rm -f -v`). The named volumes `sambadrome-config`, `sambadrome-state` and `sambadrome-shares` are still there. To put it right, create the container again on them and run `sambadrome user del alice`.
 - [review 1] No findings. Build, lint, typecheck, unit tests (831 passed, 2 skipped), smoke test and integration tests (285 passed) pass. All acceptance criteria met.
 - [note] Recorded, awaiting commit.

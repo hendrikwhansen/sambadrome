@@ -90,7 +90,7 @@ Tried in containers with Alpine 3.25 (Samba 4.23.15) and `smbclient`, without a 
 - [x] `smbctl apply` still refuses every line that Sambadrome does not write itself.
 - [x] With mDNS on, the visible Time Machine shares are announced and no other shares. With it off, nothing is announced.
 - [x] A `config.json` from before this epic works unchanged, and so do the files in its shares.
-- [ ] The guide describes the setup on the Mac, the limit and its risks. VISION.md, `docs/security.md`, the README and CLAUDE.md are up to date.
+- [x] The guide describes the setup on the Mac, the limit and its risks. VISION.md, `docs/security.md`, the README and CLAUDE.md are up to date.
 - [x] Tests pass in CI.
 - [x] `ghcr.io/hendrikwhansen/sambadrome:0.7.0` is published.
 
