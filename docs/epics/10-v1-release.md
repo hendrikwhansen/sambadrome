@@ -42,8 +42,8 @@ Epics 08, 11, 12 and 13 are done, and the owner runs version 0.8.0 on their own 
   - A vulnerability that the newest release already has, and that the update does not fix, must not hold back the rest of the update. A fix for Samba does not wait for a fix in an npm package. The run still ends as failed, so that the owner hears about it.
   - When it fails, GitHub's own e-mail about a failed scheduled run is the notice. Nothing else is set up.
 - **`main` can always be released.** The daily update releases what is on `main`, so larger work is done on a branch and merged when it is finished. A new feature gets its minor version, with a tag pushed by hand, right after the merge. Otherwise it comes out with the next patch version.
-- **What the owner reviews by hand:** new major versions of npm packages, and a new version of Alpine (`3.25` to `3.26`). Alpine's number looks like a minor version, but it brings new versions of Samba and perhaps a new major version of Node.js. Dependabot opens a pull request for each, so that the owner hears about them, and `ci.yml` tests it. Once merged, it is released by the next daily update, unless the owner tags a version first.
-- **GitHub Actions** are pinned by commit, and Dependabot collects their updates in one pull request a month. Dependabot does not touch what the daily update takes care of.
+- **What the owner reviews by hand:** new major versions of npm packages, and a new version of Alpine (`3.25` to `3.26`). Alpine's number looks like a minor version, but it brings new versions of Samba and perhaps a new major version of Node.js. Dependabot opens a pull request for each, once a month, so that the owner hears about them, and `ci.yml` tests it. Once merged, it is released by the next daily update, unless the owner tags a version first.
+- **GitHub Actions** are pinned by commit, and Dependabot collects their updates in one pull request a month. It does the same for the development tools (Biome, TypeScript and the Node.js types), which are not in the image. Dependabot does not touch what the daily update takes care of.
 
 ### Documents and project files
 
@@ -82,7 +82,7 @@ Changed by the owner, or after the owner has approved them: turn on private vuln
 - [ ] A daily update where something has changed has released a new patch version by itself, with a list of what changed.
 - [ ] A daily update with a failing test releases nothing and leaves `main` as it was.
 - [ ] The newest release is scanned every day, also when no dependency has changed.
-- [ ] Dependabot opens pull requests for new major versions of npm packages, new versions of Alpine and GitHub Actions, and for nothing else.
+- [ ] Dependabot opens pull requests for new major versions of npm packages, new versions of Alpine, GitHub Actions and the development tools, and for nothing else.
 - [ ] The schedule keeps running when nobody touches the repository for 60 days.
 - [ ] Following only the README, a clean Linux machine runs Sambadrome with the published image, completes the wizard and uses a share. This is checked by hand.
 - [ ] The compose examples and the README use `ghcr.io/hendrikwhansen/sambadrome:1`.
@@ -104,6 +104,7 @@ Settled:
 - An npm package with a serious vulnerability whose fix is less than 7 days old: the daily run fails every day, and other updates are released meanwhile.
 - Same version with a new digest, or a new version, when only packages change: a new patch version. Everyone can then see what they run, and go back.
 - Renovate or Dependabot: Dependabot, for GitHub Actions and for the versions that the owner reviews.
+- The development tools: Dependabot collects them in one pull request a month. The daily update leaves them alone, so that a new check in a tool never stops a security fix.
 - Mirror to Docker Hub from v1.0, or later: later.
 - Docker Desktop as a host: not supported, only Linux.
 - Wait for the checks with a real Mac and with two disks: no, the README says that they have not been done.

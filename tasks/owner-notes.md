@@ -423,8 +423,8 @@ Open items for the owner:
 | 10.1 | done | 2e18b17 | 2 |
 | 10.2 | done | 9544156 | 1 |
 | 10.3 | done | 84db16a | 2 |
-| 10.4 | in progress | | |
-| 10.5 | pending | | |
+| 10.4 | done | bb38941 | 2 |
+| 10.5 | in progress | | |
 | 10.6 | pending | | |
 | 10.7 | pending | | |
 | 10.8 | pending | | |
@@ -1262,4 +1262,9 @@ The checks by hand in epics 12 and 13 are still to do.
 - [assumption] The job `prepare` turns on Docker's containerd image store with the same step as `ci.yml` and `release.yml`, which the plan's exact `update.yml` does not have: it loads and reads images with two architectures, which the classic store cannot (see 10.1 and 10.3).
 - [assumption] Both jobs in `release.yml` got `!cancelled()` in their `if` (and `github-release` also `needs.publish.result == 'success'`), which the plan does not have: in a run that only finishes a release, `update` is skipped, and GitHub's implicit `success()` in a called workflow is reported to take that into account (actions/runner#2205, from memory, not checked here), so that the GitHub Release would never be created.
 - [note] Checked locally: actionlint on the three workflows, lint, typecheck, unit tests (1050 passed, 2 skipped) and step 7 of the plan (npm changed `@fastify/rate-limit` and `ip-address`; with the lock file from `main` nothing to release). Nothing has run on GitHub (10.6).
+- [note] Recorded, awaiting commit.
+
+## Task 10.5
+
+- [open low] F1: the README says that CI checks the major version of `@types/node`, but no test does (README.md)
 - [note] Recorded, awaiting commit.

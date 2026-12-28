@@ -1,0 +1,43 @@
+# Once a month: what the daily update (.github/workflows/update.yml) does not take care of.
+# That updates the packages in the image itself, within their major version and Alpine version.
+# A version must be 7 days old here too, so that a hijacked package has time to be found. The daily
+# update could not update the npm packages either, as long as one of them needs a younger version.
+version: 2
+updates:
+  # A pull request for each new major version of a package in the image, and one for all the
+  # development tools.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-type: production
+        update-types: ["version-update:semver-major"]
+      - dependency-type: development
+    ignore:
+      # Its major version is that of Node.js in the image, which comes with a new Alpine version.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      development-tools:
+        dependency-type: development
+
+  # A new version of Alpine, such as 3.25 to 3.26.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]

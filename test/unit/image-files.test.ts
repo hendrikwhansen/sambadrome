@@ -46,11 +46,14 @@ test("smb.conf has the settings for Macs, and none that delete ._ files", () => 
   ]);
 });
 
-test("Dockerfile uses the pinned Alpine base and Alpine's s6-overlay", () => {
+test("Dockerfile uses one pinned Alpine version and Alpine's s6-overlay", () => {
   const froms = dockerfile.split("\n").filter((line) => line.startsWith("FROM"));
-  assert.ok(froms.length >= 1);
-  for (const from of froms) assert.match(from, /^FROM (--platform=\S+ )?alpine:3\.25( AS \w+)?$/);
-  assert.equal(froms.at(-1), "FROM alpine:3.25 AS image");
+  const versions = froms.map(
+    (from) => /^FROM (?:--platform=\S+ )?alpine:(\d+\.\d+) AS \w+$/.exec(from)?.[1],
+  );
+  assert.equal(versions.length, 2);
+  assert.ok(versions[0]);
+  assert.equal(versions[1], versions[0]);
   assert.match(dockerfile, /apk add .*\bs6-overlay\b/);
   // Fixes from Alpine for the packages of the base image. "apk add" does not upgrade them.
   assert.match(dockerfile, /^RUN apk upgrade --no-cache \\\r?\n && apk add --no-cache /m);

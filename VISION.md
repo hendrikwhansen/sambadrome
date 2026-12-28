@@ -309,7 +309,7 @@ The command line and the web UI use the same function of the service layer. Only
 | Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient`, and a check of every page in an installed Chrome or Edge (`npm run check:pages`): width on a phone, contrast and forms without JavaScript | Tests the real Samba, not a mock. |
 | Lint/format | Biome | One tool for both, fast and without plugins. |
 | CI/CD | GitHub Actions: lint, test, ShellCheck, `npm audit`, a scan of the image with Grype, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. The image scan fails on high and critical vulnerabilities that have a fix, before anything is published. A git tag gives the image that was tested for that commit its version tags. |
-| Dependencies | A daily workflow of our own for the Alpine and npm packages, and Dependabot for GitHub Actions and the versions that need a review | Updates are tested and released without anyone doing anything. See [Tags and releases](#tags-and-releases). |
+| Dependencies | A daily workflow of our own for the Alpine and npm packages, and Dependabot, once a month, for GitHub Actions, the development tools and the versions that need a review | Updates are tested and released without anyone doing anything. See [Tags and releases](#tags-and-releases). |
 
 ## Open source and distribution
 
@@ -348,7 +348,7 @@ The command line and the web UI use the same function of the service layer. Only
 - Versions before v1.0 only get the tag `X.Y.Z`, and are for testing on a real server (epic 08). The tags `X.Y`, `X` and `latest`, GitHub Releases, attestations and the daily update come with v1.0 (epic 10).
 - The image is built every day with updated dependencies: Alpine packages at once, and npm packages to minor and patch versions that are at least 7 days old. When nothing in the image has changed, nothing is released. Otherwise the image is tested like any other, and released by itself as the next patch version.
 - `main` can always be released, because the daily update releases what is on it. Larger work is done on a branch.
-- New major versions of npm packages and new versions of Alpine (`3.25` to `3.26`) come as pull requests from Dependabot, and the owner reviews them.
+- New major versions of npm packages and new versions of Alpine (`3.25` to `3.26`) come as pull requests from Dependabot, and the owner reviews them. Dependabot also collects the updates of the GitHub Actions and of the development tools, in one pull request each a month.
 - The newest release is scanned for known vulnerabilities every day, also when no dependency has changed.
 - Every build also upgrades the packages that come with the base image, because a fix is in Alpine's repository before it is in the base image.
 
@@ -372,6 +372,7 @@ The command line and the web UI use the same function of the service layer. Only
 ├── .grype.yaml                  # exceptions for the image scan in CI
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
 ├── .github/workflows/           # ci.yml, release.yml for versions, and update.yml, the daily update
+├── .github/dependabot.yml       # monthly pull requests for what update.yml leaves to the owner
 ├── release/                     # packages.ts: which packages changed between two images
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # no shares; replaced at startup

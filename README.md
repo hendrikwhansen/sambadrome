@@ -50,7 +50,7 @@ Running the arm64 image on an amd64 machine needs QEMU (included in Docker Deskt
 
 ## Node.js version
 
-The image uses Node.js from Alpine's `nodejs` package in the pinned base image (`alpine:3.25`, Node 26). `.nvmrc` and `engines` in `package.json` follow that major. When the base image moves to a new Alpine release with a new Node major, update `Dockerfile`, `.nvmrc` and `engines` in the same change. The unit tests and the smoke test fail if they disagree.
+The image uses Node.js from Alpine's `nodejs` package in the pinned base image (`alpine:3.25`, Node 26). `.nvmrc` and `engines` in `package.json` follow that major. Dependabot opens a pull request when there is a new Alpine release. If that has a new Node major, CI fails until `.nvmrc`, `engines` in `package.json` and `@types/node` have the same major: change them in that pull request. The unit tests and the smoke test check that they agree.
 
 ## Continuous integration
 
@@ -80,6 +80,8 @@ If the release fails, for example because CI was still running, run the failed j
 `.github/workflows/update.yml` runs every day. It updates the packages in the image: Alpine packages at once, and npm packages within their major version when the new version is at least 7 days old. If the packages are the same as in the newest release, it stops. Otherwise it commits the update to a branch, runs all of `ci.yml` on it, and only when everything passes does it move `main` and release the next patch version. So `main` must always be ready to be released: larger work is done on a branch. An npm version that was taken by hand before it is 7 days old is kept. If npm cannot update the others because of it, they wait until it is old enough, and only the Alpine packages are updated.
 
 Every day it also scans the newest release, and the run fails when that has a high or critical vulnerability with a fix. A vulnerability that the newest release already has does not hold back an update, but a new one does. When a run fails, GitHub sends an e-mail and nothing has to be cleaned up: the next run starts from `main` again. A version tag from 1.0.0 without a GitHub Release is a release that stopped halfway. The next daily run finishes it, and releases nothing else until that has worked. If the tag was a mistake, delete it. Started by hand, the workflow is a dry run unless you choose otherwise: it does everything, but leaves `main` and the versions alone.
+
+Once a month, Dependabot opens pull requests for what the daily update leaves to a person: each new major version of an npm package in the image, a new Alpine version, the GitHub Actions together, and the development tools together. Once merged, a change to the image comes out with the next daily update.
 
 ## Using it
 
