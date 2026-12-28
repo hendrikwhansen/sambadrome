@@ -2,8 +2,8 @@
 
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
-Scope (current run): 13.* in tasks/, in support of the epic docs/epics/13-flexible-shares.md and the vision described in VISION.md.
-Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md), 11.* (docs/epics/11-time-machine.md) and 12.* (docs/epics/12-storage-roots.md), all done.
+Scope (current run): 10.1 to 10.8 in tasks/, in support of docs/epics/10-v1-release.md and VISION.md.
+Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md), 11.* (docs/epics/11-time-machine.md), 12.* (docs/epics/12-storage-roots.md) and 13.* (docs/epics/13-flexible-shares.md), all done.
 Branch: main
 
 ## Summary (epic 13)
@@ -420,6 +420,14 @@ Open items for the owner:
 | 13.9 | done | 2f4a69f | 1 |
 | 13.10 | done | 15568dd | 1 |
 | 13.11 | done | fc98434 | 1 |
+| 10.1 | in progress | | |
+| 10.2 | pending | | |
+| 10.3 | pending | | |
+| 10.4 | pending | | |
+| 10.5 | pending | | |
+| 10.6 | pending | | |
+| 10.7 | pending | | |
+| 10.8 | pending | | |
 
 ## Orchestration
 
@@ -1229,4 +1237,10 @@ The checks by hand in epics 12 and 13 are still to do.
 - [note] Known: here `redirect_dir` is `N` (kernel 6.18, WSL2). With the new test's overlay and `redirect_dir=off`, `s6-rename` of the lower folder gives "Cross-device link". With `redirect_dir=on` the same test fails with "and so were its files", and so does `off` with the old `mv` line, mounted over `smbctl`. Not verified: that GitHub's runner has `redirect_dir` on. The test sets the option itself, so it does not depend on that. `smbctl` is unchanged.
 - [note] The first run of `delete-files.test.ts` after the change failed in the older `share-setaside` tests with `service "samba" is not running`. The cause was not captured. Later runs passed.
 - [note] CI passed on fc98434, also this test: https://github.com/hendrikwhansen/sambadrome/actions/runs/51844342085.
+[note] Recorded, awaiting commit.
+
+## Task 10.1
+
+- [note] Checked locally: actionlint 1.7.12 on both workflows, equal digests from the build and Skopeo, both smoke tests and the integration tests (384) against `sambadrome:ci`, and every pinned commit against its tag with `git ls-remote`. The workflow has not run on GitHub (10.6).
+- [assumption] The job `test` turns on Docker's containerd image store itself (merged into `/etc/docker/daemon.json`), a step that the plan's `ci.yml` does not have: `docker load` of two architectures fails in the classic store, and a runner image may go back to it (actions/runner-images#15607). Tried in `docker:29-dind`: the load fails before the step and works after it.
 [note] Recorded, awaiting commit.

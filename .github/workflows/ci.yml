@@ -1,14 +1,16 @@
 name: CI
 
-# Lints, typechecks and unit-tests the code, checks the pages in a browser, runs
-# ShellCheck on the scripts and npm audit on the production dependencies, and
-# scans the amd64 image for known vulnerabilities before anything is published.
-# Then it builds the image for linux/amd64 and linux/arm64 and smoke-tests both.
-# The integration tests run against the amd64 image only, because a full run
-# under QEMU would be slow.
-# Pushes to main in the project's own repository also publish the edge and
-# sha-<commit> tags to GHCR.
-# Releases are handled by release.yml: version tags with epic 08, latest with epic 10.
+# Lints, typechecks and unit-tests the code, checks the pages in a browser, and runs ShellCheck
+# on the scripts and npm audit on the production dependencies.
+# The image is built once, for linux/amd64 and linux/arm64. It is scanned for known
+# vulnerabilities, and both architectures are smoke-tested. The integration tests run on amd64
+# only, because a full run under QEMU would be slow.
+# On pushes to main in the project's own repository, the image that was tested is then published
+# to GHCR, with the tags edge and sha-<commit>. release.yml gives it a version.
+#
+# Code from outside (npm packages and the scanner) only runs in jobs that can read. The job
+# "publish" is the only one that can write to GHCR, and it runs none of it.
+# Actions are pinned by commit. Dependabot updates them, and the comments with their versions.
 
 on:
   push:
@@ -36,8 +38,8 @@ jobs:
     name: Lint, typecheck and unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -52,125 +54,132 @@ jobs:
         run: sh test/shellcheck.sh
       - name: Upload the screenshots of the pages
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pages
           path: test/pages/screenshots/
 
-  # A job of its own, without "packages: write": the scanner is a program from outside.
-  scan:
-    name: Scan the image for known vulnerabilities
+  # No cache: the packages are fetched again every time, so that fixes from Alpine arrive.
+  build:
+    name: Build the image
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      # The packages are always fetched again. From the cache, a fix from Alpine would never arrive.
-      # The job "image" takes this build from the cache, so what is scanned is what is published.
-      - name: Build linux/amd64
-        uses: docker/build-push-action@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build linux/amd64 and linux/arm64
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64
-          load: true
-          tags: sambadrome:scan
-          no-cache-filters: image
-          cache-from: type=gha,scope=amd64
-          cache-to: type=gha,scope=amd64,mode=max
-      # Pinned to a commit (v7.4.3). Exceptions, with a reason, are in .grype.yaml.
-      - name: Scan with Grype
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+          platforms: linux/amd64,linux/arm64
+          outputs: type=oci,dest=image.tar
+          tags: sambadrome:ci
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          provenance: false
+      - name: Hand the image over to the other jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          image: sambadrome:scan
+          name: image
+          path: image.tar
+          compression-level: 0
+          retention-days: 1
+
+  scan:
+    name: Scan the image for known vulnerabilities
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+      # Scans linux/amd64. Exceptions, with a reason, are in .grype.yaml.
+      - name: Scan with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oci-archive:image.tar
           fail-build: true
           severity-cutoff: high
           only-fixed: true
           output-format: table
 
-  image:
-    name: Build, smoke test and publish image
-    needs: [check, scan]
+  test:
+    name: Smoke tests and integration tests
+    needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v4
-      - name: Build linux/amd64
-        uses: docker/build-push-action@v7
+      # "docker load" takes an archive with two architectures only in the containerd image store.
+      # It is set here, so that the runner's default does not matter.
+      - name: Use Docker's containerd image store
+        run: |
+          config=/etc/docker/daemon.json
+          sudo mkdir -p /etc/docker
+          sudo test -s "$config" || echo '{}' | sudo tee "$config" > /dev/null
+          jq '.features["containerd-snapshotter"] = true' "$config" > "$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" "$config"
+          sudo systemctl restart docker
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          platforms: linux/amd64
-          load: true
-          tags: sambadrome:ci-amd64
-          cache-from: type=gha,scope=amd64
-          cache-to: type=gha,scope=amd64,mode=max
+          name: image
+      - name: Load the image (sambadrome:ci, both architectures)
+        run: docker load --input image.tar
       - name: Smoke test linux/amd64
-        run: sh test/smoke-test.sh sambadrome:ci-amd64 linux/amd64
+        run: sh test/smoke-test.sh sambadrome:ci linux/amd64
+      - name: Smoke test linux/arm64
+        run: sh test/smoke-test.sh sambadrome:ci linux/arm64
       - name: Integration tests (linux/amd64)
         run: npm run test:integration
         env:
-          SAMBADROME_IMAGE: sambadrome:ci-amd64
-      # Fetches the packages again, like the job scan does for amd64.
-      - name: Build linux/arm64
-        uses: docker/build-push-action@v7
+          SAMBADROME_IMAGE: sambadrome:ci
+
+  publish:
+    name: Publish the image
+    needs: [check, build, scan, test]
+    if: github.repository == 'hendrikwhansen/sambadrome' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          platforms: linux/arm64
-          load: true
-          tags: sambadrome:ci-arm64
-          no-cache-filters: image
-          cache-from: type=gha,scope=arm64
-          cache-to: type=gha,scope=arm64,mode=max
-      - name: Smoke test linux/arm64
-        run: sh test/smoke-test.sh sambadrome:ci-arm64 linux/arm64
-      - name: Check whether this commit is still the tip of main
-        id: tip
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hendrikwhansen/sambadrome'
+          name: image
+      # Another job could have replaced the file, but not the output of the job "build".
+      - name: Check that it is the image that was built
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
         run: |
-          tip="$(git ls-remote origin refs/heads/main | cut -f1)"
-          if [ "$tip" = "$GITHUB_SHA" ]; then
-            echo "latest=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "latest=false" >> "$GITHUB_OUTPUT"
-            echo "main has moved on to $tip; pushing only the sha tag."
+          found="sha256:$(skopeo inspect --raw oci-archive:image.tar | sha256sum | cut -d' ' -f1)"
+          if [ "$found" != "$DIGEST" ]; then
+            echo "::error::image.tar is $found, not the image that was built, $DIGEST."
+            exit 1
           fi
-      - name: Image metadata
-        id: meta
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hendrikwhansen/sambadrome'
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=raw,value=edge,enable=${{ steps.tip.outputs.latest == 'true' }}
-            type=sha
-          labels: |
-            org.opencontainers.image.title=Sambadrome
-            org.opencontainers.image.description=Samba with a small web UI for managing SMB shares and users
-            org.opencontainers.image.source=https://github.com/hendrikwhansen/sambadrome
-            org.opencontainers.image.licenses=MIT
       - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hendrikwhansen/sambadrome'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push edge and sha tags
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hendrikwhansen/sambadrome'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: |
-            type=gha,scope=amd64
-            type=gha,scope=arm64
+      # A plain copy: the published image has the digest of the one that was tested.
+      - name: Push the sha and edge tags
+        run: |
+          push() {
+            skopeo copy --all --preserve-digests oci-archive:image.tar "docker://$IMAGE:$1"
+            echo "Published $IMAGE:$1" >> "$GITHUB_STEP_SUMMARY"
+          }
+          push "sha-$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
+          tip="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)"
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            push edge
+          else
+            echo "main has moved on to $tip, so edge is not moved."
+          fi
