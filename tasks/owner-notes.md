@@ -421,8 +421,8 @@ Open items for the owner:
 | 13.10 | done | 15568dd | 1 |
 | 13.11 | done | fc98434 | 1 |
 | 10.1 | done | 2e18b17 | 2 |
-| 10.2 | in progress | | |
-| 10.3 | pending | | |
+| 10.2 | done | 9544156 | 1 |
+| 10.3 | in progress | | |
 | 10.4 | pending | | |
 | 10.5 | pending | | |
 | 10.6 | pending | | |
@@ -1250,4 +1250,9 @@ The checks by hand in epics 12 and 13 are still to do.
 - [note] Checked locally: actionlint, every pinned commit against its tag, and both SBOMs from a local build (SPDX 2.3, 2.6 MB, with samba-server) with Syft 1.58.0. The pinned download-syft v0.24.4 fetches Syft 1.57.2 in CI, which was not tried. Signing has not run on GitHub (10.6).
 - [note] The reviewer tried Syft 1.57.2, the version that CI fetches, on a local two-architecture archive: both SBOMs are right (SPDX 2.3, 2.6 MB, with samba-server).
 - [open low] F1: "Every published image has signed attestations" is not true for the versions 0.6.0 to 0.8.0, which have none (README.md)
+- [note] Recorded, awaiting commit.
+
+## Task 10.3
+
+- [assumption] The job `github-release` turns on Docker's containerd image store with the same step as the job `test` of `ci.yml`, which the plan's exact `release.yml` does not have: in the classic store, `docker create` of the second architecture of one digest fails (tried in `docker:29-dind` on 0.8.0), and a runner image may go back to it (actions/runner-images#15607).
 - [note] Recorded, awaiting commit.

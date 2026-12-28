@@ -73,7 +73,9 @@ git tag v1.2.3 <commit>
 git push origin v1.2.3
 ```
 
-The image that CI tested and published as `:sha-<commit>` then also gets the tag `:1.2.3`. Nothing is built again. If the commit has no such image, the workflow fails and publishes nothing. Only the last commit of a push to `main` gets one. If CI was still running, run the failed job again on GitHub when CI has passed.
+The image that CI tested and published as `:sha-<commit>` then also gets the tags `:1.2.3`, `:1.2`, `:1` and `:latest`, and the version gets a GitHub Release with the commits and the packages that changed. The last three tags never move back to an older version. A version before 1.0.0 only gets its own tag, and no GitHub Release. Nothing is built again. If the commit has no such image, the workflow fails and publishes nothing. Only the last commit of a push to `main` gets one.
+
+If the release fails, for example because CI was still running, run the failed jobs again on GitHub, or start the workflow by hand with the tag and without "dry run". Steps that are done already do no harm. With "dry run" (the default when it is started by hand) it only checks, and prints the notes.
 
 ## Using it
 

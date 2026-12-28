@@ -1,23 +1,43 @@
 name: Release
 
-# Gives the image that ci.yml has built, tested and published as sha-<commit> a version tag.
-# Nothing is built here, so what is released is what was tested. Without that image (CI has not
-# passed on the commit, or it is not on main) nothing is published.
-# The tags X.Y, X and latest, attestations and GitHub Releases come with epic 10.
+# Gives the image that ci.yml has built, tested and published as sha-<commit> its version tags,
+# and creates a GitHub Release. Nothing is built here, so what is released is what was tested.
+# Without that image (CI has not passed on the commit, or it is not on main) nothing is published.
+#
+# Everything comes from the git tag, never from the commit the run was started on, and each step
+# accepts that it has been done before. A release that stopped halfway can therefore be run again:
+# with "Re-run failed jobs", or by hand from main with the tag.
 
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing git tag, such as v1.2.3
+        type: string
+        required: true
+      dry_run:
+        description: Only check, and print the release notes
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: release
   cancel-in-progress: false
+
+# With this shell, a command that fails in the middle of a pipe stops the step.
+defaults:
+  run:
+    shell: bash
 
 env:
   IMAGE: ghcr.io/hendrikwhansen/sambadrome
+  TAG: ${{ inputs.tag || github.ref_name }}
+  DRY_RUN: ${{ inputs.dry_run == true }}
 
 jobs:
   publish:
@@ -26,54 +46,155 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.tested.outputs.digest }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Only reads from the registry.
+      - name: Find the tested image
+        id: tested
+        run: |
+          if ! printf '%s\n' "$TAG" | grep -Eqx 'v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}'; then
+            echo "::error::'$TAG' is not a version tag such as v1.2.3."
+            exit 1
+          fi
+          if ! commit="$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}")"; then
+            echo "::error::There is no git tag $TAG."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::$TAG is on $commit, which is not on main."
+            exit 1
+          fi
+          version="${TAG#v}"
+          digest_of() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>&1; }
+
+          # A version that is published is never overwritten. If it was built from this commit, an
+          # earlier run stopped halfway, and this one goes on with the same image.
+          # Only "not found" means that the version is free. Any other error stops the release.
+          if digest="$(digest_of "$IMAGE:$version")"; then
+            source="$IMAGE:$version"
+          else
+            case "$digest" in
+              *": not found") ;;
+              *) echo "::error::Could not check whether $IMAGE:$version exists: $digest"; exit 1 ;;
+            esac
+            source="$IMAGE:sha-$(printf '%s' "$commit" | cut -c1-7)"
+            if ! digest="$(digest_of "$source")"; then
+              echo "::error::$source could not be read: $digest. If CI is still running on this commit, run this job again when it has passed."
+              exit 1
+            fi
+          fi
+
+          # Both architectures, built from this commit: the tag only has the first 7 characters.
+          revisions="$(docker buildx imagetools inspect "$IMAGE@$digest" --format '{{range $platform, $image := .Image}}{{$platform}}={{index $image.Config.Labels "org.opencontainers.image.revision"}} {{end}}')"
+          if [ "$revisions" != "linux/amd64=$commit linux/arm64=$commit " ]; then
+            echo "::error::$source is not the commit of $TAG for linux/amd64 and linux/arm64: $revisions"
+            exit 1
+          fi
+
+          # The other tags only move forward, and versions before 1.0.0 do not get them.
+          tags="$version"
+          major="${version%%.*}"
+          minor="${version%.*}"
+          if [ "$major" != 0 ]; then
+            published="$(skopeo list-tags "docker://$IMAGE" | jq -r '.Tags[] | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))')"
+            newest() { printf '%s\n' "$published" "$version" | awk -v start="$1" 'index($0, start) == 1' | sort -V | tail -n 1; }
+            if [ "$(newest "$minor.")" = "$version" ]; then tags="$tags $minor"; fi
+            if [ "$(newest "$major.")" = "$version" ]; then tags="$tags $major"; fi
+            if [ "$(newest "")" = "$version" ]; then tags="$tags latest"; fi
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "$TAG is $source ($digest). Its tags: $tags. Dry run: $DRY_RUN." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Log in to GHCR
+        if: env.DRY_RUN == 'false'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Only reads from the registry.
-      - name: Find the tested image
-        id: tested
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          source="$IMAGE:sha-$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
-
-          # Only "not found" means that the version is free. Any other error stops the release.
-          if found="$(docker buildx imagetools inspect "$IMAGE:$version" 2>&1)"; then
-            echo "::error::$IMAGE:$version is already published, and a version is never overwritten."
-            exit 1
-          fi
-          case "$found" in
-            *": not found") ;;
-            *) echo "::error::Could not check whether $IMAGE:$version exists: $found"; exit 1 ;;
-          esac
-
-          if ! digest="$(docker buildx imagetools inspect "$source" --format '{{.Manifest.Digest}}')"; then
-            echo "::error::$source could not be read. If CI is still running on this commit, run this job again when it has passed."
-            exit 1
-          fi
-
-          # Both architectures, built from this commit: the tag only has the first 7 characters.
-          revisions="$(docker buildx imagetools inspect "$IMAGE@$digest" --format '{{range $platform, $image := .Image}}{{$platform}}={{index $image.Config.Labels "org.opencontainers.image.revision"}} {{end}}')"
-          if [ "$revisions" != "linux/amd64=$GITHUB_SHA linux/arm64=$GITHUB_SHA " ]; then
-            echo "::error::$source is not this commit for linux/amd64 and linux/arm64: $revisions"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - name: Give it the version tag
+      - name: Give it the tags
+        if: env.DRY_RUN == 'false'
         env:
-          VERSION: ${{ steps.tested.outputs.version }}
           DIGEST: ${{ steps.tested.outputs.digest }}
+          TAGS: ${{ steps.tested.outputs.tags }}
         run: |
-          docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"
-          published="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')"
-          if [ "$published" != "$DIGEST" ]; then
-            echo "::error::$IMAGE:$VERSION is $published, not the tested image $DIGEST."
+          for tag in $TAGS; do
+            docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE@$DIGEST"
+            published="$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')"
+            if [ "$published" != "$DIGEST" ]; then
+              echo "::error::$IMAGE:$tag is $published, not the tested image $DIGEST."
+              exit 1
+            fi
+            echo "Published $IMAGE:$tag" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  # Last, so that a version from 1.0.0 without a GitHub Release is one that is not finished.
+  # Versions before 1.0.0 have none, but a dry run prints the notes for them too.
+  # Runs no npm packages: release/packages.ts only uses Node.js and Docker.
+  github-release:
+    name: Create the GitHub Release
+    needs: publish
+    if: inputs.dry_run == true || !startsWith(inputs.tag || github.ref_name, 'v0.')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # The job reads both architectures of one digest, which only the containerd image store can
+      # hold. It is set here, so that the runner's default does not matter.
+      - name: Use Docker's containerd image store
+        run: |
+          config=/etc/docker/daemon.json
+          sudo mkdir -p /etc/docker
+          sudo test -s "$config" || echo '{}' | sudo tee "$config" > /dev/null
+          jq '.features["containerd-snapshotter"] = true' "$config" > "$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" "$config"
+          sudo systemctl restart docker
+      - name: Write the notes
+        env:
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          version="${TAG#v}"
+          published="$(skopeo list-tags "docker://$IMAGE" | jq -r '.Tags[] | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))')"
+          previous="$(printf '%s\n' "$published" "$version" | sort -uV | grep -Fx -B 1 "$version" | head -n 1)"
+          if [ "$previous" = "$version" ]; then
+            echo "::error::There is no published version before $version to compare with."
             exit 1
           fi
-          echo "Published $IMAGE:$VERSION ($DIGEST)" >> "$GITHUB_STEP_SUMMARY"
+          packages="$(node release/packages.ts changes "$IMAGE:$previous" "$IMAGE@$DIGEST")"
+          {
+            echo "## Changes since $previous"
+            echo
+            git log --no-merges --format='- %s (%h)' "v$previous..$TAG"
+            echo
+            echo "## Packages in the image"
+            echo
+            echo "${packages:-No package has another version.}"
+          } > notes.md
+          tee -a "$GITHUB_STEP_SUMMARY" < notes.md
+      - name: Create the release
+        if: env.DRY_RUN == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already has a GitHub Release."
+          else
+            gh release create "$TAG" --verify-tag --title "${TAG#v}" --notes-file notes.md
+          fi

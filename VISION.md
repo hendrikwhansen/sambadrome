@@ -343,7 +343,7 @@ The command line and the web UI use the same function of the service layer. Only
 | `edge` | The newest commit on `main`. Not for production use. |
 | `sha-<commit>` | A specific commit, for debugging. |
 
-- A release is made by pushing a git tag `vX.Y.Z` on a commit on `main`. GitHub Actions gives the image that was already tested and published for that commit (`sha-<commit>`) the tags above, instead of building it again, and creates a GitHub Release with release notes. Without that image nothing is published. A release never overwrites a version that exists.
+- A release is made by pushing a git tag `vX.Y.Z` on a commit on `main`. GitHub Actions gives the image that was already tested and published for that commit (`sha-<commit>`) the tags above, instead of building it again, and creates a GitHub Release with release notes. Without that image nothing is published. A release never overwrites a version that exists. A release that stopped halfway can be run again.
 - Images get build provenance and an SBOM as attestations, so users can verify where an image comes from.
 - Versions before v1.0 only get the tag `X.Y.Z`, and are for testing on a real server (epic 08). The tags `X.Y`, `X` and `latest`, GitHub Releases, attestations and the daily update come with v1.0 (epic 10).
 - The image is built every day with updated dependencies: Alpine packages at once, and npm packages to minor and patch versions that are at least 7 days old. When nothing in the image has changed, nothing is released. Otherwise the image is tested like any other, and released by itself as the next patch version.
@@ -372,6 +372,7 @@ The command line and the web UI use the same function of the service layer. Only
 ├── .grype.yaml                  # exceptions for the image scan in CI
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
 ├── .github/workflows/           # ci.yml, and release.yml for version tags
+├── release/                     # packages.ts: which packages changed between two images
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # no shares; replaced at startup
 │   ├── etc/avahi/services/      # smb.service; smbctl apply adds timemachine.service
