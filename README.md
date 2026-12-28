@@ -58,6 +58,14 @@ The image uses Node.js from Alpine's `nodejs` package in the pinned base image (
 
 When everything has passed on `main`, that same image is published as `ghcr.io/hendrikwhansen/sambadrome:edge` and `:sha-<commit>`. `edge` is not for production use. Only the job that publishes can write to the registry, and no npm package and no scanner runs in it. The GitHub Actions are pinned by commit.
 
+Every published image has signed attestations: where it was built, from which commit, and what is in it (an SBOM for each architecture). A version is the same image with more tags, so they apply to it too. To check an image, with the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify oci://ghcr.io/hendrikwhansen/sambadrome:edge --repo hendrikwhansen/sambadrome
+```
+
+Add `--predicate-type https://spdx.dev/Document/v2.3` to check the SBOMs instead.
+
 `.github/workflows/release.yml` publishes a version when a git tag `vX.Y.Z` is pushed. Wait until CI has passed on the commit on `main`, then tag that commit:
 
 ```sh

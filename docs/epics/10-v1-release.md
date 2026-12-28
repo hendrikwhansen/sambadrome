@@ -32,7 +32,7 @@ Epics 08, 11, 12 and 13 are done, and the owner runs version 0.8.0 on their own 
 
 - **Release workflow** (`.github/workflows/release.yml` from epic 08), extended:
   - Also move the tags `X.Y`, `X` and `latest` to the new version.
-  - Attach build provenance and an SBOM as attestations.
+  - Build provenance and an SBOM for each architecture, as attestations. `ci.yml` makes them for every image it publishes, because that is where the image is built. A version is the same image with more tags, so they apply to it too.
   - Create a GitHub Release. Its notes are made by the workflow: the commits since the last version, and the packages that changed with their old and new version. There is no `CHANGELOG.md` to keep up to date by hand.
 - **Daily update** (a scheduled workflow):
   - It updates the Alpine packages at once, within the Alpine version in the `Dockerfile` (`3.25`). That takes in new base images of that version (`3.25.1`), and also fixes that are in Alpine's repository but not yet in a base image, because the build runs `apk upgrade`. It updates npm packages to new minor and patch versions, and only to those that have been published for at least 7 days, so that a hijacked package has time to be found. That goes for the packages they depend on too.

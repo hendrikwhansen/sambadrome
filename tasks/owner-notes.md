@@ -420,8 +420,8 @@ Open items for the owner:
 | 13.9 | done | 2f4a69f | 1 |
 | 13.10 | done | 15568dd | 1 |
 | 13.11 | done | fc98434 | 1 |
-| 10.1 | in progress | | |
-| 10.2 | pending | | |
+| 10.1 | done | 2e18b17 | 2 |
+| 10.2 | in progress | | |
 | 10.3 | pending | | |
 | 10.4 | pending | | |
 | 10.5 | pending | | |
@@ -1244,3 +1244,10 @@ The checks by hand in epics 12 and 13 are still to do.
 - [note] Checked locally: actionlint 1.7.12 on both workflows, equal digests from the build and Skopeo, both smoke tests and the integration tests (384) against `sambadrome:ci`, and every pinned commit against its tag with `git ls-remote`. The workflow has not run on GitHub (10.6).
 - [assumption] The job `test` turns on Docker's containerd image store itself (merged into `/etc/docker/daemon.json`), a step that the plan's `ci.yml` does not have: `docker load` of two architectures fails in the classic store, and a runner image may go back to it (actions/runner-images#15607). Tried in `docker:29-dind`: the load fails before the step and works after it.
 [note] Recorded, awaiting commit.
+
+## Task 10.2
+
+- [note] Checked locally: actionlint, every pinned commit against its tag, and both SBOMs from a local build (SPDX 2.3, 2.6 MB, with samba-server) with Syft 1.58.0. The pinned download-syft v0.24.4 fetches Syft 1.57.2 in CI, which was not tried. Signing has not run on GitHub (10.6).
+- [note] The reviewer tried Syft 1.57.2, the version that CI fetches, on a local two-architecture archive: both SBOMs are right (SPDX 2.3, 2.6 MB, with samba-server).
+- [open low] F1: "Every published image has signed attestations" is not true for the versions 0.6.0 to 0.8.0, which have none (README.md)
+- [note] Recorded, awaiting commit.

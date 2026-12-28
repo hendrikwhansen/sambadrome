@@ -6,7 +6,8 @@ name: CI
 # vulnerabilities, and both architectures are smoke-tested. The integration tests run on amd64
 # only, because a full run under QEMU would be slow.
 # On pushes to main in the project's own repository, the image that was tested is then published
-# to GHCR, with the tags edge and sha-<commit>. release.yml gives it a version.
+# to GHCR, with the tags edge and sha-<commit>, and with signed attestations of its provenance and
+# of what is in it (SBOM). release.yml gives it a version.
 #
 # Code from outside (npm packages and the scanner) only runs in jobs that can read. The job
 # "publish" is the only one that can write to GHCR, and it runs none of it.
@@ -105,6 +106,21 @@ jobs:
           severity-cutoff: high
           only-fixed: true
           output-format: table
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+      - name: List what is in the image, for each architecture (SBOM)
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          for arch in amd64 arm64; do
+            "$SYFT" scan oci-archive:image.tar --platform "linux/$arch" --source-name "$IMAGE" -o "spdx-json=sbom-$arch.json"
+          done
+      - name: Hand the lists over to the job "publish"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom-*.json
+          retention-days: 1
 
   test:
     name: Smoke tests and integration tests
@@ -148,11 +164,17 @@ jobs:
     if: github.repository == 'hendrikwhansen/sambadrome' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: image
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
       # Another job could have replaced the file, but not the output of the job "build".
       - name: Check that it is the image that was built
         env:
@@ -163,6 +185,25 @@ jobs:
             echo "::error::image.tar is $found, not the image that was built, $DIGEST."
             exit 1
           fi
+      # Signed before the image is pushed, so that every published image has its attestations. They
+      # are for the digest, so they also apply to the versions that release.yml makes from it.
+      - name: Sign where the image comes from (provenance)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ needs.build.outputs.digest }}
+      - name: Sign the SBOM for linux/amd64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ needs.build.outputs.digest }}
+          sbom-path: sbom-amd64.json
+      - name: Sign the SBOM for linux/arm64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ needs.build.outputs.digest }}
+          sbom-path: sbom-arm64.json
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
