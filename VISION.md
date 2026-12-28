@@ -371,7 +371,7 @@ The command line and the web UI use the same function of the service layer. Only
 ├── .gitattributes, .gitignore
 ├── .grype.yaml                  # exceptions for the image scan in CI
 ├── .nvmrc, package.json, tsconfig.json, biome.json   # Node version and tooling
-├── .github/workflows/           # ci.yml, and release.yml for version tags
+├── .github/workflows/           # ci.yml, release.yml for versions, and update.yml, the daily update
 ├── release/                     # packages.ts: which packages changed between two images
 ├── rootfs/                      # copied into the image
 │   ├── etc/samba/smb.conf       # no shares; replaced at startup

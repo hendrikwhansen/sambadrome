@@ -6,7 +6,7 @@ name: Release
 #
 # Everything comes from the git tag, never from the commit the run was started on, and each step
 # accepts that it has been done before. A release that stopped halfway can therefore be run again:
-# with "Re-run failed jobs", or by hand from main with the tag.
+# with "Re-run failed jobs", by hand from main with the tag, or by the next daily update.
 
 on:
   push:
@@ -21,6 +21,12 @@ on:
         description: Only check, and print the release notes
         type: boolean
         default: true
+  # From update.yml.
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -42,7 +48,9 @@ env:
 jobs:
   publish:
     name: Publish the version
-    if: github.repository == 'hendrikwhansen/sambadrome'
+    # "!cancelled()" in both jobs: without a status function, a job can be skipped because
+    # update.yml, which calls this workflow, skipped a job before it.
+    if: ${{ !cancelled() && github.repository == 'hendrikwhansen/sambadrome' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -68,6 +76,9 @@ jobs:
             echo "::error::There is no git tag $TAG."
             exit 1
           fi
+          # main as it is now. When update.yml calls this, checkout has set origin/main back to the
+          # commit from before the update, which does not have the tag.
+          git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor "$commit" origin/main; then
             echo "::error::$TAG is on $commit, which is not on main."
             exit 1
@@ -109,6 +120,8 @@ jobs:
             if [ "$(newest "$minor.")" = "$version" ]; then tags="$tags $minor"; fi
             if [ "$(newest "$major.")" = "$version" ]; then tags="$tags $major"; fi
             if [ "$(newest "")" = "$version" ]; then tags="$tags latest"; fi
+            # The daily update pushes to main itself, and that starts no CI run that moves edge.
+            if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$commit" ]; then tags="$tags edge"; fi
           fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
@@ -142,7 +155,9 @@ jobs:
   github-release:
     name: Create the GitHub Release
     needs: publish
-    if: inputs.dry_run == true || !startsWith(inputs.tag || github.ref_name, 'v0.')
+    if: >-
+      !cancelled() && needs.publish.result == 'success' &&
+      (inputs.dry_run == true || !startsWith(inputs.tag || github.ref_name, 'v0.'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -77,6 +77,10 @@ The image that CI tested and published as `:sha-<commit>` then also gets the tag
 
 If the release fails, for example because CI was still running, run the failed jobs again on GitHub, or start the workflow by hand with the tag and without "dry run". Steps that are done already do no harm. With "dry run" (the default when it is started by hand) it only checks, and prints the notes.
 
+`.github/workflows/update.yml` runs every day. It updates the packages in the image: Alpine packages at once, and npm packages within their major version when the new version is at least 7 days old. If the packages are the same as in the newest release, it stops. Otherwise it commits the update to a branch, runs all of `ci.yml` on it, and only when everything passes does it move `main` and release the next patch version. So `main` must always be ready to be released: larger work is done on a branch. An npm version that was taken by hand before it is 7 days old is kept. If npm cannot update the others because of it, they wait until it is old enough, and only the Alpine packages are updated.
+
+Every day it also scans the newest release, and the run fails when that has a high or critical vulnerability with a fix. A vulnerability that the newest release already has does not hold back an update, but a new one does. When a run fails, GitHub sends an e-mail and nothing has to be cleaned up: the next run starts from `main` again. A version tag from 1.0.0 without a GitHub Release is a release that stopped halfway. The next daily run finishes it, and releases nothing else until that has worked. If the tag was a mistake, delete it. Started by hand, the workflow is a dry run unless you choose otherwise: it does everything, but leaves `main` and the versions alone.
+
 ## Using it
 
 Copy `compose.example.yaml` to `compose.yaml` and `.env.example` to `.env`, set `LAN_IP` to the host's LAN address, and run:

@@ -422,8 +422,8 @@ Open items for the owner:
 | 13.11 | done | fc98434 | 1 |
 | 10.1 | done | 2e18b17 | 2 |
 | 10.2 | done | 9544156 | 1 |
-| 10.3 | in progress | | |
-| 10.4 | pending | | |
+| 10.3 | done | 84db16a | 2 |
+| 10.4 | in progress | | |
 | 10.5 | pending | | |
 | 10.6 | pending | | |
 | 10.7 | pending | | |
@@ -1255,4 +1255,11 @@ The checks by hand in epics 12 and 13 are still to do.
 ## Task 10.3
 
 - [assumption] The job `github-release` turns on Docker's containerd image store with the same step as the job `test` of `ci.yml`, which the plan's exact `release.yml` does not have: in the classic store, `docker create` of the second architecture of one digest fails (tried in `docker:29-dind` on 0.8.0), and a runner image may go back to it (actions/runner-images#15607).
+- [note] Recorded, awaiting commit.
+
+## Task 10.4
+
+- [assumption] The job `prepare` turns on Docker's containerd image store with the same step as `ci.yml` and `release.yml`, which the plan's exact `update.yml` does not have: it loads and reads images with two architectures, which the classic store cannot (see 10.1 and 10.3).
+- [assumption] Both jobs in `release.yml` got `!cancelled()` in their `if` (and `github-release` also `needs.publish.result == 'success'`), which the plan does not have: in a run that only finishes a release, `update` is skipped, and GitHub's implicit `success()` in a called workflow is reported to take that into account (actions/runner#2205, from memory, not checked here), so that the GitHub Release would never be created.
+- [note] Checked locally: actionlint on the three workflows, lint, typecheck, unit tests (1050 passed, 2 skipped) and step 7 of the plan (npm changed `@fastify/rate-limit` and `ip-address`; with the lock file from `main` nothing to release). Nothing has run on GitHub (10.6).
 - [note] Recorded, awaiting commit.

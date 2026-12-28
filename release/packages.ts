@@ -4,6 +4,8 @@
  *
  *   node release/packages.ts changes <old image> <new image>
  *     prints a Markdown table of the packages that differ on amd64 or arm64, or nothing.
+ *   node release/packages.ts names <package-lock.json>
+ *     prints the names of the production packages, one on each line.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -54,6 +56,11 @@ export function readNpmPackages(lock: string): Packages {
     add(packages, `${nameOf(path)} (npm)`, version);
   }
   return joined(packages);
+}
+
+/** The names of the production packages in package-lock.json, for "npm update". */
+export function productionNames(lock: string): string[] {
+  return [...new Set(productionPackages(lock).map(([path]) => nameOf(path)))].sort();
 }
 
 /** The packages that were added, removed or have another version, by name. */
@@ -121,12 +128,24 @@ function changes(before: string, after: string): string {
   );
 }
 
+function run([command, first, second]: string[]): string | undefined {
+  if (command === "names" && first !== undefined) {
+    return productionNames(readFileSync(first, "utf8"))
+      .map((name) => `${name}\n`)
+      .join("");
+  }
+  if (command === "changes" && first !== undefined && second !== undefined) {
+    return changes(first, second);
+  }
+  return undefined;
+}
+
 if (import.meta.main) {
-  const [command, before, after] = process.argv.slice(2);
-  if (command !== "changes" || before === undefined || after === undefined) {
-    console.error("Usage: node release/packages.ts changes <old image> <new image>");
+  const output = run(process.argv.slice(2));
+  if (output === undefined) {
+    console.error("Usage: see the top of release/packages.ts");
     process.exitCode = 2;
   } else {
-    process.stdout.write(changes(before, after));
+    process.stdout.write(output);
   }
 }

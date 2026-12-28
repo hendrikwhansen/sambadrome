@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   changesBetween,
   changesTable,
+  productionNames,
   readAlpinePackages,
   readNpmPackages,
 } from "../../../release/packages.ts";
@@ -68,4 +69,16 @@ test("the table says when a change is on one architecture only", () => {
     "| Package | Before | Now |\n|---|---|---|\n| a | 1 | 2 |\n| b, only arm64 | 1 | 2 |\n",
   );
   assert.equal(changesTable({ amd64: [], arm64: [] }), "");
+});
+
+test("the names of the production packages, each once", () => {
+  const names = productionNames(
+    lock({
+      "node_modules/zod": { version: "4.6.7" },
+      "node_modules/@fastify/error": { version: "5.0.0" },
+      "node_modules/fastify/node_modules/@fastify/error": { version: "4.1.0" },
+      "node_modules/typescript": { version: "7.1.2", dev: true },
+    }),
+  );
+  assert.deepEqual(names, ["@fastify/error", "zod"]);
 });

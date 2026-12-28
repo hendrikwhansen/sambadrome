@@ -1,0 +1,250 @@
+name: Daily update
+
+# Updates the packages in the image, and releases a new patch version when any of them changed.
+#
+# - prepare: updates package-lock.json, builds the image and compares its packages with those of
+#   the newest release. If they are the same, nothing more is done.
+# - update: commits the update to a branch of its own and lets ci.yml test it there. Only when
+#   everything passes do main and the new version tag move, together or not at all.
+# - release: calls release.yml with the new tag.
+# - scan: scans the newest release, every day and whatever happened above.
+#
+# A failure makes the whole run fail, and GitHub then sends an e-mail. Nothing has to be cleaned
+# up: the next run starts from main again, and first finishes a release that stopped halfway.
+#
+# A dry run does the same, also the tests, but does not touch main, tags or versions. A run is a
+# dry run when it is asked for, when it is not on main, and as long as 1.0.0 is not released.
+
+on:
+  schedule:
+    # Not at the start of an hour, when GitHub is busy and may drop scheduled runs.
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Try it without changing main or releasing anything
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+# With this shell, a command that fails in the middle of a pipe stops the step.
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/hendrikwhansen/sambadrome
+
+jobs:
+  # Can only read. npm downloads packages here, but none of their code runs.
+  prepare:
+    name: Update and compare
+    if: github.repository == 'hendrikwhansen/sambadrome'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      dry_run: ${{ steps.plan.outputs.dry_run }}
+      unfinished: ${{ steps.plan.outputs.unfinished }}
+      tag: ${{ steps.plan.outputs.tag }}
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      # The branch by its name: a run that is run again must start from where main is now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Find out what to do
+        id: plan
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true || github.ref != 'refs/heads/main' }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          newest="$(git tag --list | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)"
+          case "$newest" in v0.*) DRY_RUN=true ;; esac
+          unfinished=false
+          tag="${newest%.*}.$((${newest##*.} + 1))"
+          # release.yml creates the GitHub Release as the last thing.
+          if [ "$DRY_RUN" = false ] && ! gh release view "$newest" > /dev/null 2>&1; then
+            unfinished=true
+            tag="$newest"
+          fi
+          {
+            echo "base=$(git rev-parse HEAD)"
+            echo "dry_run=$DRY_RUN"
+            echo "unfinished=$unfinished"
+            echo "tag=$tag"
+            echo "newest=$IMAGE:${newest#v}"
+          } | tee -a "$GITHUB_OUTPUT"
+          if [ "$unfinished" = true ]; then
+            echo "$newest is not finished. This run only finishes it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # Only the production packages, by name, within their major version, and only versions that
+      # have been published for 7 days. That goes for the packages they depend on too.
+      - name: Update the npm packages
+        if: steps.plan.outputs.unfinished == 'false'
+        run: |
+          cp package-lock.json "$RUNNER_TEMP/before.json"
+          node release/packages.ts names package-lock.json > "$RUNNER_TEMP/names.txt"
+          if ! xargs npm update --package-lock-only --ignore-scripts --min-release-age=7 \
+            < "$RUNNER_TEMP/names.txt" 2>&1 | tee "$RUNNER_TEMP/npm.txt"; then
+            # ETARGET: a package needs a version that is younger than 7 days, because someone took
+            # it by hand. npm then updates nothing. The Alpine packages must not wait for that.
+            if ! grep -q "code ETARGET" "$RUNNER_TEMP/npm.txt"; then exit 1; fi
+            cp "$RUNNER_TEMP/before.json" package-lock.json
+            echo "The npm packages are not updated today, because one of them needs a version that is less than 7 days old: $(grep "notarget No" "$RUNNER_TEMP/npm.txt")" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      # The job loads and reads images with two architectures, which only the containerd image
+      # store can hold. It is set here, so that the runner's default does not matter.
+      - name: Use Docker's containerd image store
+        if: steps.plan.outputs.unfinished == 'false'
+        run: |
+          config=/etc/docker/daemon.json
+          sudo mkdir -p /etc/docker
+          sudo test -s "$config" || echo '{}' | sudo tee "$config" > /dev/null
+          jq '.features["containerd-snapshotter"] = true' "$config" > "$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" "$config"
+          sudo systemctl restart docker
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: steps.plan.outputs.unfinished == 'false'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.plan.outputs.unfinished == 'false'
+      # The Alpine packages are fetched again in every build.
+      - name: Build the image to compare
+        if: steps.plan.outputs.unfinished == 'false'
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 --no-cache --provenance=false \
+            --tag sambadrome:update --output type=oci,dest="$RUNNER_TEMP/image.tar" .
+          docker load --input "$RUNNER_TEMP/image.tar"
+      - name: Compare the packages with the newest release
+        id: compare
+        if: steps.plan.outputs.unfinished == 'false'
+        env:
+          NEWEST: ${{ steps.plan.outputs.newest }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          mkdir "$RUNNER_TEMP/update"
+          node release/packages.ts changes "$NEWEST" sambadrome:update > "$RUNNER_TEMP/changes.md"
+          if [ ! -s "$RUNNER_TEMP/changes.md" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The packages are the same as in $NEWEST. Nothing to release." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          cp package-lock.json "$RUNNER_TEMP/update/"
+          { echo "Update the packages in the image (${TAG#v})"; echo; cat "$RUNNER_TEMP/changes.md"; } > "$RUNNER_TEMP/update/message.md"
+          cat "$RUNNER_TEMP/update/message.md" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Hand the update over
+        if: steps.compare.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update
+          path: ${{ runner.temp }}/update/
+          retention-days: 1
+
+  # The only job here that can write to the repository. It runs git and gh, and nothing else.
+  update:
+    name: Test and commit
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: write
+    env:
+      BRANCH: daily-update-${{ github.run_id }}-${{ github.run_attempt }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.base }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update
+          path: ${{ runner.temp }}/update
+      # The commit is empty when only Alpine packages changed. It also keeps the schedule running:
+      # GitHub turns it off after 60 days without activity in the repository.
+      - name: Commit the update to a branch of its own
+        run: |
+          cp "$RUNNER_TEMP/update/package-lock.json" package-lock.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit --quiet --allow-empty --file "$RUNNER_TEMP/update/message.md"
+          git push origin "HEAD:refs/heads/$BRANCH"
+      # A push with this token starts no workflow, so ci.yml is started here. What it finds must
+      # fail this run, because GitHub only sends an e-mail about that one.
+      - name: Test it with ci.yml
+        run: |
+          run="$(gh api --method POST "repos/$GH_REPO/actions/workflows/ci.yml/dispatches" \
+            -f ref="$BRANCH" -F return_run_details=true --jq .workflow_run_id)"
+          url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run"
+          echo "Tests: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          until [ "$(gh run view "$run" --json status --jq .status)" = completed ]; do sleep 30; done
+          conclusion="$(gh run view "$run" --json conclusion --jq .conclusion)"
+          if [ "$conclusion" != success ]; then
+            echo "::error::The tests ended with '$conclusion', so nothing is released: $url"
+            exit 1
+          fi
+      # Both or none. If main has moved since this run started, the push is refused, and the next
+      # run starts from the new main.
+      - name: Move main and make the version tag
+        if: needs.prepare.outputs.dry_run == 'false'
+        run: git push --atomic origin HEAD:refs/heads/main "HEAD:refs/tags/$TAG"
+      - name: Delete the branch
+        if: always()
+        run: |
+          if [ -n "$(git ls-remote origin "refs/heads/$BRANCH")" ]; then
+            git push origin --delete "$BRANCH"
+          fi
+
+  release:
+    name: Release
+    needs: [prepare, update]
+    if: >-
+      !cancelled() && needs.prepare.outputs.dry_run == 'false' &&
+      (needs.prepare.outputs.unfinished == 'true' || needs.update.result == 'success')
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+
+  # After the release, so that a fix that was just released counts.
+  scan:
+    name: Scan the newest release
+    needs: [prepare, update, release]
+    if: ${{ !cancelled() && github.repository == 'hendrikwhansen/sambadrome' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the newest release
+        id: newest
+        run: |
+          version="$(skopeo list-tags "docker://$IMAGE" | jq -r '.Tags[] | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' | sort -V | tail -n 1)"
+          echo "image=$IMAGE:$version" | tee -a "$GITHUB_OUTPUT"
+      # Fails when a fix exists that the update did not bring. Exceptions are in .grype.yaml.
+      - name: Scan with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: registry:${{ steps.newest.outputs.image }}
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table

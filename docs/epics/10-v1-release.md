@@ -35,10 +35,10 @@ Epics 08, 11, 12 and 13 are done, and the owner runs version 0.8.0 on their own 
   - Build provenance and an SBOM for each architecture, as attestations. `ci.yml` makes them for every image it publishes, because that is where the image is built. A version is the same image with more tags, so they apply to it too.
   - Create a GitHub Release. Its notes are made by the workflow: the commits since the last version, and the packages that changed with their old and new version. There is no `CHANGELOG.md` to keep up to date by hand.
 - **Daily update** (a scheduled workflow):
-  - It updates the Alpine packages at once, within the Alpine version in the `Dockerfile` (`3.25`). That takes in new base images of that version (`3.25.1`), and also fixes that are in Alpine's repository but not yet in a base image, because the build runs `apk upgrade`. It updates npm packages to new minor and patch versions, and only to those that have been published for at least 7 days, so that a hijacked package has time to be found. That goes for the packages they depend on too.
-  - It compares the result with the newest release: the packages in the image, for both architectures, and the production packages in `package-lock.json`. When they are the same, it stops, and nothing is released. A new version of a development tool or a GitHub Action is not a reason for a release.
+  - It updates the Alpine packages at once, within the Alpine version in the `Dockerfile` (`3.25`). That takes in new base images of that version (`3.25.1`), and also fixes that are in Alpine's repository but not yet in a base image, because the build runs `apk upgrade`. It updates npm packages to new minor and patch versions, and only to those that have been published for at least 7 days, so that a hijacked package has time to be found. That goes for the packages they depend on too. Only packages that are in the image are updated, not the development tools.
+  - It compares the result with the newest release: the Alpine and npm packages in the image, for both architectures, read from the published image. There is no list of them in the repository. When they are the same, it stops, and nothing is released. A new version of a development tool or a GitHub Action is not a reason for a release.
   - When something has changed, the image goes through everything in `ci.yml`: checks, scan, smoke tests on both architectures and integration tests. Only when all of it passes is it released, as the next patch version (`1.0.1`). A version that is published is never overwritten.
-  - Every day, also when no dependency has changed, it scans the newest release with Grype, so that new vulnerabilities are found when nobody pushes code (decided in epic 07). When the update has the fix, the fix is released like any other update. When a fix exists that the update does not bring, the run fails, so that the owner can look at it. Like in `ci.yml`, vulnerabilities that nobody has a fix for do not count.
+  - Every day, also when no dependency has changed, it scans the newest release with Grype, so that new vulnerabilities are found when nobody pushes code (decided in epic 07). When the update has the fix, the fix is released like any other update. When a fix exists that the update does not bring, the run fails, so that the owner can look at it. That goes for a fix of an npm package that is less than 7 days old too: the run fails every day until it is old enough, or until the owner updates the package by hand. Like in `ci.yml`, vulnerabilities that nobody has a fix for do not count.
   - A vulnerability that the newest release already has, and that the update does not fix, must not hold back the rest of the update. A fix for Samba does not wait for a fix in an npm package. The run still ends as failed, so that the owner hears about it.
   - When it fails, GitHub's own e-mail about a failed scheduled run is the notice. Nothing else is set up.
 - **`main` can always be released.** The daily update releases what is on `main`, so larger work is done on a branch and merged when it is finished. A new feature gets its minor version, with a tag pushed by hand, right after the merge. Otherwise it comes out with the next patch version.
@@ -91,17 +91,17 @@ Changed by the owner, or after the owner has approved them: turn on private vuln
 
 ## Known limits to plan for
 
-- GitHub turns off scheduled workflows in a public repository after 60 days without activity in it. The daily update must keep itself alive, for example because each release adds a commit to `main`.
+- GitHub turns off scheduled workflows in a public repository after 60 days without activity in it. Each daily release therefore adds a commit to `main`, which is empty when only Alpine packages changed.
 - A push or a tag made with the workflow's own `GITHUB_TOKEN` does not start other workflows. `workflow_dispatch` does. So the daily update must start `ci.yml` and `release.yml` itself, or call them.
 - The image is only tested by what CI covers. The integration tests run on `amd64`, and `arm64` only gets the smoke test, also for versions that are released without anyone looking.
 
 ## Questions to settle when planning
 
-- Where is it recorded which packages a release has, so that the next run can compare? (Recommendation: a file with the packages of both architectures, committed to `main` with each update. It also gives the history, and the activity that keeps the schedule running.)
-- What did the owner's use of version 0.8.0 find, and must any of it be fixed before v1.0?
-
 Settled:
 
+- Where it is recorded which packages a release has: in the released image. The daily update reads them from there, and the history is in the GitHub Releases and in the commits of the daily update.
+- What the owner's use of version 0.8.0 found: nothing that must be fixed before v1.0.
+- An npm package with a serious vulnerability whose fix is less than 7 days old: the daily run fails every day, and other updates are released meanwhile.
 - Same version with a new digest, or a new version, when only packages change: a new patch version. Everyone can then see what they run, and go back.
 - Renovate or Dependabot: Dependabot, for GitHub Actions and for the versions that the owner reviews.
 - Mirror to Docker Hub from v1.0, or later: later.

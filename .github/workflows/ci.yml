@@ -7,7 +7,8 @@ name: CI
 # only, because a full run under QEMU would be slow.
 # On pushes to main in the project's own repository, the image that was tested is then published
 # to GHCR, with the tags edge and sha-<commit>, and with signed attestations of its provenance and
-# of what is in it (SBOM). release.yml gives it a version.
+# of what is in it (SBOM). When the daily update (update.yml) starts this workflow on its branch,
+# the image gets the tag sha-<commit> only. release.yml gives it a version.
 #
 # Code from outside (npm packages and the scanner) only runs in jobs that can read. The job
 # "publish" is the only one that can write to GHCR, and it runs none of it.
@@ -17,6 +18,8 @@ on:
   push:
     branches: ["**"]
   pull_request:
+  # update.yml starts it on its own branch.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,6 +36,9 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/hendrikwhansen/sambadrome
+  # The daily update (update.yml) must not be held back by a vulnerability that the newest release
+  # already has. On its branch, only new ones count. On pushes and pull requests, all do.
+  DAILY_UPDATE: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/daily-update-') }}
 
 jobs:
   check:
@@ -49,7 +55,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run check:pages
+      # Left out of the daily update, because Grype looks at the npm packages in the image too.
       - name: Known vulnerabilities in the production dependencies
+        if: env.DAILY_UPDATE == 'false'
         run: npm audit --omit=dev --audit-level=high
       - name: ShellCheck
         run: sh test/shellcheck.sh
@@ -99,6 +107,7 @@ jobs:
           name: image
       # Scans linux/amd64. Exceptions, with a reason, are in .grype.yaml.
       - name: Scan with Grype
+        if: env.DAILY_UPDATE == 'false'
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: oci-archive:image.tar
@@ -106,6 +115,45 @@ jobs:
           severity-cutoff: high
           only-fixed: true
           output-format: table
+      - name: Find the newest release
+        id: newest
+        if: env.DAILY_UPDATE == 'true'
+        shell: bash
+        run: |
+          version="$(skopeo list-tags "docker://$IMAGE" | jq -r '.Tags[] | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' | sort -V | tail -n 1)"
+          echo "image=$IMAGE:$version" | tee -a "$GITHUB_OUTPUT"
+      - name: Scan the update with Grype
+        if: env.DAILY_UPDATE == 'true'
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oci-archive:image.tar
+          fail-build: false
+          only-fixed: true
+          output-format: json
+          output-file: update.json
+      - name: Scan the newest release with Grype
+        if: env.DAILY_UPDATE == 'true'
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: registry:${{ steps.newest.outputs.image }}
+          fail-build: false
+          only-fixed: true
+          output-format: json
+          output-file: release.json
+      - name: Fail on vulnerabilities that the newest release does not have
+        if: env.DAILY_UPDATE == 'true'
+        shell: bash
+        run: |
+          found() {
+            jq -r '.matches[] | select(.vulnerability.severity | IN("High", "Critical")) | "\(.vulnerability.id) in \(.artifact.name)"' "$1" | sort -u
+          }
+          found release.json > release.txt
+          found update.json > update.txt
+          new="$(comm -13 release.txt update.txt)"
+          if [ -n "$new" ]; then
+            echo "::error::The update has vulnerabilities that the newest release does not have, and that have a fix: ${new//$'\n'/, }"
+            exit 1
+          fi
       - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         id: syft
       - name: List what is in the image, for each architecture (SBOM)
@@ -161,7 +209,11 @@ jobs:
   publish:
     name: Publish the image
     needs: [check, build, scan, test]
-    if: github.repository == 'hendrikwhansen/sambadrome' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # The second line is DAILY_UPDATE, which cannot be used here.
+    if: >-
+      github.repository == 'hendrikwhansen/sambadrome' &&
+      ((github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/daily-update-')) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -222,5 +274,5 @@ jobs:
           if [ "$tip" = "$GITHUB_SHA" ]; then
             push edge
           else
-            echo "main has moved on to $tip, so edge is not moved."
+            echo "This commit is not the tip of main ($tip), so edge is not moved."
           fi
