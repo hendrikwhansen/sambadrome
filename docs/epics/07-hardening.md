@@ -118,7 +118,7 @@ Found in the code and by running the image of epic 09 (Samba 4.23.14, Docker 29.
 - `sudo`: settled, replaced by a root service behind a Unix socket, and both compose examples have `no-new-privileges`.
 - A read-only root filesystem: settled, left out of v1.0. Accounts and `smb.conf` are written under `/etc` while the container runs, so it needs a larger change than the rest of this epic.
 - The image scanner: settled, Grype, failing on high and critical findings that have a fix. Otherwise the build can stop on something nobody can repair.
-- A scheduled scan: settled, it waits for the weekly rebuild in epic 10.
+- A scheduled scan: settled, it waits for the daily update in epic 10.
 
 ## References
 

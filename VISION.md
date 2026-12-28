@@ -309,7 +309,7 @@ The command line and the web UI use the same function of the service layer. Only
 | Tests | `node:test` for unit tests, integration tests with `docker compose` and `smbclient`, and a check of every page in an installed Chrome or Edge (`npm run check:pages`): width on a phone, contrast and forms without JavaScript | Tests the real Samba, not a mock. |
 | Lint/format | Biome | One tool for both, fast and without plugins. |
 | CI/CD | GitHub Actions: lint, test, ShellCheck, `npm audit`, a scan of the image with Grype, multi-arch build with Docker Buildx, push to GHCR | Runs on every pull request. The image scan fails on high and critical vulnerabilities that have a fix, before anything is published. A git tag gives the image that was tested for that commit its version tags. |
-| Dependencies | Renovate or Dependabot | Keeps Node packages, GitHub Actions and the base image up to date. |
+| Dependencies | A daily workflow of our own for the Alpine and npm packages, and Dependabot for GitHub Actions and the versions that need a review | Updates are tested and released without anyone doing anything. See [Tags and releases](#tags-and-releases). |
 
 ## Open source and distribution
 
@@ -343,15 +343,21 @@ The command line and the web UI use the same function of the service layer. Only
 | `edge` | The newest commit on `main`. Not for production use. |
 | `sha-<commit>` | A specific commit, for debugging. |
 
-- A release is made by pushing a git tag `vX.Y.Z` on a commit on `main`. GitHub Actions gives the image that was already tested and published for that commit (`sha-<commit>`) the tags above, instead of building it again, and creates a GitHub Release with release notes. Without that image nothing is published. A release never overwrites a version that exists. Only the regular rebuild below does that.
+- A release is made by pushing a git tag `vX.Y.Z` on a commit on `main`. GitHub Actions gives the image that was already tested and published for that commit (`sha-<commit>`) the tags above, instead of building it again, and creates a GitHub Release with release notes. Without that image nothing is published. A release never overwrites a version that exists.
 - Images get build provenance and an SBOM as attestations, so users can verify where an image comes from.
-- Versions before v1.0 only get the tag `X.Y.Z`, and are for testing on a real server (epic 08). The tags `X.Y`, `X` and `latest`, GitHub Releases, attestations and regular rebuilds come with v1.0 (epic 10).
-- The base image and Samba are rebuilt regularly (for example weekly) so security fixes from Alpine reach users without a new release of our own code. Every build also upgrades the packages that come with the base image, because a fix is in Alpine's repository before it is in the base image.
+- Versions before v1.0 only get the tag `X.Y.Z`, and are for testing on a real server (epic 08). The tags `X.Y`, `X` and `latest`, GitHub Releases, attestations and the daily update come with v1.0 (epic 10).
+- The image is built every day with updated dependencies: Alpine packages at once, and npm packages to minor and patch versions that are at least 7 days old. When nothing in the image has changed, nothing is released. Otherwise the image is tested like any other, and released by itself as the next patch version.
+- `main` can always be released, because the daily update releases what is on it. Larger work is done on a branch.
+- New major versions of npm packages and new versions of Alpine (`3.25` to `3.26`) come as pull requests from Dependabot, and the owner reviews them.
+- The newest release is scanned for known vulnerabilities every day, also when no dependency has changed.
+- Every build also upgrades the packages that come with the base image, because a fix is in Alpine's repository before it is in the base image.
 
 ### Community
 
-- Before v1.0 the repo gets a `README.md` with a quick start, a `CONTRIBUTING.md`, a `SECURITY.md` explaining how to report vulnerabilities privately, and issue templates.
-- `CHANGELOG.md` follows the "Keep a Changelog" format.
+- Anyone may use the image, commercially or not, and fork the repository to make their own version.
+- The project is maintained for the owner's own needs, with little time for it. Issues and pull requests are welcome, but may not be answered, reviewed or merged. The README says so, and there is no `CONTRIBUTING.md` and no templates.
+- Before v1.0 the repo gets a `README.md` with a quick start and a short `SECURITY.md` explaining how to report vulnerabilities privately.
+- What changed in a version is in its GitHub Release, whose notes are made by the release workflow. There is no `CHANGELOG.md`.
 
 ## Repository layout
 
@@ -562,7 +568,7 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 | v0.6 | The image is published with a version tag, and tested on a real Linux server before v1.0. | 08 |
 | v0.7 | Time Machine shares with a size limit, so that Macs can back up to the server (`vfs_fruit`). | 11 |
 | v0.8 | Several storage roots, set in `compose.yaml`, so that shares can be on different disks. Deleting a share's files with the share. Time Machine as a setting that can be turned on and off for any share. SMB 2.0.2 for older devices, such as scanners. | 12, 13, 04 |
-| v1.0 | Hardened security, integration tests in CI, documentation, README/CONTRIBUTING/SECURITY, multi-arch release images with attestations on GHCR. | 07, 10 |
+| v1.0 | Hardened security, integration tests in CI, documentation, README and SECURITY, multi-arch release images with attestations on GHCR, and daily updates that are released by themselves. | 07, 10 |
 | Later | Recycle bin (`vfs_recycle`), config export and import, OIDC login (for example Authelia behind a reverse proxy), separate UIDs per user, SFTP, WebDAV, possibly a mirror on Docker Hub. | – |
 
 ## Success criteria
@@ -576,5 +582,4 @@ Each milestone is broken into epics in [docs/epics](docs/epics/README.md).
 ## Open questions
 
 - Should the image be able to serve TLS itself (for example with a self-signed certificate), or always rely on a reverse proxy?
-- Should the image also be mirrored to Docker Hub from v1.0, or only later?
 - If SFTP is added: how should SSH passwords be stored alongside Samba's, and should users get SSH keys instead?

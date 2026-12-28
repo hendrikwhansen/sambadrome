@@ -25,7 +25,7 @@ The owner then tests that image on their own server: pull it, configure it and s
 - **Release workflow** (`.github/workflows/release.yml`), run on git tags `vX.Y.Z`:
   - Publish the tag `X.Y.Z` to GHCR for `linux/amd64` and `linux/arm64`.
   - Only publish an image that has passed the checks, the scan and the tests in `ci.yml`.
-  - The workflow never overwrites a version that is already published. (Only the scheduled rebuild in epic 10 will do that, on purpose.)
+  - The workflow never overwrites a version that is already published.
 - **README:** how to use a fixed version instead of `edge` in `compose.yaml`.
 - **Release v0.6.0:** push the tag, then pull the published image without logging in and run the smoke test against it, on both architectures.
 
