@@ -6,7 +6,6 @@ The names of menus and buttons in macOS differ between versions. Look for the ne
 
 ## What you need
 
-- Sambadrome 0.7.0 or later for a share with a size limit. A share without a limit, and turning Time Machine on or off for a share that exists, need version 0.8.0 or later, or `edge`.
 - A share folder on a file system with extended attributes. ext4, XFS, Btrfs and ZFS have them, FAT and exFAT do not.
 - Enough free space on that disk.
 
@@ -39,7 +38,7 @@ Use `--time-machine no-limit` instead of a number for a share without a limit.
 
 The folder of the share is `shares/Mac-alice`.
 
-A backup can also be in another storage, such as on another disk (see [Where the files are stored](../README.md#where-the-files-are-stored), from 0.8.0). Choose it under "Storage" in the form, or add `--storage <name>` to the command:
+A backup can also be in another storage, such as on another disk (see [Where the files are stored](../README.md#where-the-files-are-stored)). Choose it under "Storage" in the form, or add `--storage <name>` to the command:
 
 ```sh
 docker exec sambadrome sambadrome share add Mac-alice --storage media --time-machine 500

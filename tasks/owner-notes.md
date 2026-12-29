@@ -2,7 +2,7 @@
 
 The project was called posh-samba until after epic 06, and was then renamed to Sambadrome. The records of finished tasks here and in the task files keep the old name, also in commands and paths.
 
-Scope (current run): 10.1 to 10.8 in tasks/, in support of docs/epics/10-v1-release.md and VISION.md.
+Scope (current run): 10.9 in tasks/ (10.1 to 10.8 were an earlier run), in support of docs/epics/10-v1-release.md and VISION.md.
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md), 11.* (docs/epics/11-time-machine.md), 12.* (docs/epics/12-storage-roots.md) and 13.* (docs/epics/13-flexible-shares.md), all done.
 Branch: main
 
@@ -453,6 +453,7 @@ Open items for the owner:
 | 10.6 | done | 9433d83 | 1 |
 | 10.7 | done | 7fa3b84 | 1 |
 | 10.8 | done | dd297b9 | 1 |
+| 10.9 | in progress | | |
 
 ## Orchestration
 
@@ -1309,4 +1310,10 @@ The checks by hand in epics 12 and 13 are still to do.
 - [assumption] `THIRD_PARTY_NOTICES.md` also differs from the plan: the Samba row covers Samba's libraries, which are GPL-3.0-or-later and LGPL-3.0-or-later, and utmps is in the s6 row. The licenses are those that the Alpine and npm metadata of a local build state.
 - [assumption] The repository layout in VISION.md also got `test/info-plists.ts`, which was missing.
 - [open low] F1: the sentence that the npm packages have their license texts in `/app/node_modules` is not true for `abstract-logging`, which has no license file (THIRD_PARTY_NOTICES.md). Fixed after the run, at the owner's request.
+- [note] Recorded, awaiting commit.
+
+## Task 10.9
+
+- [note] v1.0.0 checked: `1.0.0`, `1.0`, `1` and `latest` are `sha256:3bfdced8…`, the image of 09bef40; anonymous pulls and both smoke tests passed; `gh attestation verify` passed for the provenance and both SBOMs. No daily update has run on `main` yet, so those items in epic 10 (also the daily scan and Dependabot) are left open.
+- [assumption] Also removed "from 0.8.0" about other storages in `docs/time-machine.md`, which the plan does not name: every version from 1.0 has it.
 - [note] Recorded, awaiting commit.

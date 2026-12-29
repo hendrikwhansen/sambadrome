@@ -345,7 +345,7 @@ The command line and the web UI use the same function of the service layer. Only
 
 - A release is made by pushing a git tag `vX.Y.Z` on a commit on `main`. GitHub Actions gives the image that was already tested and published for that commit (`sha-<commit>`) the tags above, instead of building it again, and creates a GitHub Release with release notes. Without that image nothing is published. A release never overwrites a version that exists. A release that stopped halfway can be run again.
 - Images get build provenance and an SBOM as attestations, so users can verify where an image comes from.
-- Versions before v1.0 only get the tag `X.Y.Z`, and are for testing on a real server (epic 08). The tags `X.Y`, `X` and `latest`, GitHub Releases, attestations and the daily update come with v1.0 (epic 10).
+- Versions before 1.0.0 only got the tag `X.Y.Z`, and have no GitHub Release and no attestations.
 - The image is built every day with updated dependencies: Alpine packages at once, and npm packages to minor and patch versions that are at least 7 days old. When nothing in the image has changed, nothing is released. Otherwise the image is tested like any other, and released by itself as the next patch version.
 - `main` can always be released, because the daily update releases what is on it. Larger work is done on a branch.
 - New major versions of npm packages and new versions of Alpine (`3.25` to `3.26`) come as pull requests from Dependabot, and the owner reviews them. Dependabot also collects the updates of the GitHub Actions and of the development tools, in one pull request each a month.
@@ -534,8 +534,6 @@ services:
 ```
 
 The container drops all of root's capabilities except those listed, and cannot get new privileges. With host networking it also needs `NET_BIND_SERVICE`, and `SYS_CHROOT` for mDNS.
-
-Until v1.0 is released, `compose.example.yaml` in the repository uses the `edge` tag, which follows `main`. It switches to `:1` with the v1.0 release (epic 10).
 
 With network discovery, use `compose.discovery.example.yaml` instead: it has `network_mode: host`, no `ports:`, and `LAN_IP`, `DISCOVERY` and optionally `SERVER_NAME`. The README's section [Network discovery](README.md#network-discovery) explains the ports, the firewall, a host that already runs Avahi or `wsdd`, and the reverse proxy.
 

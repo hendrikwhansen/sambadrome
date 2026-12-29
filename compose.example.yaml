@@ -1,6 +1,6 @@
 services:
   sambadrome:
-    image: ghcr.io/hendrikwhansen/sambadrome:edge   # use :1 once v1.0 is released
+    image: ghcr.io/hendrikwhansen/sambadrome:1
     container_name: sambadrome
     environment:
       PUID: "1000"

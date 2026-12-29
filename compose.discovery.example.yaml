@@ -2,7 +2,7 @@
 # The container is on the host's own network. Read "Network discovery" in the README first.
 services:
   sambadrome:
-    image: ghcr.io/hendrikwhansen/sambadrome:edge   # use :1 once v1.0 is released
+    image: ghcr.io/hendrikwhansen/sambadrome:1
     container_name: sambadrome
     network_mode: host   # no published ports: Sambadrome itself only listens on LAN_IP
     environment:

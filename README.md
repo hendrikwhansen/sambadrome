@@ -53,15 +53,19 @@ docker compose up -d
 
 Connected clients are disconnected for a few seconds. Shares, users and passwords are kept. Back up `./config` and `./samba-state` first (see [Good to know](#good-to-know)).
 
-### Using a fixed version
+### Which version to choose
 
-`edge` changes with every push to `main`. To stay on one version, replace `edge` with its number in the `image:` line of `compose.yaml`:
+The tag in the `image:` line of `compose.yaml` decides which updates you get:
 
-```yaml
-image: ghcr.io/hendrikwhansen/sambadrome:0.8.0
-```
+| Tag | What you get |
+|---|---|
+| `1` | Every update, also new features. The examples use it. |
+| `1.0` | Only patch versions: updated packages and corrections. |
+| `1.0.0` | Never changes. |
 
-Then run `docker compose up -d`. To move to another version, change the number and run the command again. A published version is never overwritten. Versions before 1.0 are for testing.
+`latest` is the newest version of all, also a future 2.0. `edge` is the newest commit on `main`, and is not for production use.
+
+A new patch version comes when a package in the image has been updated, which can be several times a week. What changed is in the [releases](https://github.com/hendrikwhansen/sambadrome/releases). A published version is never overwritten, so you can go back: write its number, such as `ghcr.io/hendrikwhansen/sambadrome:1.0.0`, and run `docker compose up -d`.
 
 ## The command line
 
@@ -75,7 +79,7 @@ docker exec sambadrome sambadrome share add Mac-alice --time-machine 500   # Tim
 docker exec sambadrome sambadrome share edit Data --time-machine no-limit  # turn it on for a share that exists, without a limit
 ```
 
-`--time-machine off` turns Time Machine off again. A share without a limit, and turning Time Machine on or off for a share that exists, need version 0.8.0 or later, or `edge`. See [Back up a Mac with Time Machine](docs/time-machine.md).
+`--time-machine off` turns Time Machine off again. See [Back up a Mac with Time Machine](docs/time-machine.md).
 
 `share del` keeps the share's folder and files. With `--delete-files`, it deletes the folder and everything in it too. **This cannot be undone**, and no question is asked:
 
@@ -116,7 +120,7 @@ It also warns on stderr about a storage that is gone or whose disk is probably n
 
 ## Where the files are stored
 
-The folders of shares are in a _storage_: a folder on the host that is mounted in the container. `./shares`, beside `compose.yaml`, is mounted at `/shares` and is the storage `shares`. You can put the files on another disk, or use several. That is set in `compose.yaml`, not in the web UI, and takes effect with `docker compose up -d`. Several storages need version 0.8.0 or later, or `edge`.
+The folders of shares are in a _storage_: a folder on the host that is mounted in the container. `./shares`, beside `compose.yaml`, is mounted at `/shares` and is the storage `shares`. You can put the files on another disk, or use several. That is set in `compose.yaml`, not in the web UI, and takes effect with `docker compose up -d`.
 
 ### All files on another disk
 
@@ -273,7 +277,7 @@ docker exec sambadrome sambadrome access grant Scans alice rw
 ### When it does not work
 
 - Check that the address, the name of the share, the user name and the password are right, and that the user has read/write access to the share.
-- Check that the device knows SMB 2.0.2 or newer (2.0.2 from version 0.8.0, or `edge`; see [Versions of SMB](#versions-of-smb)).
+- Check that the device knows SMB 2.0.2 or newer (see [Versions of SMB](#versions-of-smb)).
 - A device that only knows SMB 1 cannot be used as it is. Look for a setting for SMB 2 or SMB 3 on the device, or for new firmware.
 - Sambadrome's log does not say when a device was refused for its version of SMB.
 - `docker exec sambadrome sambadrome status` shows a device while it is connected, with its version of SMB, such as `SMB2_02` for 2.0.2.
@@ -318,7 +322,7 @@ On the LAN port, the admin password is sent unencrypted on the local network. To
 ```yaml
 services:
   sambadrome:
-    image: ghcr.io/hendrikwhansen/sambadrome:edge
+    image: ghcr.io/hendrikwhansen/sambadrome:1
     container_name: sambadrome
     environment:
       PUID: "1000"
@@ -482,7 +486,7 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 
 ### Versions of SMB
 
-The server accepts SMB 2.0.2 and newer, for all shares, from version 0.8.0, or `edge` (before that, 2.1 and newer). SMB 1 is never accepted, and there is no setting for it. A client uses the newest version that both sides know, so newer clients are not affected by the older ones. SMB 2.0.2 and 2.1 cannot encrypt.
+The server accepts SMB 2.0.2 and newer, for all shares. SMB 1 is never accepted, and there is no setting for it. A client uses the newest version that both sides know, so newer clients are not affected by the older ones. SMB 2.0.2 and 2.1 cannot encrypt.
 
 ## Moving from dockurr/samba
 
@@ -546,7 +550,7 @@ When everything has passed on `main`, that same image is published as `ghcr.io/h
 Every published image has signed attestations: where it was built, from which commit, and what is in it (an SBOM for each architecture). A version is the same image with more tags, so they apply to it too. Versions before 1.0.0 have none. To check an image, with the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify oci://ghcr.io/hendrikwhansen/sambadrome:edge --repo hendrikwhansen/sambadrome
+gh attestation verify oci://ghcr.io/hendrikwhansen/sambadrome:1 --repo hendrikwhansen/sambadrome
 ```
 
 Add `--predicate-type https://spdx.dev/Document/v2.3` to check the SBOMs instead.

@@ -76,18 +76,18 @@ Changed by the owner, or after the owner has approved them: turn on private vuln
 
 ## Done when
 
-- [ ] Pushing a tag `vX.Y.Z` publishes the image with all version tags, attestations and a GitHub Release, without manual steps.
-- [ ] `gh attestation verify` succeeds for the published image.
+- [x] Pushing a tag `vX.Y.Z` publishes the image with all version tags, attestations and a GitHub Release, without manual steps.
+- [x] `gh attestation verify` succeeds for the published image.
 - [ ] A daily update where nothing has changed has run and released nothing.
 - [ ] A daily update where something has changed has released a new patch version by itself, with a list of what changed.
-- [ ] A daily update with a failing test releases nothing and leaves `main` as it was.
+- [x] A daily update with a failing test releases nothing and leaves `main` as it was.
 - [ ] The newest release is scanned every day, also when no dependency has changed.
 - [ ] Dependabot opens pull requests for new major versions of npm packages, new versions of Alpine, GitHub Actions and the development tools, and for nothing else.
 - [ ] The schedule keeps running when nobody touches the repository for 60 days.
 - [ ] Following only the README, a clean Linux machine runs Sambadrome with the published image, completes the wizard and uses a share. This is checked by hand.
-- [ ] The compose examples and the README use `ghcr.io/hendrikwhansen/sambadrome:1`.
-- [ ] `README.md`, `SECURITY.md` and `THIRD_PARTY_NOTICES.md` are as described above.
-- [ ] `ghcr.io/hendrikwhansen/sambadrome:1.0.0`, `:1` and `:latest` can be pulled without logging in.
+- [x] The compose examples and the README use `ghcr.io/hendrikwhansen/sambadrome:1`.
+- [x] `README.md`, `SECURITY.md` and `THIRD_PARTY_NOTICES.md` are as described above.
+- [x] `ghcr.io/hendrikwhansen/sambadrome:1.0.0`, `:1` and `:latest` can be pulled without logging in.
 
 ## Known limits to plan for
 

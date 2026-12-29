@@ -25,4 +25,4 @@ The project's own code is MIT licensed (see `LICENSE`). That license covers only
 | Lucide icons, copied into `src/views/icon.eta` | ISC | `/app/src/views/icon.eta` |
 | tzdata | Public domain | Alpine package |
 
-The complete list of the installed Alpine packages and their licenses can be printed with `docker run --rm --entrypoint apk ghcr.io/hendrikwhansen/sambadrome:edge list --installed`. The signed SBOM of each version lists the npm packages too.
+The complete list of the installed Alpine packages and their licenses can be printed with `docker run --rm --entrypoint apk ghcr.io/hendrikwhansen/sambadrome:1 list --installed`. The signed SBOM of each version lists the npm packages too.
