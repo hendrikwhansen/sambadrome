@@ -6,6 +6,34 @@ Scope (current run): 10.1 to 10.8 in tasks/, in support of docs/epics/10-v1-rele
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md), 11.* (docs/epics/11-time-machine.md), 12.* (docs/epics/12-storage-roots.md) and 13.* (docs/epics/13-flexible-shares.md), all done.
 Branch: main
 
+## Summary (epic 10, tasks 10.1 to 10.8)
+
+All eight tasks are done and pushed to `main`. v1.0.0 is not released: the owner pushes the tag, and 10.9 is run after that.
+
+- 10.1 Build once, then test and publish: done, 2e18b17
+- 10.2 Provenance and SBOM: done, 9544156
+- 10.3 Version tags and GitHub Release: done, 84db16a
+- 10.4 Daily update: done, bb38941
+- 10.5 Dependabot: done, c817918
+- 10.6 Try the workflows on GitHub: done, 9433d83
+- 10.7 README for users: done, 7fa3b84
+- 10.8 Security, licenses and project documents: done, dd297b9
+
+Open items for the owner:
+
+- **Before v1.0.0:** the settings on GitHub in "For the owner" in `10-overview.md`, private vulnerability reporting first, because `SECURITY.md` points to it. Tag a commit on which CI has passed.
+- **Open low findings, all in the text, checked again at dd297b9:**
+  - 10.2 F1: `README.md` says that every published image has signed attestations. The versions before 1.0.0 have none.
+  - 10.5 F1: `README.md` says that CI checks the major version of `@types/node`. No test does.
+  - 10.8 F1: `THIRD_PARTY_NOTICES.md` says that the npm packages have their license texts in `/app/node_modules`. `abstract-logging` has none.
+- **Deviations from the plan:** the jobs that load an image with two architectures turn on Docker's containerd image store themselves (10.1, 10.3, 10.4), and the jobs in `release.yml` have `!cancelled()` in their `if` (10.4).
+- **Not tried, because only a real release can:** the version tags, the GitHub Release, the commit and tag of the daily update, and `update.yml` calling `release.yml`. A push of the tag `v1.0.0` does not try the last two, so look at the first real daily release. The `!cancelled()` only matters when a daily run finishes a release that stopped halfway.
+- **Checked after 10.8:** `gh attestation verify` works as `docs/security.md` says, for the provenance and the SBOMs, on `edge` and `sha-cf0eb2e`.
+- **CI on `main`:** 2e18b17 (10.1) failed at the login to GHCR with a timeout, after all tests had passed, so it has no published image. The later commits use the same job, and it passed.
+- **Left on GHCR:** the public image `sha-cf0eb2e` from 10.6.
+- **Check by hand:** the README's quick start on a clean Linux machine. It was only tried on Docker Desktop, up to the setup page.
+- There were no disagreements or rulings.
+
 ## Summary (epic 13)
 
 All tasks are done. 13.8 and 13.9 were added after the first seven, at the owner's request. CI passed on the commits of 13.1 to 13.6 and 13.8. It failed on a new test of 13.10, and passed again with 13.11. Version 0.8.0 was published on 2026-12-25, at the owner's request.
@@ -427,7 +455,7 @@ Open items for the owner:
 | 10.5 | done | c817918 | 1 |
 | 10.6 | done | 9433d83 | 1 |
 | 10.7 | done | 7fa3b84 | 1 |
-| 10.8 | in progress | | |
+| 10.8 | done | dd297b9 | 1 |
 
 ## Orchestration
 
