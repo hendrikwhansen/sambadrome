@@ -426,8 +426,8 @@ Open items for the owner:
 | 10.4 | done | bb38941 | 2 |
 | 10.5 | done | c817918 | 1 |
 | 10.6 | done | 9433d83 | 1 |
-| 10.7 | in progress | | |
-| 10.8 | pending | | |
+| 10.7 | done | 7fa3b84 | 1 |
+| 10.8 | in progress | | |
 
 ## Orchestration
 
@@ -1276,4 +1276,12 @@ The checks by hand in epics 12 and 13 are still to do.
 ## Task 10.7
 
 - [note] The quick start was followed up to the setup page on Docker Desktop on Windows (not a clean Linux machine), with `LAN_IP=127.0.0.1`, port 1445 instead of 445, the local copies of the two example files and the `edge` image. Both `curl` addresses answered 200.
+- [note] Recorded, awaiting commit.
+
+## Task 10.8
+
+- [assumption] `docs/security.md` differs from the plan's text in two sentences, to match the workflows: `release.yml` can also write to the registry (it gives the version tags), and `gh attestation verify` only checks the SBOMs with `--predicate-type https://spdx.dev/Document/v2.3` (from memory, not run: no version with attestations is released yet).
+- [assumption] `THIRD_PARTY_NOTICES.md` also differs from the plan: the Samba row covers Samba's libraries, which are GPL-3.0-or-later and LGPL-3.0-or-later, and utmps is in the s6 row. The licenses are those that the Alpine and npm metadata of a local build state.
+- [assumption] The repository layout in VISION.md also got `test/info-plists.ts`, which was missing.
+- [open low] F1: the sentence that the npm packages have their license texts in `/app/node_modules` is not true for `abstract-logging`, which has no license file (THIRD_PARTY_NOTICES.md)
 - [note] Recorded, awaiting commit.

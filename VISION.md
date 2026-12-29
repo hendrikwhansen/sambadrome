@@ -349,14 +349,14 @@ The command line and the web UI use the same function of the service layer. Only
 - The image is built every day with updated dependencies: Alpine packages at once, and npm packages to minor and patch versions that are at least 7 days old. When nothing in the image has changed, nothing is released. Otherwise the image is tested like any other, and released by itself as the next patch version.
 - `main` can always be released, because the daily update releases what is on it. Larger work is done on a branch.
 - New major versions of npm packages and new versions of Alpine (`3.25` to `3.26`) come as pull requests from Dependabot, and the owner reviews them. Dependabot also collects the updates of the GitHub Actions and of the development tools, in one pull request each a month.
-- The newest release is scanned for known vulnerabilities every day, also when no dependency has changed.
+- The newest release is scanned for known vulnerabilities every day, also when no dependency has changed. The daily run fails when a fix exists that it does not bring, also when an npm fix is less than 7 days old.
 - Every build also upgrades the packages that come with the base image, because a fix is in Alpine's repository before it is in the base image.
 
 ### Community
 
 - Anyone may use the image, commercially or not, and fork the repository to make their own version.
 - The project is maintained for the owner's own needs, with little time for it. Issues and pull requests are welcome, but may not be answered, reviewed or merged. The README says so, and there is no `CONTRIBUTING.md` and no templates.
-- Before v1.0 the repo gets a `README.md` with a quick start and a short `SECURITY.md` explaining how to report vulnerabilities privately.
+- `README.md` has a quick start, and a short `SECURITY.md` explains how to report vulnerabilities privately.
 - What changed in a version is in its GitHub Release, whose notes are made by the release workflow. There is no `CHANGELOG.md`.
 
 ## Repository layout
@@ -419,17 +419,20 @@ The command line and the web UI use the same function of the service layer. Only
 │   ├── pages/                   # npm run check:pages: every page in a browser
 │   ├── difficult-values.ts      # the values that the input tests send everywhere
 │   ├── form-fields.ts           # every field of every form, for those tests
+│   ├── info-plists.ts           # Info.plist files of backups, as test data
 │   ├── smoke-test.sh            # checks a built image
 │   └── shellcheck.sh            # ShellCheck on every shell script
 ├── docs/
 │   ├── design/                  # the approved design of the web UI
 │   ├── epics/                   # one file per epic
+│   ├── screenshot.png           # the screenshot in README.md
 │   ├── security.md              # threat model, what runs as root, and the accepted risks
 │   └── time-machine.md          # guide: back up a Mac with Time Machine
 ├── tasks/                       # task files planned from the epics
 ├── CLAUDE.md                    # rules for working on the code
 ├── LICENSE
 ├── README.md
+├── SECURITY.md                  # how to report a vulnerability
 ├── THIRD_PARTY_NOTICES.md
 └── VISION.md
 ```

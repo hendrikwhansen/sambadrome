@@ -1,6 +1,6 @@
 # Security
 
-This document is for anyone who wants to decide whether Sambadrome is safe enough for them: what it protects, against whom, what it expects of the host, the network and a reverse proxy, what in the container runs as root, and which risks remain. How to report a vulnerability will be described in `SECURITY.md`, which comes with the first release.
+This document is for anyone who wants to decide whether Sambadrome is safe enough for them: what it protects, against whom, what it expects of the host, the network and a reverse proxy, what in the container runs as root, and which risks remain. How to report a vulnerability is in [SECURITY.md](../SECURITY.md).
 
 ## What Sambadrome protects
 
@@ -68,7 +68,7 @@ Someone who can use Docker on the host is as powerful as root there. Sambadrome 
 - **The storages** are separate folders on the host: no two of them share files (see [Storages that share files](#storages-that-share-files)).
 - **The network:** `LAN_IP` is an address on a LAN whose devices you trust, and no port is ever opened to the internet. With host networking, the host's firewall applies to the ports.
 - **The reverse proxy:** the web UI is behind a proxy with TLS ([how to](../README.md#reverse-proxy-with-tls)), and `TRUSTED_PROXY` is set to that proxy alone, never to a network where others can connect.
-- **The image** is updated. Fixes for Samba come with a new image: pull it and create the container again. A build also upgrades the packages that come with Alpine's base image, so it has Alpine's fixes for all packages. There is no scheduled rebuild yet, so a fix from Alpine only arrives when a new image is built.
+- **The image** is updated. Fixes for Samba come with a new image: pull it and create the container again. The image is built every day with the newest packages from Alpine, and released as a new patch version when any of them changed and all tests pass. npm packages follow when a new version is 7 days old, so that a hijacked package has time to be found.
 
 ## The container's privileges
 
@@ -99,6 +99,9 @@ It is not supported in v1.0, because the container writes under `/etc` while it 
 - Tests send difficult values (line breaks, `..`, quotes, shell characters, very long values and more) through every name and text field of the web UI, the command line, `config.json` and `smbctl`. A test fails if the code starts a command through a shell.
 - A test compares the privileges of the compose examples with those the tests run with, and checks the capabilities of the running processes.
 - CI runs `npm audit` on the production dependencies, scans the amd64 image with [Grype](https://github.com/anchore/grype) before anything is published, and runs ShellCheck on the shell scripts. The scan fails on high and critical vulnerabilities that have a fix. Exceptions, with a reason, are in [`.grype.yaml`](../.grype.yaml).
+- The newest version is scanned in the same way every day, so that new vulnerabilities are found when nobody changes the code. When the fix is in a package that the daily update takes, it is released the same day. A fix for an npm package that is less than 7 days old is not taken yet: the daily run then fails every day, which tells the maintainer, and other updates are still released. In those days a push to `main` fails too. The maintainer can take such a fix at once by updating the package by hand. It is then kept, but the other npm packages may have to wait until it is 7 days old. Alpine packages never wait for that.
+- The image that is published is the one that was tested, with the same digest. Only the jobs that publish it and give it its version tags can write to the registry, and no npm package and no scanner runs in them. The GitHub Actions are pinned by commit.
+- Every image that is published has signed attestations: its provenance (which workflow built it, from which commit) and a list of what is in it for each architecture (SBOM). `gh attestation verify oci://ghcr.io/hendrikwhansen/sambadrome:<version> --repo hendrikwhansen/sambadrome` checks the provenance, and with `--predicate-type https://spdx.dev/Document/v2.3` added it checks the SBOMs. Versions before 1.0.0 have none.
 
 ## What runs as root
 
@@ -193,3 +196,7 @@ A container that is stopped while the files of a share are deleted can leave a f
 ### Folder names with several spaces in a row
 
 Samba reads several spaces in a row in `smb.conf` as one. A share for the folder `My  Files` (two spaces) therefore shows the folder `My Files` (one space), and the two can hold different things. Someone who creates such a share can give its users access to other files than intended. The folder is still inside its storage, unless a link was put there on the host (see above). Until this is changed, do not use folder names with two spaces in a row.
+
+### Versions that nobody has looked at
+
+The daily update releases new versions without a person looking at them. A fault in a new package that the tests do not find reaches those who update. The integration tests run on amd64, and arm64 only gets the smoke test. This is accepted: a security fix that waits for a person would often wait longer. A version is never overwritten, so it is always possible to go back to the one before.

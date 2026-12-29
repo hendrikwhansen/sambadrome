@@ -48,6 +48,9 @@ Do not add new dependencies without a good reason. Ask first.
 - The image is published publicly as `ghcr.io/hendrikwhansen/sambadrome` for `linux/amd64` and `linux/arm64`.
 - Everything in the image must build for both architectures. Do not add steps that only work on one.
 - Tags: semver (`1.2.3`, `1.2`, `1`) and `latest` from git tags `vX.Y.Z`, `edge` from `main`. See "Open source and distribution" in VISION.md.
+- **`main` can always be released.** Every day `.github/workflows/update.yml` updates the packages in the image, and releases what is on `main` as the next patch version when any of them changed. Do larger work on a branch, and merge it when it is finished. A new feature gets its minor version, with a tag pushed by hand right after the merge.
+- The daily update commits to `main`, so run `git pull --ff-only` before you start.
+- Do not update npm packages in the image or GitHub Actions as part of other work. The daily update and Dependabot do that.
 
 ## Rules that must not be broken
 
