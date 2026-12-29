@@ -22,10 +22,7 @@ All eight tasks are done and pushed to `main`. v1.0.0 is not released: the owner
 Open items for the owner:
 
 - **Before v1.0.0:** the settings on GitHub in "For the owner" in `10-overview.md`, private vulnerability reporting first, because `SECURITY.md` points to it. Tag a commit on which CI has passed.
-- **Open low findings, all in the text, checked again at dd297b9:**
-  - 10.2 F1: `README.md` says that every published image has signed attestations. The versions before 1.0.0 have none.
-  - 10.5 F1: `README.md` says that CI checks the major version of `@types/node`. No test does.
-  - 10.8 F1: `THIRD_PARTY_NOTICES.md` says that the npm packages have their license texts in `/app/node_modules`. `abstract-logging` has none.
+- **Open low findings:** none. 10.2 F1, 10.5 F1 and 10.8 F1 were errors in the text of `README.md` and `THIRD_PARTY_NOTICES.md`, and were corrected after the run, at the owner's request.
 - **Deviations from the plan:** the jobs that load an image with two architectures turn on Docker's containerd image store themselves (10.1, 10.3, 10.4), and the jobs in `release.yml` have `!cancelled()` in their `if` (10.4).
 - **Not tried, because only a real release can:** the version tags, the GitHub Release, the commit and tag of the daily update, and `update.yml` calling `release.yml`. A push of the tag `v1.0.0` does not try the last two, so look at the first real daily release. The `!cancelled()` only matters when a daily run finishes a release that stopped halfway.
 - **Checked after 10.8:** `gh attestation verify` works as `docs/security.md` says, for the provenance and the SBOMs, on `edge` and `sha-cf0eb2e`.
@@ -1277,7 +1274,7 @@ The checks by hand in epics 12 and 13 are still to do.
 
 - [note] Checked locally: actionlint, every pinned commit against its tag, and both SBOMs from a local build (SPDX 2.3, 2.6 MB, with samba-server) with Syft 1.58.0. The pinned download-syft v0.24.4 fetches Syft 1.57.2 in CI, which was not tried. Signing has not run on GitHub (10.6).
 - [note] The reviewer tried Syft 1.57.2, the version that CI fetches, on a local two-architecture archive: both SBOMs are right (SPDX 2.3, 2.6 MB, with samba-server).
-- [open low] F1: "Every published image has signed attestations" is not true for the versions 0.6.0 to 0.8.0, which have none (README.md)
+- [open low] F1: "Every published image has signed attestations" is not true for the versions 0.6.0 to 0.8.0, which have none (README.md). Fixed after the run, at the owner's request.
 - [note] Recorded, awaiting commit.
 
 ## Task 10.3
@@ -1294,7 +1291,7 @@ The checks by hand in epics 12 and 13 are still to do.
 
 ## Task 10.5
 
-- [open low] F1: the README says that CI checks the major version of `@types/node`, but no test does (README.md)
+- [open low] F1: the README says that CI checks the major version of `@types/node`, but no test does (README.md). Fixed after the run, at the owner's request.
 - [note] Recorded, awaiting commit.
 
 ## Task 10.6
@@ -1311,5 +1308,5 @@ The checks by hand in epics 12 and 13 are still to do.
 - [assumption] `docs/security.md` differs from the plan's text in two sentences, to match the workflows: `release.yml` can also write to the registry (it gives the version tags), and `gh attestation verify` only checks the SBOMs with `--predicate-type https://spdx.dev/Document/v2.3` (from memory, not run: no version with attestations is released yet).
 - [assumption] `THIRD_PARTY_NOTICES.md` also differs from the plan: the Samba row covers Samba's libraries, which are GPL-3.0-or-later and LGPL-3.0-or-later, and utmps is in the s6 row. The licenses are those that the Alpine and npm metadata of a local build state.
 - [assumption] The repository layout in VISION.md also got `test/info-plists.ts`, which was missing.
-- [open low] F1: the sentence that the npm packages have their license texts in `/app/node_modules` is not true for `abstract-logging`, which has no license file (THIRD_PARTY_NOTICES.md)
+- [open low] F1: the sentence that the npm packages have their license texts in `/app/node_modules` is not true for `abstract-logging`, which has no license file (THIRD_PARTY_NOTICES.md). Fixed after the run, at the owner's request.
 - [note] Recorded, awaiting commit.

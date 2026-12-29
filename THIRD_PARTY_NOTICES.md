@@ -2,7 +2,7 @@
 
 The project's own code is MIT licensed (see `LICENSE`). That license covers only the project's own code. The Docker image also contains third-party software under its own licenses, listed below.
 
-**If you pass on the image, or a changed version of it,** you must also follow the licenses of the software in it. For example, Samba is under the GPL-3.0, which gives those who receive it a right to its source code. Source code for the Alpine packages, with Alpine's changes, is available from Alpine's aports repository, https://gitlab.alpinelinux.org/alpine/aports. The npm packages have their license texts in `/app/node_modules`.
+**If you pass on the image, or a changed version of it,** you must also follow the licenses of the software in it. For example, Samba is under the GPL-3.0, which gives those who receive it a right to its source code. Source code for the Alpine packages, with Alpine's changes, is available from Alpine's aports repository, https://gitlab.alpinelinux.org/alpine/aports. The npm packages have their license texts in `/app/node_modules`, except `abstract-logging` (MIT), which only links to its license in its `Readme.md`.
 
 | Software | License | Source |
 |---|---|---|
