@@ -14,7 +14,7 @@ The name comes from the Sambadrome in Rio de Janeiro, the arena built for the sa
 
 ## Background
 
-Existing Samba images such as `dockurr/samba` handle one share and one user, set through environment variables. Every change means editing `compose.yaml` or `.env` and restarting the container, which disconnects clients. That is fine for a single share, but does not scale to several shares and users with different permissions.
+Existing Samba images such as `dockurr/samba` handle one share and one user, set through environment variables. Every change means editing `compose.yaml` or `.env` and restarting the container, which disconnects clients. That is fine for a single share, but does not scale to several shares and users with different permissions. The [README](README.md#moving-from-dockurrsamba) says how to move from it.
 
 ## Goals
 
@@ -548,13 +548,6 @@ With network discovery, use `compose.discovery.example.yaml` instead: it has `ne
 Each folder that is mounted directly below `/storage` is a further storage, and the left side of `:/shares` can be a folder on another disk. `./shares:/shares` can be left out when there are other storages and no share is in it. The volumes use the short form, so that one disk that is not mounted does not stop the others. The README's section [Where the files are stored](README.md#where-the-files-are-stored) has the details.
 
 When a share is created for a folder that already exists, Sambadrome leaves the folder as it is and warns if `PUID`/`PGID` cannot use it.
-
-## Migrating from dockurr/samba
-
-1. Stop the existing Samba container.
-2. Move its data folder (the one mounted at `/shared` or `/storage`) to `shares/<name>` in the new stack. Change the owner to `PUID`/`PGID` with `chown -R` if it is another one.
-3. Start Sambadrome, create the same user with the same password, and create a share with the same name and `path: <name>`, with the CLI or the web UI.
-4. Clients connect to `\\<server>\<share>` as before. Neither path nor login changes.
 
 ## Roadmap
 

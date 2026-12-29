@@ -68,5 +68,5 @@ Build the core that the web UI will later sit on: the configuration model, the g
 
 ## References
 
-- VISION.md: "Architecture", "Data model", "Security", "Deployment", "Migrating from dockurr/samba".
+- VISION.md: "Architecture", "Data model", "Security", "Deployment".
 - CLAUDE.md: "Rules that must not be broken".

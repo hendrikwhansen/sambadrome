@@ -1,105 +1,57 @@
 # Sambadrome
 
-A Docker image that runs Samba together with a small web UI for creating and managing SMB shares and users in the browser.
+A Docker image that runs Samba together with a small web UI. Shares and users are created, changed and removed in the browser, without editing `smb.conf` and without restarting the container.
 
-## Status
+![The page of a share in the web UI, with the list of users who have access](docs/screenshot.png)
 
-Work in progress. Users, shares and access are managed in the web UI or on the command line. The status of Samba is in the web UI and on the command line (`sambadrome status`). Windows, macOS and Linux can find the server on the network by themselves, when you turn that on (see [Network discovery](#network-discovery)). The audit log of every change and login is in the web UI and in the file `./config/audit.log`. Macs can back up with Time Machine to any share that has it turned on, with or without a size limit (see [Back up a Mac with Time Machine](docs/time-machine.md)). A share with a limit needs version 0.7.0 or later, and the rest version 0.8.0, or `edge`. The next step is in the [roadmap](VISION.md#roadmap).
+- **Shares and users in the web UI**, or with the same commands on the [command line](#the-command-line). Each user gets read or read/write access to each share, and every change takes effect at once.
+- **One owner for all files** on the host, whichever user writes them.
+- **Several disks:** choose for each share [where its files are stored](#where-the-files-are-stored).
+- **Time Machine:** Macs can [back up to a share](docs/time-machine.md), with or without a size limit.
+- **Found on the network** by Windows, macOS and Linux, when you [turn that on](#network-discovery).
+- **Status and audit log:** who is connected, which files are open, and who changed what.
+- **Few privileges:** the web UI runs without root, and the container drops the privileges it does not need. See [docs/security.md](docs/security.md).
 
-## Documentation
+For `linux/amd64` and `linux/arm64`, so also for a Raspberry Pi 4 or 5. Free for everyone, under the [MIT license](LICENSE).
 
-- [VISION.md](VISION.md): goals, architecture and data model.
-- [docs/time-machine.md](docs/time-machine.md): back up a Mac with Time Machine.
-- [docs/epics](docs/epics/README.md): the plan, split into epics.
-- [docs/security.md](docs/security.md): what Sambadrome protects and against whom, what it expects of the host and the network, and the risks that remain.
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party software in the image.
+## Quick start
 
-## Development
+You need a Linux machine with [Docker Engine](https://docs.docker.com/engine/install/) and its Compose plugin. Port 445 must be free, so stop another Samba server first (to replace `dockurr/samba`, see [Moving from dockurr/samba](#moving-from-dockurrsamba)).
 
-Requires Node.js with the major version in `.nvmrc` (for example `nvm use`) and Docker with Buildx.
+1. Make a folder, and fetch the two example files:
 
-```sh
-npm ci                      # install dependencies
-npm run lint                # Biome lint and format check
-npm run format              # fix formatting
-npm run typecheck           # TypeScript type check
-npm test                    # unit tests
-npm run check:pages         # every page in Chrome or Edge: width, contrast, forms without JavaScript
-sh test/shellcheck.sh       # ShellCheck on every shell script (needs Docker)
-npm run test:integration    # integration tests against sambadrome:dev (build it first), or the image in SAMBADROME_IMAGE
-```
+   ```sh
+   mkdir sambadrome && cd sambadrome
+   curl -fsSo compose.yaml https://raw.githubusercontent.com/hendrikwhansen/sambadrome/main/compose.example.yaml
+   curl -fsSo .env https://raw.githubusercontent.com/hendrikwhansen/sambadrome/main/.env.example
+   ```
 
-## Building the image
+2. Set `LAN_IP` in `.env` to the machine's own address on your network, such as `192.168.1.10`. `ip -4 addr` lists the addresses. Then start it:
 
-```sh
-docker build -t sambadrome:dev .
-sh test/smoke-test.sh sambadrome:dev
-```
+   ```sh
+   docker compose up -d
+   docker logs sambadrome
+   ```
 
-To build and test each architecture, as CI does:
+3. Open the address that the log shows (`http://<LAN_IP>:8445/setup`), and set the admin password with the setup token from the log. The user name is `admin`.
+4. **Users**, "New user": create the user `alice` with a password.
+5. **Shares**, "New share": create the share `Data` with the folder `data`.
+6. On the page of the share that opens, give `alice` read/write access.
 
-```sh
-docker buildx build --platform linux/amd64 --load -t sambadrome:amd64 .
-sh test/smoke-test.sh sambadrome:amd64 linux/amd64
+Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/Data` on macOS and Linux, with your own address. The files are in `./shares/data`. To put them on another disk, see [Where the files are stored](#where-the-files-are-stored).
 
-docker buildx build --platform linux/arm64 --load -t sambadrome:arm64 .
-sh test/smoke-test.sh sambadrome:arm64 linux/arm64
-```
+Sambadrome is made for a network that you trust. Never open its ports to the internet.
 
-Running the arm64 image on an amd64 machine needs QEMU (included in Docker Desktop).
+### Updating
 
-## Node.js version
-
-The image uses Node.js from Alpine's `nodejs` package in the pinned base image (`alpine:3.25`, Node 26). `.nvmrc` and `engines` in `package.json` follow that major. Dependabot opens a pull request when there is a new Alpine release. If that has a new Node major, CI fails until `.nvmrc`, `engines` in `package.json` and `@types/node` have the same major: change them in that pull request. The unit tests and the smoke test check that they agree.
-
-## Continuous integration
-
-`.github/workflows/ci.yml` runs on every pull request and push. It runs lint, type check, unit tests, the pages in a browser, ShellCheck on the shell scripts and `npm audit` of the production dependencies. It builds the image once for both architectures, scans it (amd64) with [Grype](https://github.com/anchore/grype), smoke-tests both architectures and runs the integration tests on amd64. The build upgrades the packages of the base image, so it gets the fixes that Alpine has for them. CI fails on high and critical vulnerabilities that have a fix (`npm audit` also fails on those without one). An exception for the image scan goes in `.grype.yaml`, with a reason.
-
-When everything has passed on `main`, that same image is published as `ghcr.io/hendrikwhansen/sambadrome:edge` and `:sha-<commit>`. `edge` is not for production use. Only the job that publishes can write to the registry, and no npm package and no scanner runs in it. The GitHub Actions are pinned by commit.
-
-Every published image has signed attestations: where it was built, from which commit, and what is in it (an SBOM for each architecture). A version is the same image with more tags, so they apply to it too. To check an image, with the [GitHub CLI](https://cli.github.com):
+An update only reaches your server when the image is pulled and the container is created again:
 
 ```sh
-gh attestation verify oci://ghcr.io/hendrikwhansen/sambadrome:edge --repo hendrikwhansen/sambadrome
-```
-
-Add `--predicate-type https://spdx.dev/Document/v2.3` to check the SBOMs instead.
-
-`.github/workflows/release.yml` publishes a version when a git tag `vX.Y.Z` is pushed. Wait until CI has passed on the commit on `main`, then tag that commit:
-
-```sh
-git tag v1.2.3 <commit>
-git push origin v1.2.3
-```
-
-The image that CI tested and published as `:sha-<commit>` then also gets the tags `:1.2.3`, `:1.2`, `:1` and `:latest`, and the version gets a GitHub Release with the commits and the packages that changed. The last three tags never move back to an older version. A version before 1.0.0 only gets its own tag, and no GitHub Release. Nothing is built again. If the commit has no such image, the workflow fails and publishes nothing. Only the last commit of a push to `main` gets one.
-
-If the release fails, for example because CI was still running, run the failed jobs again on GitHub, or start the workflow by hand with the tag and without "dry run". Steps that are done already do no harm. With "dry run" (the default when it is started by hand) it only checks, and prints the notes.
-
-`.github/workflows/update.yml` runs every day. It updates the packages in the image: Alpine packages at once, and npm packages within their major version when the new version is at least 7 days old. If the packages are the same as in the newest release, it stops. Otherwise it commits the update to a branch, runs all of `ci.yml` on it, and only when everything passes does it move `main` and release the next patch version. So `main` must always be ready to be released: larger work is done on a branch. An npm version that was taken by hand before it is 7 days old is kept. If npm cannot update the others because of it, they wait until it is old enough, and only the Alpine packages are updated.
-
-Every day it also scans the newest release, and the run fails when that has a high or critical vulnerability with a fix. A vulnerability that the newest release already has does not hold back an update, but a new one does. When a run fails, GitHub sends an e-mail and nothing has to be cleaned up: the next run starts from `main` again. A version tag from 1.0.0 without a GitHub Release is a release that stopped halfway. The next daily run finishes it, and releases nothing else until that has worked. If the tag was a mistake, delete it. Started by hand, the workflow is a dry run unless you choose otherwise: it does everything, but leaves `main` and the versions alone.
-
-Once a month, Dependabot opens pull requests for what the daily update leaves to a person: each new major version of an npm package in the image, a new Alpine version, the GitHub Actions together, and the development tools together. Once merged, a change to the image comes out with the next daily update.
-
-## Using it
-
-Copy `compose.example.yaml` to `compose.yaml` and `.env.example` to `.env`, set `LAN_IP` to the host's LAN address, and run:
-
-```sh
+docker compose pull
 docker compose up -d
 ```
 
-`docker compose` refuses to start without `LAN_IP`. Then run `docker logs sambadrome`, open the address it shows (`http://<LAN_IP>:8445/setup`), and set the admin password with the setup token from the log. See [The web UI](#the-web-ui).
-
-Then, in the web UI:
-
-1. **Users**, "New user": create the user `alice` with a password.
-2. **Shares**, "New share": create the share `Data` with the folder `data`.
-3. On the page of the share that opens, give `alice` read/write access.
-
-Connect as `alice` to `\\192.168.1.10\Data` on Windows, or `smb://192.168.1.10/Data` on macOS and Linux (use your own `LAN_IP`). The files are in `./shares/data` (see [Where the files are stored](#where-the-files-are-stored) to put them on another disk). Every change takes effect at once, without a restart.
+Connected clients are disconnected for a few seconds. Shares, users and passwords are kept. Back up `./config` and `./samba-state` first (see [Good to know](#good-to-know)).
 
 ### Using a fixed version
 
@@ -111,7 +63,7 @@ image: ghcr.io/hendrikwhansen/sambadrome:0.8.0
 
 Then run `docker compose up -d`. To move to another version, change the number and run the command again. A published version is never overwritten. Versions before 1.0 are for testing.
 
-### The command line
+## The command line
 
 The `sambadrome` command does the same as the web UI, for example in scripts:
 
@@ -154,6 +106,13 @@ Open files: none
 ```
 
 It also warns on stderr about a storage that is gone or whose disk is probably not mounted (see [Where the files are stored](#where-the-files-are-stored)). It exits with 1 when `smbd` is not running or its status cannot be read. A failed command prints `error: …` on stderr and, for a known Samba error, `detail: …` with Samba's own text.
+
+## What to expect
+
+- **Made for the owner's own needs.** Sambadrome is maintained with little time. Issues and pull requests are welcome, but may never be answered, reviewed or merged. If you want to go in another direction, fork it: the license lets you.
+- **Linux only.** Docker Desktop on Windows and macOS is not supported as a host. Clients can be Windows, macOS, Linux, phones, scanners and media players.
+- **Not tried in real life:** Time Machine and several storages are covered by automated tests, but have not been tried with a real Mac, or on a server with two disks. Try a restore before you rely on a backup.
+- **What it does not do:** join a domain (Active Directory, LDAP), manage files in the browser, take backups, or serve files over the internet.
 
 ## Where the files are stored
 
@@ -524,6 +483,90 @@ Do not pass `LAN_IP` to the container with the ordinary setup of `compose.exampl
 ### Versions of SMB
 
 The server accepts SMB 2.0.2 and newer, for all shares, from version 0.8.0, or `edge` (before that, 2.1 and newer). SMB 1 is never accepted, and there is no setting for it. A client uses the newest version that both sides know, so newer clients are not affected by the older ones. SMB 2.0.2 and 2.1 cannot encrypt.
+
+## Moving from dockurr/samba
+
+1. Stop the old container.
+2. Move its data folder (the one that was mounted at `/shared` or `/storage`) to `shares/<name>` in Sambadrome's folder. If `PUID` and `PGID` in `compose.yaml` are not the owner of the files, change the owner with `sudo chown -R <PUID>:<PGID> shares/<name>`.
+3. Start Sambadrome. Create the same user with the same password, a share with the same name and `<name>` as its folder, and give the user access.
+4. Clients connect to `\\<server>\<share>` as before, with the same login.
+
+## Documentation
+
+- [VISION.md](VISION.md): goals, architecture and data model.
+- [docs/time-machine.md](docs/time-machine.md): back up a Mac with Time Machine.
+- [docs/epics](docs/epics/README.md): the plan, split into epics.
+- [docs/security.md](docs/security.md): what Sambadrome protects and against whom, what it expects of the host and the network, and the risks that remain.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party software in the image.
+
+## Development
+
+Requires Node.js with the major version in `.nvmrc` (for example `nvm use`) and Docker with Buildx.
+
+```sh
+npm ci                      # install dependencies
+npm run lint                # Biome lint and format check
+npm run format              # fix formatting
+npm run typecheck           # TypeScript type check
+npm test                    # unit tests
+npm run check:pages         # every page in Chrome or Edge: width, contrast, forms without JavaScript
+sh test/shellcheck.sh       # ShellCheck on every shell script (needs Docker)
+npm run test:integration    # integration tests against sambadrome:dev (build it first), or the image in SAMBADROME_IMAGE
+```
+
+### Building the image
+
+```sh
+docker build -t sambadrome:dev .
+sh test/smoke-test.sh sambadrome:dev
+```
+
+To build and test each architecture, as CI does:
+
+```sh
+docker buildx build --platform linux/amd64 --load -t sambadrome:amd64 .
+sh test/smoke-test.sh sambadrome:amd64 linux/amd64
+
+docker buildx build --platform linux/arm64 --load -t sambadrome:arm64 .
+sh test/smoke-test.sh sambadrome:arm64 linux/arm64
+```
+
+Running the arm64 image on an amd64 machine needs QEMU (included in Docker Desktop).
+
+### Node.js version
+
+The image uses Node.js from Alpine's `nodejs` package in the pinned base image (`alpine:3.25`, Node 26). `.nvmrc` and `engines` in `package.json` follow that major. Dependabot opens a pull request when there is a new Alpine release. If that has a new Node major, CI fails until `.nvmrc`, `engines` in `package.json` and `@types/node` have the same major: change them in that pull request. The unit tests and the smoke test check that they agree.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and push. It runs lint, type check, unit tests, the pages in a browser, ShellCheck on the shell scripts and `npm audit` of the production dependencies. It builds the image once for both architectures, scans it (amd64) with [Grype](https://github.com/anchore/grype), smoke-tests both architectures and runs the integration tests on amd64. The build upgrades the packages of the base image, so it gets the fixes that Alpine has for them. CI fails on high and critical vulnerabilities that have a fix (`npm audit` also fails on those without one). An exception for the image scan goes in `.grype.yaml`, with a reason.
+
+When everything has passed on `main`, that same image is published as `ghcr.io/hendrikwhansen/sambadrome:edge` and `:sha-<commit>`. `edge` is not for production use. Only the job that publishes can write to the registry, and no npm package and no scanner runs in it. The GitHub Actions are pinned by commit.
+
+Every published image has signed attestations: where it was built, from which commit, and what is in it (an SBOM for each architecture). A version is the same image with more tags, so they apply to it too. To check an image, with the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify oci://ghcr.io/hendrikwhansen/sambadrome:edge --repo hendrikwhansen/sambadrome
+```
+
+Add `--predicate-type https://spdx.dev/Document/v2.3` to check the SBOMs instead.
+
+`.github/workflows/release.yml` publishes a version when a git tag `vX.Y.Z` is pushed. Wait until CI has passed on the commit on `main`, then tag that commit:
+
+```sh
+git tag v1.2.3 <commit>
+git push origin v1.2.3
+```
+
+The image that CI tested and published as `:sha-<commit>` then also gets the tags `:1.2.3`, `:1.2`, `:1` and `:latest`, and the version gets a GitHub Release with the commits and the packages that changed. The last three tags never move back to an older version. A version before 1.0.0 only gets its own tag, and no GitHub Release. Nothing is built again. If the commit has no such image, the workflow fails and publishes nothing. Only the last commit of a push to `main` gets one.
+
+If the release fails, for example because CI was still running, run the failed jobs again on GitHub, or start the workflow by hand with the tag and without "dry run". Steps that are done already do no harm. With "dry run" (the default when it is started by hand) it only checks, and prints the notes.
+
+`.github/workflows/update.yml` runs every day. It updates the packages in the image: Alpine packages at once, and npm packages within their major version when the new version is at least 7 days old. If the packages are the same as in the newest release, it stops. Otherwise it commits the update to a branch, runs all of `ci.yml` on it, and only when everything passes does it move `main` and release the next patch version. So `main` must always be ready to be released: larger work is done on a branch. An npm version that was taken by hand before it is 7 days old is kept. If npm cannot update the others because of it, they wait until it is old enough, and only the Alpine packages are updated.
+
+Every day it also scans the newest release, and the run fails when that has a high or critical vulnerability with a fix. A vulnerability that the newest release already has does not hold back an update, but a new one does. When a run fails, GitHub sends an e-mail and nothing has to be cleaned up: the next run starts from `main` again. A version tag from 1.0.0 without a GitHub Release is a release that stopped halfway. The next daily run finishes it, and releases nothing else until that has worked. If the tag was a mistake, delete it. Started by hand, the workflow is a dry run unless you choose otherwise: it does everything, but leaves `main` and the versions alone.
+
+Once a month, Dependabot opens pull requests for what the daily update leaves to a person: each new major version of an npm package in the image, a new Alpine version, the GitHub Actions together, and the development tools together. Once merged, a change to the image comes out with the next daily update.
 
 ## License
 

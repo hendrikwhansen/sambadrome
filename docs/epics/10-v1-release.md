@@ -112,4 +112,4 @@ Settled:
 
 ## References
 
-- VISION.md: "Open source and distribution", "Deployment", "Migrating from dockurr/samba", "Success criteria".
+- VISION.md: "Open source and distribution", "Deployment", "Success criteria".
