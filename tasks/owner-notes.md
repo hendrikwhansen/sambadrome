@@ -6,9 +6,23 @@ Scope (current run): 10.9 in tasks/ (10.1 to 10.8 were an earlier run), in suppo
 Earlier runs: 01.* (docs/epics/01-foundation.md), 02.* (docs/epics/02-samba-engine-and-cli.md), 03.* (docs/epics/03-web-ui-and-authentication.md), 04.* (docs/epics/04-user-and-share-management.md), 05.* (docs/epics/05-status-and-audit-log.md), 06.* (docs/epics/06-network-discovery.md), 07.* (docs/epics/07-hardening.md), 08.* (docs/epics/08-publish-image.md), 09.* (docs/epics/09-ease-of-use.md), 11.* (docs/epics/11-time-machine.md), 12.* (docs/epics/12-storage-roots.md) and 13.* (docs/epics/13-flexible-shares.md), all done.
 Branch: main
 
+## Summary (epic 10, task 10.9)
+
+- 10.9 Check v1.0.0 and switch to the tag 1: done, 4f0b4a6
+
+v1.0.0 passed every check, and the compose examples and the documents now use `:1`. The review had no findings, and there were no disagreements or rulings.
+
+Open items for the owner:
+
+- **`CLAUDE.md` was changed:** its "Status" paragraph, as the plan asks for. Check that you agree with the text.
+- **Assumption:** "from 0.8.0" about other storages was also removed in `docs/time-machine.md`, which the plan does not name.
+- **Still open in epic 10, because only time can show it:** a daily update without changes, one that releases a version, the daily scan, the pull requests from Dependabot, and the schedule after 60 quiet days.
+- **Check by hand:** the README on a clean Linux machine, up to a share in use.
+- **Your own server** keeps its version until you change it to `:1` or `:1.0.0`.
+
 ## Summary (epic 10, tasks 10.1 to 10.8)
 
-All eight tasks are done and pushed to `main`. v1.0.0 is not released: the owner pushes the tag, and 10.9 is run after that.
+All eight tasks are done and pushed to `main`. v1.0.0 was released afterwards, and 10.9 was run after that (see above).
 
 - 10.1 Build once, then test and publish: done, 2e18b17
 - 10.2 Provenance and SBOM: done, 9544156
@@ -453,7 +467,7 @@ Open items for the owner:
 | 10.6 | done | 9433d83 | 1 |
 | 10.7 | done | 7fa3b84 | 1 |
 | 10.8 | done | dd297b9 | 1 |
-| 10.9 | in progress | | |
+| 10.9 | done | 4f0b4a6 | 1 |
 
 ## Orchestration
 
