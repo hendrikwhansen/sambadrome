@@ -424,8 +424,8 @@ Open items for the owner:
 | 10.2 | done | 9544156 | 1 |
 | 10.3 | done | 84db16a | 2 |
 | 10.4 | done | bb38941 | 2 |
-| 10.5 | in progress | | |
-| 10.6 | pending | | |
+| 10.5 | done | c817918 | 1 |
+| 10.6 | in progress | | |
 | 10.7 | pending | | |
 | 10.8 | pending | | |
 
@@ -1267,4 +1267,8 @@ The checks by hand in epics 12 and 13 are still to do.
 ## Task 10.5
 
 - [open low] F1: the README says that CI checks the major version of `@types/node`, but no test does (README.md)
+- [note] Recorded, awaiting commit.
+
+## Task 10.6
+
 - [note] Recorded, awaiting commit.
